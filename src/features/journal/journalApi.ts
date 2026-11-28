@@ -230,44 +230,60 @@ export type EntrySummary = Pick<
   | 'cover_preset'
 >
 
-export async function listEntrySummaries(
+export async function readJournalPage(
   client: SupabaseClient,
-  userId: string,
+  filters: {
+    search: string
+    mood: string | null
+    date: string | null
+    order: string
+    page: number
+  },
 ) {
-  const rows: EntrySummary[] = []
-  const fields =
-    'id,title,body,entry_date,status,tags,mood' +
-    (richEditorEnabled
-      ? ',page_icon,cover_preset,cover:writing_document->page,icon:writing_document->>icon'
-      : '')
-  for (let offset = 0; ; offset += 100) {
-    const { data, error } = await client
-      .from('journal_entries')
-      .select(fields)
-      .eq('user_id', userId)
-      .order('id')
-      .range(offset, offset + 99)
-      .returns<
-        (Omit<EntrySummary, 'writing_document'> & {
-          cover?: WritingDocument['page']
-          icon?: string | null
-        })[]
-      >()
-    if (error) throw new Error('Entries unavailable')
-    for (const { cover, icon, ...entry } of data)
-      rows.push({
-        ...entry,
-        writing_document:
-          cover || icon
-            ? {
-                version: 1,
-                content: { type: 'doc' },
-                page: cover ?? undefined,
-                icon: icon ?? undefined,
-              }
-            : null,
-      })
-    if (data.length < 100) return rows
+  const { data, error } = await client.rpc('private_journal_page', {
+    search_text: filters.search,
+    mood_filter: filters.mood,
+    date_filter: filters.date,
+    ordering: filters.order,
+    page_number: filters.page,
+  })
+  if (error || !Array.isArray(data)) throw new Error('Entries unavailable')
+  const summaries = data as (Omit<EntrySummary, 'writing_document' | 'tags'> & {
+    cover?: WritingDocument['page']
+    icon?: string
+  })[]
+  const rows: EntrySummary[] = summaries
+    .slice(0, 24)
+    .map(({ cover, icon, ...entry }) => ({
+      ...entry,
+      tags: [],
+      writing_document:
+        cover || icon
+          ? {
+              version: 1,
+              content: { type: 'doc' },
+              page: cover ?? undefined,
+              icon: icon ?? undefined,
+            }
+          : null,
+    }))
+  return { rows, more: summaries.length > 24 }
+}
+
+export async function readJournalOverview(
+  client: SupabaseClient,
+  start: string,
+  end: string,
+) {
+  const { data, error } = await client.rpc('private_journal_overview', {
+    activity_start: start,
+    activity_end: end,
+  })
+  if (error || !data) throw new Error('Journal totals unavailable')
+  return data as {
+    total: number
+    words: number
+    activity: Record<string, number>
   }
 }
 export async function readStories(client: SupabaseClient, id?: string) {

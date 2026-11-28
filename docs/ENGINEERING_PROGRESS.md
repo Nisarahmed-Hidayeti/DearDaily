@@ -36,3 +36,13 @@ Confirm the intended public hostname and its owner-managed Netlify/DNS configura
 - Offline investigation: the existing worker only serves the offline page after a navigation fetch rejects. It does not cache authenticated navigation responses. Previous hosted runs had connection/TLS failures even while individual route probes worked, so a stale worker or application defect has not been established. Recheck a fresh browser profile and a controlled offline/reconnect cycle before changing offline storage.
 - Open Phase 1 gates: hosted signed-out audio playback and revocation, cross-account privacy, multi-device edit conflicts, ambiguous saves, and storage exhaustion/shared-device recovery. Do not use personal stories as fixtures.
 - Remaining Phase 2: server pagination and dataset benchmarks, storage accounting and cleanup dry runs, compressed audio compatibility, portable media archives, durable offline/guest transfer tests, and deletion lifecycle coverage. Rollback this milestone by reverting its merge through a PR.
+### Public reading deployment
+
+PR #88 passed GitHub verification and Netlify preview checks. Netlify recorded main revision `4f0f81fa1b962ac2462fe627939bd75a7b53263e` as ready on deploy `6b0b505cccc0d3896d3ea7e6`. Hosted browser playback and the prior offline discrepancy remain open.
+
+## Phase 2 · Bounded private journal
+
+- Implemented: authenticated invoker RPCs paginate private previews (24 items with one lookahead) and separately aggregate account totals and the bounded calendar window. All search/filter work stays in Postgres. Preview bodies are capped at 150 characters. Full records still load for editing and existing JSON export. Added deterministic tie-breaking, owner/date and owner/title indexes, and page controls.
+- Regression fixture: rollback-only pgTAP checks at 0, 24, 100, 1,000 and 10,000 rows, including a cross-account and anonymous boundary. These are functional bounds, not query or network latency measurements. Offset pagination can shift during concurrent inserts/deletes and deep pages cost more. Totals still scan the owner's bodies server-side, so CPU cost grows with the journal.
+- Release prerequisite: apply and verify the additive migration on the selected hosted Supabase project **before** shipping frontend code that requires the RPCs. Leave the PR unmerged until CI and this prerequisite are verified. Local database checks require a disposable running Supabase stack.
+- Rollback: revert the frontend through a PR first. The unused additive RPCs/indexes can remain in place. A separate reviewed migration can remove them if necessary. No journal content needs to change.
