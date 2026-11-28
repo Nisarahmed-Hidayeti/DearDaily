@@ -67,8 +67,10 @@ export default function AccountPrivacy() {
         <h2>Download your data</h2>
         <p>
           Export private journal entries, account preferences, your public
-          identity and published snapshots as a local JSON file. No passwords or
-          session tokens are included.
+          identity and published snapshots as a local JSON file. The file
+          includes media references. Download your recordings and photos
+          separately if you want to keep the files. Passwords and session tokens
+          are excluded.
         </p>
         <button
           className="button secondary"

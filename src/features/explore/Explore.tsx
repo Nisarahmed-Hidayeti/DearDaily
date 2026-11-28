@@ -201,43 +201,48 @@ export function PublishedStory() {
   useEffect(() => {
     if (!client || !id) return
     let active = true
-    let sequence = 0
+    let loading = false
+    let relatedAuthor: string | undefined
     const load = async () => {
-      const request = ++sequence
+      if (loading || document.visibilityState === 'hidden') return
+      loading = true
       try {
         const rows = await readStories(client, id)
-        if (!active || request !== sequence) return
-        const current = rows[0] ?? null
+        if (!active) return
+        const current: CommunityStory | null = rows[0] ?? null
         setStory(current)
         setStatus('ready')
-        setRelated([])
-        if (
-          current &&
-          'public_username' in current &&
-          current.public_username &&
-          communityEnabled
-        ) {
-          const result = await storyPage(client, {
-            username: current.public_username as string,
-            page: 0,
-          })
-          if (active && request === sequence)
+        const author = current?.public_username ?? undefined
+        if (!communityEnabled || !author) {
+          relatedAuthor = undefined
+          setRelated([])
+        } else if (relatedAuthor !== author) {
+          setRelated([])
+          try {
+            const result = await storyPage(client, {
+              username: author,
+              page: 0,
+            })
+            if (!active) return
             setRelated(result.stories.filter((s) => s.id !== id).slice(0, 3))
+            relatedAuthor = author
+          } catch {
+            // Related stories are optional and can be retried on focus.
+          }
         }
       } catch {
-        if (active && request === sequence) {
-          setStatus('error')
-          setRelated([])
-        }
+        if (active) setStatus('error')
+      } finally {
+        loading = false
       }
     }
-    load()
+    void load()
     window.addEventListener('focus', load)
-    const timer = window.setInterval(load, 15000)
+    document.addEventListener('visibilitychange', load)
     return () => {
       active = false
       window.removeEventListener('focus', load)
-      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', load)
     }
   }, [client, id])
   if (!client)
