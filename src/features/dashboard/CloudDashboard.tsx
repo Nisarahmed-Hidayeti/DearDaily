@@ -227,7 +227,7 @@ export default function CloudDashboard({
                 </button>
               </div>
             </div>
-            <div className="filters">
+            <div className="filters journal-filters">
               <label>
                 Sort
                 <select
@@ -242,7 +242,7 @@ export default function CloudDashboard({
                   <option value="title">Title</option>
                 </select>
               </label>
-              <label>
+              <label className="journal-filter-search">
                 Search
                 <input
                   value={search}

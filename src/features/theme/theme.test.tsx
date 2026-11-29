@@ -20,12 +20,12 @@ function primaryLink(label: string) {
 }
 
 describe('theme preferences', () => {
-  it('defaults to Midnight Purple without persisting an untouched preference', () => {
+  it('defaults to Obsidian Black without persisting an untouched preference', () => {
     renderApp()
-    expect(screen.getByRole('radio', { name: 'Midnight Purple' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Obsidian Black' })).toBeChecked()
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
-      'midnight-purple',
+      'obsidian-black',
     )
     expect(localStorage.length).toBe(0)
   })
@@ -34,7 +34,7 @@ describe('theme preferences', () => {
     'selects and restores $name across a fresh app mount',
     async (preset) => {
       const view = renderApp()
-      if (preset.id === 'midnight-purple') {
+      if (preset.id === 'obsidian-black') {
         await userEvent.click(
           screen.getByRole('radio', { name: 'Forest Green' }),
         )
@@ -131,7 +131,7 @@ describe('theme preferences', () => {
   it('ignores an invalid stored value', () => {
     localStorage.setItem(themeStorageKey, 'not-a-theme')
     renderApp()
-    expect(screen.getByRole('radio', { name: 'Midnight Purple' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Obsidian Black' })).toBeChecked()
   })
 
   it('works when reading or writing browser storage is blocked', async () => {
@@ -155,7 +155,9 @@ describe('theme preferences', () => {
   it('keeps the theme preference separate from a device-local journal draft', async () => {
     const writes = vi.spyOn(Storage.prototype, 'setItem')
     const view = renderApp()
-    await userEvent.click(screen.getByRole('radio', { name: 'Obsidian Black' }))
+    await userEvent.click(
+      screen.getByRole('radio', { name: 'Midnight Purple' }),
+    )
     await userEvent.click(primaryLink('Write'))
     await userEvent.type(screen.getByLabelText('Entry title'), 'Private title')
     await userEvent.type(
@@ -165,7 +167,7 @@ describe('theme preferences', () => {
     await userEvent.type(screen.getByLabelText('Tags'), 'private-tag{enter}')
     await userEvent.click(screen.getByRole('button', { name: /Happy/ }))
     view.unmount()
-    expect(writes).toHaveBeenCalledWith(themeStorageKey, 'obsidian-black')
+    expect(writes).toHaveBeenCalledWith(themeStorageKey, 'midnight-purple')
     const deviceDrafts = JSON.parse(
       localStorage.getItem('deardaily.device-drafts.v1') ?? '[]',
     )
