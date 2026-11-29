@@ -1,5 +1,4 @@
 /* Color values live here. data-theme also scopes the miniature Settings previews. */
-:root,
 [data-theme='midnight-purple'] {
   color-scheme: dark;
   --bg: #090a12;
@@ -90,6 +89,7 @@
   --moon: #fffef8;
   --scene-opacity: 0.48;
 }
+:root,
 [data-theme='obsidian-black'] {
   color-scheme: dark;
   --bg: #050505;

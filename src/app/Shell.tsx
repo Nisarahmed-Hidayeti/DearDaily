@@ -243,6 +243,7 @@ export default function Shell() {
       {mobileOpen && (
         <Modal
           title="Your workspace"
+          className="studio-account-sheet"
           closeOnBackdrop
           onClose={() => setMobileOpen(false)}
         >

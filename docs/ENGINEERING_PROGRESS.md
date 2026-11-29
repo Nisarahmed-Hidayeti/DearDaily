@@ -74,3 +74,15 @@ PR #88 passed GitHub verification and Netlify preview checks. Netlify recorded m
 - Added a read-only operator audit script that reports counts and bytes for tracked audio, physical objects, untracked and unqueued objects, and reservations without objects. The script returns aggregate data and performs no cleanup. Public copy reservations use source bytes, even when stored excerpts are smaller.
 - Added rollback-only database coverage for empty usage, upload and copy reservations, an approved excerpt estimate, another account's private entries and anonymous access. Run `npm run db:test` on an isolated stack. Before merge, apply and verify the additive RPC on the hosted project after database checks pass. No production verification yet.
 - Rollback: revert frontend changes first. The unused read-only RPC can remain in place or be removed by a reviewed migration. Existing recordings, media and quota enforcement require no rollback.
+
+### Storage accounting release
+
+- PR #92 passed the isolated GitHub verification job and Netlify preview checks. Local lint, typecheck and build passed. The local full test run timed out in the existing unified picker test while the other 319 tests passed. The GitHub run passed the full suite, database assertions and isolated media checks.
+- Applied the new read-only RPC transactionally in hosted Supabase. Verified authenticated EXECUTE, denied anonymous EXECUTE and no result without an identity. The aggregate dry run found zero unmatched reservations, untracked or unqueued objects, or unknown sizes at the time it ran. Measured 3,085,188 private and 2,001,964 public audio bytes by object metadata.
+- Netlify reports merge `b8bc1c096f960c7ceccc09531cd5b95f5e3c1815` ready on production. Authenticated browser display and publishing estimates still need a disposable account check.
+
+## Premium experience · Mobile navigation and default theme
+
+- Production browser baseline covered the landing, dashboard, journal, settings, editor, Explore and sign-in routes at 320, 375, 390, 430, 768 and 1280 px. Protected content did not have an authenticated fixture. The narrow journal showed cramped inline filter labels, and the mobile workspace used the desk-style dialog.
+- Implemented a safe-area-aware mobile tab bar with active state, a dismissible bottom account sheet, reduced-motion support and labeled, touch-sized journal controls. Obsidian Black now provides the fallback before render and for new preferences. The additive database change updates the default without rewriting existing records. All six themes remain selectable.
+- Rollback: revert the frontend release and restore the previous column default in a reviewed forward migration. No stored preference values require a rewrite.

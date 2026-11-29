@@ -20,12 +20,12 @@ function primaryLink(label: string) {
 }
 
 describe('theme preferences', () => {
-  it('defaults to Midnight Purple without persisting an untouched preference', () => {
+  it('defaults to Obsidian Black without persisting an untouched preference', () => {
     renderApp()
-    expect(screen.getByRole('radio', { name: 'Midnight Purple' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Obsidian Black' })).toBeChecked()
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
-      'midnight-purple',
+      'obsidian-black',
     )
     expect(localStorage.length).toBe(0)
   })
@@ -34,7 +34,7 @@ describe('theme preferences', () => {
     'selects and restores $name across a fresh app mount',
     async (preset) => {
       const view = renderApp()
-      if (preset.id === 'midnight-purple') {
+      if (preset.id === 'obsidian-black') {
         await userEvent.click(
           screen.getByRole('radio', { name: 'Forest Green' }),
         )

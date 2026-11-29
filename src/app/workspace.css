@@ -375,3 +375,97 @@
     padding-inline: 20px;
   }
 }
+
+@media (max-width: 767px) {
+  .studio-mobile-header {
+    padding-top: calc(12px + env(safe-area-inset-top));
+    padding-inline: max(18px, env(safe-area-inset-left))
+      max(18px, env(safe-area-inset-right));
+  }
+
+  .studio-mobile-tabs {
+    padding-inline: max(8px, env(safe-area-inset-left))
+      max(8px, env(safe-area-inset-right));
+    background: var(--sidebar);
+    backdrop-filter: none;
+  }
+
+  .studio-mobile-tab[aria-current='page'],
+  .studio-mobile-tab[aria-expanded='true'] {
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+
+  .studio-account-sheet.modal {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(75dvh, 32rem);
+    margin: 0;
+    padding: 18px max(20px, env(safe-area-inset-right))
+      calc(16px + env(safe-area-inset-bottom))
+      max(20px, env(safe-area-inset-left));
+    border-radius: 20px 20px 0 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .studio-account-sheet .modal-header .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .studio-account-sheet .mobile-account-links > :is(a, button) {
+    min-height: 48px;
+  }
+
+  .dashboard .journal-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-block: 12px 20px;
+  }
+
+  .journal-filters label {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    font-size: 13px;
+  }
+
+  .journal-filter-search {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .journal-filters :is(input, select) {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+@keyframes account-sheet-enter {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .studio-account-sheet.modal[open] {
+    animation: account-sheet-enter 190ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-account-sheet.modal[open] {
+    animation: none;
+  }
+}
