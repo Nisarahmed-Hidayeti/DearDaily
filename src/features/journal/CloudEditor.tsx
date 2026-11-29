@@ -1,6 +1,7 @@
 import type { Appearance } from '../appearance/appearance'
 import { studioPolishEnabled, writingFonts } from '../rich-editor/studioPolish'
 import { VoiceNotes } from '../audio/VoiceNotes'
+import { AudioReservationEstimate } from '../settings/StorageUsage'
 import { voiceNotesEnabled } from '../audio/audio'
 import { uploadVoice } from '../audio/audioApi'
 import { MoodPicker } from './MoodPicker'
@@ -889,6 +890,11 @@ function EntryForm({
                         <li key={note.id}>{note.title || 'Voice note'}</li>
                       ))}
                     </ul>
+                    <AudioReservationEstimate
+                      key={`${row.id}:${row.version}`}
+                      entryId={row.id}
+                      version={row.version}
+                    />
                   </section>
                 )}
               {documentAssetIds(row?.writing_document).length > 0 && (

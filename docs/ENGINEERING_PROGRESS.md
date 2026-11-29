@@ -62,3 +62,15 @@ PR #88 passed GitHub verification and Netlify preview checks. Netlify recorded m
 - Local tests extracted Unicode Markdown, rich text and media bytes, wrote an empty export, streamed 1,000 entries, and exercised interruption and missing media. Local typecheck, lint, build, service-worker check and 320 frontend tests passed. Hosted authenticated backup remains unverified.
 - Rollback: revert this milestone's merge through a PR. No migration or stored data changes.
 - Open gates: hosted signed-out audio and revocation, cross-account privacy, multi-device conflict/retry, storage exhaustion and shared-device recovery. Remaining Phase 2.5 work includes storage accounting, deeper pagination and performance measurement, backup coverage for additional account media, offline recovery, compression and deletion. Premium mobile, pinning and search are separate follow-up milestones.
+
+### Portable backup release
+
+- PR #91 passed the verification job and Netlify preview checks. Merged as `0b1f894f084a9a945a21ac2b65bcec3e43f7e0d3`, and the Netlify deployments API confirmed that SHA ready on production. The protected preview route reached the sign-in screen in the browser. A live archive containing disposable hosted media remains unverified.
+- Read-only Supabase catalog checks found both pagination indexes and both stable, invoker RPCs. Authenticated users have execute permission and anonymous users do not. The project has no `supabase_migrations.schema_migrations` table. A complete historical schema inventory is required to initialize trustworthy history. No ledger was initialized and no migration was replayed.
+
+## Phase 2.5 · Account storage usage
+
+- Implemented owner-scoped quota readback for private recordings, public copy reservations, journal photos, public photo copies and profile media. The publish confirmation offers a server estimate for approved audio. Existing upload and publication quota enforcement is unchanged.
+- Added a read-only operator audit script that reports counts and bytes for tracked audio, physical objects, untracked and unqueued objects, and reservations without objects. The script returns aggregate data and performs no cleanup. Public copy reservations use source bytes, even when stored excerpts are smaller.
+- Added rollback-only database coverage for empty usage, upload and copy reservations, an approved excerpt estimate, another account's private entries and anonymous access. Run `npm run db:test` on an isolated stack. Before merge, apply and verify the additive RPC on the hosted project after database checks pass. No production verification yet.
+- Rollback: revert frontend changes first. The unused read-only RPC can remain in place or be removed by a reviewed migration. Existing recordings, media and quota enforcement require no rollback.
