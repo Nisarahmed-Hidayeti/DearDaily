@@ -20,6 +20,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: node scripts/test-service-worker.mjs
       - name: Isolate CI Supabase ports and project
         id: ci_supabase
         run: node scripts/configure-ci-supabase.mjs
