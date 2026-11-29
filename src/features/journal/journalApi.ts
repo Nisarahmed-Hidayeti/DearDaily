@@ -197,18 +197,29 @@ export async function removeEntry(
   if (voiceNotesEnabled) void cleanVoice(client).catch(() => {})
   await cleanQueuedPhotos(client).catch(() => {})
 }
-export async function listEntries(client: SupabaseClient, userId: string) {
+export async function listEntries(
+  client: SupabaseClient,
+  userId: string,
+  signal?: AbortSignal,
+) {
   const rows: JournalEntry[] = []
-  for (let offset = 0; ; offset += 100) {
-    const { data, error } = await client
+  let after: string | undefined
+  for (;;) {
+    signal?.throwIfAborted()
+    let query = client
       .from('journal_entries')
       .select('*')
       .eq('user_id', userId)
       .order('id')
-      .range(offset, offset + 99)
+      .limit(100)
+    if (after) query = query.gt('id', after)
+    if (signal) query = query.abortSignal(signal)
+    const { data, error } = await query
     if (error) throw new Error('Entries unavailable')
-    rows.push(...(data as JournalEntry[]))
-    if (data.length < 100) break
+    const page = data as JournalEntry[]
+    rows.push(...page)
+    if (page.length < 100) break
+    after = page[page.length - 1].id
   }
   return rows.sort(
     (a, b) =>

@@ -10,22 +10,21 @@ vi.stubEnv('VITE_ALLOW_SIGNUP', 'false')
 vi.stubEnv('VITE_ENABLE_JOURNALS', 'false')
 vi.stubEnv('VITE_ENABLE_PROFILE_IMAGES', 'false')
 
-beforeEach(() => {
-  localStorage.clear()
-  document.documentElement.removeAttribute('data-theme')
-})
-afterEach(() => {
-  cleanup()
-  vi.restoreAllMocks()
-})
-HTMLDialogElement.prototype.showModal = function () {
-  this.setAttribute('open', '')
+if (typeof window !== 'undefined') {
+  beforeEach(() => {
+    localStorage.clear()
+    document.documentElement.removeAttribute('data-theme')
+  })
+  afterEach(cleanup)
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open')
+  }
+  window.scrollTo = () => {}
 }
-HTMLDialogElement.prototype.close = function () {
-  this.removeAttribute('open')
-}
-
-window.scrollTo = () => {}
+afterEach(() => vi.restoreAllMocks())
 vi.stubEnv('VITE_ENABLE_COMMUNITY', 'false')
 
 vi.stubEnv('VITE_ENABLE_RICH_EDITOR', 'false')
