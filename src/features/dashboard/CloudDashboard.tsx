@@ -6,7 +6,11 @@ import { Link } from 'react-router-dom'
 import { BookOpen, Plus } from 'lucide-react'
 import { LoadingState, PageHeading } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
-import { entryTitle, listEntrySummaries } from '../journal/journalApi'
+import {
+  entryTitle,
+  readJournalOverview,
+  readJournalPage,
+} from '../journal/journalApi'
 import type { EntrySummary } from '../journal/journalApi'
 import { journalStats } from '../journal/journalStats'
 import { listDeviceDrafts } from '../journal/localDrafts'
@@ -25,7 +29,12 @@ export default function CloudDashboard({
   const [date, setDate] = useState('')
   const [deviceDrafts, setDeviceDrafts] = useState(() => listDeviceDrafts())
   const [order, setOrder] = useState('newest')
-  const [visibleCount, setVisibleCount] = useState(24)
+  const [page, setPage] = useState(0)
+  const [more, setMore] = useState(false)
+  const [overview, setOverview] = useState<Awaited<
+    ReturnType<typeof readJournalOverview>
+  > | null>(null)
+  const [activityWindow] = useState(() => journalStats([]).activity)
   const [view, setView] = useState<'list' | 'gallery'>(() => {
     try {
       return localStorage.getItem('deardaily.library-view') === 'list'
@@ -42,45 +51,65 @@ export default function CloudDashboard({
     const load = async () => {
       const request = ++sequence
       try {
-        const result = await listEntrySummaries(client, session.user.id)
+        const result = await readJournalPage(client, {
+          search,
+          mood: mood === 'All moods' ? null : mood,
+          date: date || null,
+          order,
+          page,
+        })
         if (active && request === sequence) {
-          setRows(result)
+          setRows(result.rows)
+          setMore(result.more)
           setStatus('ready')
         }
       } catch {
         if (active && request === sequence) setStatus('error')
       }
     }
-    void load()
+    const delay = window.setTimeout(load, search ? 250 : 0)
+    window.addEventListener('focus', load)
+    return () => {
+      active = false
+      window.clearTimeout(delay)
+      window.removeEventListener('focus', load)
+    }
+  }, [client, session, refresh, search, mood, date, order, page])
+  useEffect(() => {
+    if (!client || !session) return
+    let active = true
+    const load = () =>
+      void readJournalOverview(
+        client,
+        activityWindow[0].date,
+        activityWindow.at(-1)!.date,
+      )
+        .then((result) => {
+          if (active) setOverview(result)
+        })
+        .catch(() => {
+          if (active) setOverview(null)
+        })
+    load()
     window.addEventListener('focus', load)
     return () => {
       active = false
       window.removeEventListener('focus', load)
     }
-  }, [client, session, refresh])
+  }, [client, session, refresh, activityWindow])
   useEffect(() => {
     const refreshLocal = () => setDeviceDrafts(listDeviceDrafts())
     window.addEventListener('focus', refreshLocal)
     return () => window.removeEventListener('focus', refreshLocal)
   }, [])
-  const stats = journalStats(rows)
-  const filtered = rows
-    .filter(
-      (r) =>
-        (!search ||
-          [r.title, r.body, ...r.tags]
-            .join(' ')
-            .toLowerCase()
-            .includes(search.toLowerCase())) &&
-        (mood === 'All moods' || r.mood === mood) &&
-        (!date || r.entry_date === date),
-    )
-    .sort((a, b) =>
-      order === 'title'
-        ? a.title.localeCompare(b.title)
-        : (order === 'oldest' ? 1 : -1) *
-          a.entry_date.localeCompare(b.entry_date),
-    )
+  const activity = activityWindow.map((day) => {
+    const count = overview?.activity[day.date] ?? 0
+    return { ...day, minutes: count, level: Math.min(count, 4) }
+  })
+  function changePage(next: number) {
+    setStatus('loading')
+    setPage(next)
+  }
   return (
     <div className={`page dashboard ${library ? 'journal-library' : ''}`}>
       <PageHeading
@@ -103,13 +132,16 @@ export default function CloudDashboard({
           </p>
           <button
             className="button secondary"
-            onClick={() => setRefresh((n) => n + 1)}
+            onClick={() => {
+              setStatus('loading')
+              setRefresh((n) => n + 1)
+            }}
           >
             Retry loading
           </button>
         </div>
       )}
-      {status !== 'loading' && (
+      {
         <>
           {!!deviceDrafts.length && (
             <section className="panel recent device-drafts">
@@ -144,8 +176,8 @@ export default function CloudDashboard({
             <>
               <div className="stats">
                 {[
-                  [rows.length, 'Total entries'],
-                  [stats.words, 'Words written'],
+                  [overview?.total ?? '—', 'Total entries'],
+                  [overview?.words ?? '—', 'Words written'],
                 ].map(([value, label]) => (
                   <article className="panel stat" key={label}>
                     <BookOpen />
@@ -156,7 +188,7 @@ export default function CloudDashboard({
                   </article>
                 ))}
               </div>
-              <ActivityHeatmap activity={stats.activity} real />
+              <ActivityHeatmap activity={overview ? activity : []} real />
             </>
           )}
           <section className="panel recent">
@@ -200,7 +232,10 @@ export default function CloudDashboard({
                 Sort
                 <select
                   value={order}
-                  onChange={(e) => setOrder(e.target.value)}
+                  onChange={(e) => {
+                    setOrder(e.target.value)
+                    changePage(0)
+                  }}
                 >
                   <option value="newest">Newest</option>
                   <option value="oldest">Oldest</option>
@@ -211,13 +246,22 @@ export default function CloudDashboard({
                 Search
                 <input
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSearch(e.target.value)
+                    changePage(0)
+                  }}
                   placeholder="Title, words or tags"
                 />
               </label>
               <label>
                 Mood
-                <select value={mood} onChange={(e) => setMood(e.target.value)}>
+                <select
+                  value={mood}
+                  onChange={(e) => {
+                    setMood(e.target.value)
+                    changePage(0)
+                  }}
+                >
                   {['All moods', ...availableMoods.map((mood) => mood[0])].map(
                     (m) => (
                       <option key={m}>{m}</option>
@@ -230,14 +274,21 @@ export default function CloudDashboard({
                 <input
                   type="date"
                   value={date}
-                  onChange={(e) => setDate(e.target.value)}
+                  onChange={(e) => {
+                    setDate(e.target.value)
+                    changePage(0)
+                  }}
                 />
               </label>
             </div>
-            {!filtered.length && (
+            {status === 'ready' && !rows.length && (
               <div className="empty-state">
                 <h3>
-                  {rows.length
+                  {overview?.total ||
+                  search ||
+                  mood !== 'All moods' ||
+                  date ||
+                  page > 0
                     ? 'No matching pages.'
                     : 'Your first page is waiting.'}
                 </h3>
@@ -249,7 +300,7 @@ export default function CloudDashboard({
                 view === 'gallery' ? 'journal-gallery' : 'journal-list'
               }
             >
-              {filtered.slice(0, visibleCount).map((r) => (
+              {(status === 'loading' ? [] : rows).map((r) => (
                 <Link
                   to={`/app/write/${r.id}`}
                   className="entry-row"
@@ -290,20 +341,31 @@ export default function CloudDashboard({
                 </Link>
               ))}
             </div>
-            {visibleCount < filtered.length && (
-              <button
-                className="button secondary"
-                onClick={() => setVisibleCount((count) => count + 24)}
-              >
-                Show more entries
-              </button>
+            {(page > 0 || more) && (
+              <nav aria-label="Journal pages" className="row">
+                <button
+                  className="button secondary"
+                  disabled={page === 0 || status === 'loading'}
+                  onClick={() => changePage(page - 1)}
+                >
+                  Previous
+                </button>
+                <span>Page {page + 1}</span>
+                <button
+                  className="button secondary"
+                  disabled={!more || status === 'loading'}
+                  onClick={() => changePage(page + 1)}
+                >
+                  Next
+                </button>
+              </nav>
             )}
           </section>
           <p className="tiny muted">
             Each checkmark is a day you wrote. Drafts do not count.
           </p>
         </>
-      )}
+      }
     </div>
   )
 }
