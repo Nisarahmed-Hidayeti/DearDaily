@@ -28,3 +28,44 @@ it.each([
     expect(query.eq).toHaveBeenCalledWith('version', 4)
   },
 )
+
+it.each([
+  [4, 5, 'Synthetic body', true],
+  [null, 1, 'Synthetic body', true],
+  [4, 5, 'An independent edit', false],
+  [4, 6, 'Synthetic body', false],
+] as const)(
+  'reconciles a single matching committed revision (%s, %s, %s)',
+  async (version, serverVersion, body, confirmed) => {
+    const draft = { ...newDraft(), title: 'Test entry', body: 'Synthetic body' }
+    const row = {
+      ...draft,
+      body,
+      version: serverVersion,
+      user_id: 'synthetic-owner',
+      id: 'synthetic-entry',
+    }
+    const query = {
+      insert: vi.fn().mockReturnThis(),
+      update: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      single: vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: null,
+          error: { code: version === null ? '23505' : 'PGRST116' },
+        })
+        .mockResolvedValueOnce({ data: row, error: null }),
+    }
+    const client = { from: () => query } as unknown as SupabaseClient
+    const attempt = saveEntry(client, row.user_id, row.id, draft, version)
+    if (confirmed) await expect(attempt).resolves.toBe(row)
+    else await expect(attempt).rejects.toMatchObject({ kind: 'conflict' })
+    expect(query.eq).toHaveBeenCalledWith('user_id', row.user_id)
+    expect(query.eq).toHaveBeenCalledWith('id', row.id)
+    expect(
+      query.insert.mock.calls.length + query.update.mock.calls.length,
+    ).toBe(1)
+  },
+)
