@@ -23,6 +23,7 @@ VITE_ENABLE_LIVE_RHYTHM = "true"
     Referrer-Policy = "no-referrer"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
+    Permissions-Policy = "camera=(), geolocation=(), microphone=(self)"
 
 [[headers]]
   for = "/auth/*"
