@@ -2023,6 +2023,25 @@
   accent-color: var(--accent);
 }
 
+@media (max-width: 359px) {
+  .studio-shell .notion-editor .editor-canvas .editor-title-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .studio-shell .notion-editor .editor-canvas .title-input {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 22px;
+    letter-spacing: -0.5px;
+  }
+  .studio-shell .notion-editor .editor-canvas .editor-youtube {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: end;
+    margin: 0 0 8px;
+  }
+}
+
 @media (max-width: 480px) {
   .modal .publication-receipt {
     grid-template-columns: minmax(0, 1fr);
