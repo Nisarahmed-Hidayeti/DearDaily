@@ -148,3 +148,24 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - PR #98 passed CI and preview checks. After a guarded update misses or a retry collides with an existing insert, it reads only the caller's row and confirms success only when the next version and all submitted fields exactly match. Differing or later revisions remain conflicts. Regression coverage also exercises the existing offline-to-online event path. Netlify marked `833be4391150fde3c2dd195f34cbf6f351736ec8` ready. Hosted multi-device conflicts and a real lost reply remain unverified.
 - Recovery copies can persist after sign-out for interrupted saves. Corrected the settings description and added owner-scoped download and confirmed local removal controls in Account privacy. The same existing browser storage keys and journal recovery workflow remain. Other accounts' keys and guest drafts are excluded from these controls. There is no automatic purge or cloud deletion.
 - Browser-local recovery is still readable by someone with access to the same browser profile or its tools. IndexedDB migration, storage-exhaustion coverage and hosted shared-device recovery remain pending. Revert this PR to remove the controls without changing locally stored recovery keys.
+
+- PR #100 passed the isolated verification job and Netlify preview. Recovery controls merged as `7ee2573f0959375a241c982981b95d3ffe3d4e8b`. Hosted confirmation requires a disposable signed-in browser.
+
+### Deletion request release
+
+- PR #97 passed isolated CI and Netlify preview. Hosted Supabase confirmed authenticated access, anonymous denial and no timestamp without an identity. Merge `7b0bb647f188cd99b01c4eec6f06c992c5501c9f` is on main. A real account's lifecycle was not exercised.
+
+## Phase 2.5 · Journal cursor pagination and performance measurements
+
+- Deep pages previously skipped all preceding rows, and inserts or deletes before the boundary could repeat or omit entries. The new opt-in page RPC uses a boundary containing the last visible row's ID, date, title and pin timestamp. The previous RPC remains for compatibility. Newer inserts and removal of the boundary row do not shift the next request. Reordering a row while browsing can still move it across the cursor.
+- The dashboard preserves the 24-row display, one lookahead, filters, sorting and pin precedence. It keeps prior cursors in memory for Previous and clears them on filter or pin changes. The overview is still a separate call and still computes words from the owner's text.
+- Synthetic SQL tests include a deleted boundary and newer insertion, title sort, ownership and bounded results. The fixture reports mean database execution time over five queries and result JSON size at 100, 1,000 and 10,000 entries. Measurements are diagnostic and do not gate CI on a runner-specific latency threshold.
+- Public shell benchmark from matched immutable Netlify builds, using `curl --compressed` for the shell and its directly linked JS/CSS. PR #90 baseline sent 192,146 JS and 22,842 CSS bytes across 10 assets. PR #96 sent 195,883 JS and 23,824 CSS bytes across 13 assets. This is a small increase, with editor/lazy assets, images and API responses excluded. Three-sample median raw shell TTFB varied between 553–957 ms for the baseline and 556–734 ms for #96. These samples do not establish an improvement in network or render performance.
+- Public search returned the correct empty state at 390 px on production, with zero captured console errors in that interaction. Browser Resource Timing was unavailable in the hosted test interface. Core Web Vitals, authenticated editor rendering, media timings and physical Android devices remain unmeasured.
+- Release gate: run CI and verify the new function and grants on the hosted database before merge. Rollback the dashboard PR first. The old function is still available.
+
+### Cursor and device checks
+
+- CI benchmark for the tested synthetic dataset averaged 0.73 → 0.26 ms at 100 entries, 2.85 → 0.81 ms at 1,000 and 23.24 → 6.21 ms at 10,000 on the deepest sampled pages. Page JSON was 1,520 or 6,080 bytes in these samples. This is server execution time, from one runner, and excludes HTTP and render time.
+- Hosted Supabase verified authenticated EXECUTE, anonymous denial and empty results without an identity for the cursor RPC.
+- The debug Android APK installed and the main activity reached the foreground on a fresh Android API 36 emulator. No physical-device, microphone, authenticated flow or deep-link claim follows from this startup check.
