@@ -171,8 +171,25 @@ export async function saveEntry(
   const { data, error, status } = await query.select('*').single()
   if (error || !data) {
     if (status === 401 || status === 403) throw new JournalSaveError('auth')
-    if (error?.code === 'PGRST116' || error?.code === '23505')
+    if (error?.code === 'PGRST116' || error?.code === '23505') {
+      // A response can be lost after the preceding save committed. Read back
+      // exactly one expected revision before treating it as our confirmed save.
+      const current = await loadEntry(client, userId, id).catch(() => null)
+      if (current?.version === (version ?? 0) + 1) {
+        const fields = Object.keys(savedDraft) as (keyof Draft)[]
+        const submitted = fields.filter((key) => savedDraft[key] !== undefined)
+        const select = (source: Draft) =>
+          Object.fromEntries(
+            submitted.map((key) => [key, source[key]]),
+          ) as Draft
+        if (
+          draftFingerprint(select(current)) ===
+          draftFingerprint(select(savedDraft))
+        )
+          return current
+      }
       throw new JournalSaveError('conflict')
+    }
     if (status === 0 || status === 408 || status === 429 || status >= 500)
       throw new JournalSaveError('retryable')
     throw new JournalSaveError('failed')

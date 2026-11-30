@@ -40,3 +40,34 @@ it('shares one in-flight save with an upload instead of reporting an unconfirmed
   })
   expect(result.current.row?.id).toBe(result.current.id)
 })
+
+it('keeps offline changes local and resumes cloud saving on reconnect', async () => {
+  let online = false
+  vi.spyOn(window.navigator, 'onLine', 'get').mockImplementation(() => online)
+  vi.mocked(saveEntry)
+    .mockClear()
+    .mockImplementation(async (_client, userId, id, draft) => ({
+      ...draft,
+      id,
+      user_id: userId,
+      version: 1,
+      created_at: 'now',
+      updated_at: 'now',
+    }))
+  const { result } = renderHook(() => useJournalEntry())
+  await act(async () => {
+    result.current.setDraft((draft) => ({
+      ...draft,
+      title: 'Synthetic offline writing',
+    }))
+  })
+  expect(result.current.savedLocally).toBe(true)
+  expect(saveEntry).not.toHaveBeenCalled()
+  online = true
+  await act(async () => {
+    window.dispatchEvent(new Event('online'))
+  })
+  expect(saveEntry).toHaveBeenCalledOnce()
+  expect(result.current.row?.title).toBe('Synthetic offline writing')
+  expect(result.current.dirty).toBe(false)
+})
