@@ -179,9 +179,7 @@ export async function saveEntry(
         const fields = Object.keys(savedDraft) as (keyof Draft)[]
         const submitted = fields.filter((key) => savedDraft[key] !== undefined)
         const select = (source: Draft) =>
-          Object.fromEntries(
-            submitted.map((key) => [key, source[key]]),
-          ) as Draft
+          Object.fromEntries(submitted.map((key) => [key, source[key]]))
         if (
           draftFingerprint(select(current)) ===
           draftFingerprint(select(savedDraft))
@@ -422,7 +420,7 @@ export function exportMarkdown(draft: Draft, publicOnly = false) {
 }
 
 /** JSONB reorders object keys; object ordering must never trigger another save. */
-export function draftFingerprint(draft: Draft): string {
+export function draftFingerprint(draft: Partial<Draft>): string {
   return JSON.stringify(draft, (_key, value) =>
     value && typeof value === 'object' && !Array.isArray(value)
       ? Object.fromEntries(
