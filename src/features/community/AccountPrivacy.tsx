@@ -1,3 +1,4 @@
+import { DeviceRecovery } from './DeviceRecovery'
 import { DeletionRequest } from './DeletionRequest'
 import { useEffect, useRef, useState } from 'react'
 import { PageHeading } from '../../components/Shared'
@@ -186,6 +187,9 @@ export default function AccountPrivacy() {
           Export account data
         </button>
       </section>
+      {session && (
+        <DeviceRecovery key={session.user.id} userId={session.user.id} />
+      )}
       <DeletionRequest key={session?.user.id} />
       <p role="status">{message}</p>
     </div>
