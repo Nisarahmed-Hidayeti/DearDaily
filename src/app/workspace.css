@@ -300,6 +300,7 @@
   }
   .studio-main {
     margin-left: 0;
+    transition: none;
   }
   .studio-mobile-header {
     display: flex;
