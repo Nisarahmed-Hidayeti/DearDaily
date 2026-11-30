@@ -1,5 +1,6 @@
+import { DeletionRequest } from './DeletionRequest'
 import { useEffect, useRef, useState } from 'react'
-import { PageHeading, Modal } from '../../components/Shared'
+import { PageHeading } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { listEntries } from '../journal/journalApi'
 import {
@@ -12,7 +13,6 @@ export default function AccountPrivacy() {
   const { client, session } = useAuth()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [confirm, setConfirm] = useState(false)
   const backup = useRef<AbortController | null>(null)
   const [progress, setProgress] = useState('')
   useEffect(() => () => backup.current?.abort(), [session?.user.id])
@@ -186,64 +186,8 @@ export default function AccountPrivacy() {
           Export account data
         </button>
       </section>
-      <section className="panel">
-        <h2>Request account deletion</h2>
-        <p>
-          Closed-beta deletion is manually fulfilled by the project owner. A
-          request does not immediately delete your account or unpublish stories.
-          You can unpublish stories and delete individual entries now. Export
-          anything you want to keep first.
-        </p>
-        <p>
-          There is no promised automatic completion time. Backup retention and
-          deletion confirmation require owner review before a wider release.
-        </p>
-        <button
-          className="button secondary"
-          disabled={busy}
-          onClick={() => setConfirm(true)}
-        >
-          Request account deletion
-        </button>
-      </section>
+      <DeletionRequest key={session?.user.id} />
       <p role="status">{message}</p>
-      {confirm && (
-        <Modal
-          title="Request account deletion?"
-          onClose={() => {
-            if (!busy) setConfirm(false)
-          }}
-        >
-          <p>
-            This records a private request for the project owner. Your account
-            and stories remain available until it is fulfilled. No email is sent
-            automatically.
-          </p>
-          <button
-            className="button"
-            disabled={busy}
-            onClick={async () => {
-              if (!client) return
-              setBusy(true)
-              try {
-                const { error } = await client.rpc('request_account_deletion')
-                setConfirm(false)
-                setMessage(
-                  error
-                    ? 'Request not confirmed. Reconnect and retry.'
-                    : 'Deletion request recorded. Contact the project owner for completion; your data has not yet been deleted.',
-                )
-              } catch {
-                setMessage('Request not confirmed. Reconnect and retry.')
-              } finally {
-                setBusy(false)
-              }
-            }}
-          >
-            Confirm deletion request
-          </button>
-        </Modal>
-      )}
     </div>
   )
 }
