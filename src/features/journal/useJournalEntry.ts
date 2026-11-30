@@ -18,7 +18,11 @@ import type { Draft, JournalEntry } from './journalApi'
 
 import { recoveryStorageKey, type Recovery } from './recoveryStorage'
 
-export function useJournalEntry(existingId?: string, newId?: string) {
+export function useJournalEntry(
+  existingId?: string,
+  newId?: string,
+  importingDeviceDraft = false,
+) {
   const { client, session } = useAuth()
   const userId = session!.user.id
   const [id] = useState(() => existingId ?? newId ?? crypto.randomUUID())
@@ -58,7 +62,7 @@ export function useJournalEntry(existingId?: string, newId?: string) {
   const dirty = !emptyNewPage && draftFingerprint(draft) !== confirmed
   const recoveryKey = recoveryStorageKey(
     userId,
-    loadInitially || row ? id : 'new',
+    loadInitially || row || importingDeviceDraft ? id : 'new',
   )
   const [recovery, setRecovery] = useState<Recovery | null>(() => {
     try {
@@ -178,7 +182,7 @@ export function useJournalEntry(existingId?: string, newId?: string) {
               '/app/write/' + id,
             )
           }
-          if (!row && !loadInitially) {
+          if (!row && !loadInitially && !importingDeviceDraft) {
             try {
               localStorage.removeItem(recoveryKey)
             } catch {
@@ -232,6 +236,7 @@ export function useJournalEntry(existingId?: string, newId?: string) {
       id,
       row,
       loadInitially,
+      importingDeviceDraft,
       recoveryKey,
       recovery,
     ],
