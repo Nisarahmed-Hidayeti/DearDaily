@@ -1,3 +1,4 @@
+import { PinControl } from '../pins/PinControl'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
@@ -21,14 +22,18 @@ export default function PublishedManager() {
       for (let i = 0; i < ids.length; i += 50) {
         const { data, error } = await client
           .from('public_stories')
-          .select<string, CommunityStory>(storyFields)
+          .select<string, CommunityStory>(`${storyFields},pinned_at`)
           .in('id', ids.slice(i, i + 50))
         if (error) throw error
         stories.push(...(data as CommunityStory[]))
       }
       if (active) {
         setRows(
-          stories.sort((a, b) => b.published_at.localeCompare(a.published_at)),
+          stories.sort(
+            (a, b) =>
+              (b.pinned_at ?? '').localeCompare(a.pinned_at ?? '') ||
+              b.published_at.localeCompare(a.published_at),
+          ),
         )
         setMessage('')
       }
@@ -57,7 +62,7 @@ export default function PublishedManager() {
         </p>
       )}
       {rows.map((r) => (
-        <section className="panel published-row" key={r.id}>
+        <section className="panel published-row pin-card" key={r.id}>
           <div>
             <h2>{r.title}</h2>
             <p className="muted">
@@ -65,6 +70,18 @@ export default function PublishedManager() {
               {r.public_username ? `@${r.public_username}` : 'Anonymous writer'}
             </p>
           </div>
+          {r.public_username && (
+            <PinControl
+              id={r.id}
+              label={r.title}
+              pinned={!!r.pinned_at}
+              scope="profile"
+              onChange={() => {
+                setRetry((n) => n + 1)
+                window.dispatchEvent(new Event('deardaily:public-stories'))
+              }}
+            />
+          )}
           <div className="row">
             <Link className="text-link" to={`/explore/published/${r.id}`}>
               View

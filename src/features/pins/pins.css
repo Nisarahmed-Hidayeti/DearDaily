@@ -1,0 +1,66 @@
+.pin-card,
+.profile-pinned-card {
+  position: relative;
+  min-width: 0;
+}
+.pin-card > .entry-row {
+  height: 100%;
+}
+.pin-control,
+.pinned-story-mark {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+}
+.pin-button,
+.pinned-story-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--elevated);
+  color: var(--muted);
+}
+.pin-button {
+  cursor: pointer;
+}
+.pin-control[data-pinned='true'] .pin-button,
+.pinned-story-mark {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.pin-error {
+  position: absolute;
+  inset-inline-end: 0;
+  width: min(210px, 74vw);
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--elevated);
+  color: var(--text);
+  font-size: 0.8rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pin-card:not(:hover, :focus-within)
+    .pin-control[data-pinned='false']:not(:has(.pin-error)) {
+    opacity: 0;
+  }
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .pin-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pin-control {
+    transition: opacity 140ms ease;
+  }
+  .pin-button:active {
+    transform: scale(0.94);
+  }
+}

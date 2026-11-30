@@ -1,3 +1,4 @@
+import { PinnedStoryMark } from '../pins/PinControl'
 import { validateMusic } from '../music/music'
 import { entryIcon } from '../rich-editor/emojis'
 import { PublicAuthor } from './PublicAuthor'
@@ -15,7 +16,8 @@ export function StoryCard({ story: s }: { story: CommunityStory }) {
     /* Unknown public format remains a normal story. */
   }
   return (
-    <article className="story-card">
+    <article className="story-card profile-pinned-card">
+      {s.pinned_at && <PinnedStoryMark />}
       <Link
         to={`/explore/published/${s.id}`}
         className="story-art"

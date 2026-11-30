@@ -177,7 +177,13 @@ export async function storyPage(
 ) {
   let query = client
     .from('public_stories')
-    .select<string, CommunityStory>(storyFields, { count: 'exact' })
+    .select<string, CommunityStory>(
+      options.username ? `${storyFields},pinned_at` : storyFields,
+      { count: 'exact' },
+    )
+  if (options.username)
+    query = query.order('pinned_at', { ascending: false, nullsFirst: false })
+  query = query
     .order('published_at', { ascending: Boolean(options.oldest) })
     .order('id', { ascending: Boolean(options.oldest) })
   if (options.search?.trim())
