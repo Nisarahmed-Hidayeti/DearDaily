@@ -210,3 +210,9 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - The landing page's start-writing action sent visitors into registration despite an existing device-local editor. It now opens the writer directly, and the demo banner describes local saving accurately.
 - A retried transfer previously generated a different cloud ID on reload, which could duplicate the imported entry. Transfer now uses the validated local UUID and a dedicated account recovery key. A confirmed save removes the guest copy, while failed or conflicting saves preserve it. The normal version guard and account ownership policy remain in force.
 - Tests cover the public start-writing route, stable transfer identity, the guest storage quota failure path and editor first-save/reconnect behavior. Hosted transfer between guest and account still requires a disposable account. No database changes. Revert this PR to restore the prior routing and transfer behavior.
+
+## Final mission · CI runtime and dependency audit
+
+- Updated the verification workflow to GitHub-maintained checkout v5 and setup-node v6 so action runtimes use Node 24 on GitHub-hosted runners. The project runtime remains Node 22. The workflow's explicit npm cache setting is unchanged.
+- `npm audit` identified nine moderate advisories in development/lint dependencies. `npm audit fix` updated compatible lockfile resolutions without changing direct dependency ranges; clean `npm ci`, typecheck, lint, all 336 frontend tests, production build and the service-worker contract check passed, and the full audit now reports zero vulnerabilities. GitHub verification is the release gate for the workflow-runtime change.
+- No application runtime, database, media, account, Netlify or production data changes. Roll back by reverting this scoped PR; no data rollback is required.
