@@ -53,8 +53,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
     if (mode === 'reset-password' && !loading)
       window.history.replaceState(null, '', location.pathname)
   }, [mode, loading, location.pathname])
-  const signupClosed =
-    mode === 'sign-up' && (!authConfig?.allowSignup || !captchaSiteKey)
+  const signupAvailable = authConfig?.allowSignup === true && !!captchaSiteKey
+  const signupClosed = mode === 'sign-up' && !signupAvailable
   const resetUnavailable = mode === 'reset-password' && (!session || !recovery)
   const needsPassword = mode !== 'forgot-password'
   const needsConfirmation = mode === 'sign-up' || mode === 'reset-password'
@@ -385,7 +385,9 @@ export function AuthPage({ mode }: { mode: Mode }) {
           {mode === 'sign-in' && (
             <>
               <Link to="/auth/forgot-password">Forgot password?</Link>
-              <Link to="/auth/sign-up">Create an account</Link>
+              {signupAvailable && (
+                <Link to="/auth/sign-up">Create an account</Link>
+              )}
             </>
           )}
           {mode === 'reset-password' && (
