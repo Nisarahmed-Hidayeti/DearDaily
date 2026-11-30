@@ -1,3 +1,4 @@
+import { SearchProvider } from './features/search/WorkspaceSearch'
 import { AndroidAuthLinks } from './features/auth/AndroidAuthLinks'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AppearanceProvider } from './features/appearance/AppearanceProvider'
@@ -65,7 +66,9 @@ export function AppRoutes({ client }: { client?: SupabaseClient } = {}) {
   return (
     <AuthProvider client={client}>
       <AndroidAuthLinks />
-      <ThemedRoutes />
+      <SearchProvider>
+        <ThemedRoutes />
+      </SearchProvider>
     </AuthProvider>
   )
 }

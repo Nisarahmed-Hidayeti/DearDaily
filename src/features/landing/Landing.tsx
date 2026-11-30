@@ -1,3 +1,4 @@
+import { SearchButton } from '../search/WorkspaceSearch'
 import { journalEnabled } from '../journal/journalApi'
 import { Link, NavLink } from 'react-router-dom'
 import {
@@ -21,6 +22,7 @@ export default function Landing() {
           <a href="#features">Features</a>
         </div>
         <div className="row">
+          <SearchButton />
           {loading ? (
             <span className="muted" role="status">
               Restoring your account…
