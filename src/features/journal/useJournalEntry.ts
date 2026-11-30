@@ -16,7 +16,7 @@ import {
 } from './journalApi'
 import type { Draft, JournalEntry } from './journalApi'
 
-type Recovery = { draft: Draft; version: number | null }
+import { recoveryStorageKey, type Recovery } from './recoveryStorage'
 
 export function useJournalEntry(existingId?: string, newId?: string) {
   const { client, session } = useAuth()
@@ -56,7 +56,10 @@ export function useJournalEntry(existingId?: string, newId?: string) {
     !draft.writing_document?.page &&
     (!draft.cover_preset || draft.cover_preset === 'none')
   const dirty = !emptyNewPage && draftFingerprint(draft) !== confirmed
-  const recoveryKey = `deardaily.recovery.v1.${userId}.${loadInitially || row ? id : 'new'}`
+  const recoveryKey = recoveryStorageKey(
+    userId,
+    loadInitially || row ? id : 'new',
+  )
   const [recovery, setRecovery] = useState<Recovery | null>(() => {
     try {
       const stored = JSON.parse(
