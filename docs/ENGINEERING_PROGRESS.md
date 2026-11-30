@@ -86,3 +86,14 @@ PR #88 passed GitHub verification and Netlify preview checks. Netlify recorded m
 - Production browser baseline covered the landing, dashboard, journal, settings, editor, Explore and sign-in routes at 320, 375, 390, 430, 768 and 1280 px. Protected content did not have an authenticated fixture. The narrow journal showed cramped inline filter labels, and the mobile workspace used the desk-style dialog.
 - Implemented a safe-area-aware mobile tab bar with active state, a dismissible bottom account sheet, reduced-motion support and labeled, touch-sized journal controls. Obsidian Black now provides the fallback before render and for new preferences. The additive database change updates the default without rewriting existing records. All six themes remain selectable.
 - Rollback: revert the frontend release and restore the previous column default in a reviewed forward migration. No stored preference values require a rewrite.
+
+### Mobile and theme release
+
+- PR #93 passed CI after updating theme assertions and making the existing picker test use direct click events. The 320 px preview showed the account sheet anchored at the bottom and dismissed on a backdrop tap. The preview resolved Obsidian Black for a new browsing session. Hosted Supabase confirmed the new column default. Netlify marked merge `89104ce168f0b2af4305532386b763ca96257188` ready on production.
+- Remaining mobile work includes authenticated editor keyboard and formatting, full-device verification, accessibility polish, and cross-theme visual review.
+
+## Premium experience · Global search
+
+- Added a public and workspace search dialog with Ctrl/Cmd+K, touch entry points, keyboard navigation, debounced requests and categorized results. Private search uses the existing owner-scoped journal page. New invoker functions search owned snapshots and the public directory with bounded result sets.
+- The public directory returns visible profile names and public story titles. Owned search joins through the caller's journal RLS. Requests are canceled on close, query change or session change. The dialog stores results only in memory.
+- Added a keyboard navigation test and a rollback-only visibility and ownership database fixture. Verify the additive RPCs on the hosted project after CI and before merge. Revert the frontend PR to remove search. The unused read-only RPCs can stay in place.
