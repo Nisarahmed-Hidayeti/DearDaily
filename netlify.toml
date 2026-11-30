@@ -4,6 +4,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # Keep the client UI aligned with Supabase while production registration is closed.
+  VITE_ALLOW_SIGNUP = "false"
 
 [context.production.environment]
   VITE_ENABLE_PROFILE_IMAGES = "true"

@@ -8,6 +8,7 @@ import { entryTitle, exportMarkdown, localDay, newDraft } from './journalApi'
 import type { Draft } from './journalApi'
 import { getDeviceDraft, saveDeviceDraft } from './localDrafts'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { authConfig } from '../../lib/supabase/client'
 export default function Editor() {
   const { id: routeId } = useParams()
   const navigate = useNavigate()
@@ -22,6 +23,8 @@ export default function Editor() {
     [preview, setPreview] = useState(false)
   const [reviewPublic, setReviewPublic] = useState(false)
   const [publishGate, setPublishGate] = useState(false)
+  const signupAvailable =
+    authConfig?.allowSignup === true && !!authConfig.captchaSiteKey
   const [saveStatus, setSaveStatus] = useState<
     'editing' | 'saved' | 'unavailable'
   >('saved')
@@ -306,8 +309,11 @@ export default function Editor() {
       {publishGate && (
         <Modal title="Sign in to publish" onClose={() => setPublishGate(false)}>
           <p>
-            Your private draft is saved on this device. Sign in or create an
+            Your private draft is saved on this device. Sign in to an existing
             account to publish a story.
+            {signupAvailable
+              ? ' You can also create an account.'
+              : ' New account registration is currently closed.'}
           </p>
           <div className="row">
             <Link
@@ -316,12 +322,14 @@ export default function Editor() {
             >
               Sign in
             </Link>
-            <Link
-              className="button secondary"
-              to={`/auth/sign-up?next=${encodeURIComponent('/app/journal')}`}
-            >
-              Create account
-            </Link>
+            {signupAvailable && (
+              <Link
+                className="button secondary"
+                to={`/auth/sign-up?next=${encodeURIComponent('/app/journal')}`}
+              >
+                Create account
+              </Link>
+            )}
           </div>
         </Modal>
       )}

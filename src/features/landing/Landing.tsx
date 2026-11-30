@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { Logo } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
+import { authConfig } from '../../lib/supabase/client'
 export default function Landing() {
   usePublicMetadata({
     title: 'DearDaily — Every day has a story.',
@@ -19,6 +20,8 @@ export default function Landing() {
     path: '/',
   })
   const { session, loading } = useAuth()
+  const signupAvailable =
+    authConfig?.allowSignup === true && !!authConfig.captchaSiteKey
   return (
     <div className="landing">
       <nav className="public-nav">
@@ -48,9 +51,11 @@ export default function Landing() {
               <Link className="quiet" to="/auth/sign-in">
                 Sign in
               </Link>
-              <Link className="button small" to="/auth/sign-up">
-                Get started <ArrowRight size={15} />
-              </Link>
+              {signupAvailable && (
+                <Link className="button small" to="/auth/sign-up">
+                  Get started <ArrowRight size={15} />
+                </Link>
+              )}
             </>
           )}
         </div>

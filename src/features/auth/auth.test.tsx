@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   AuthChangeEvent,
   Session,
@@ -36,6 +36,11 @@ vi.mock('./BotCheck', async () => {
       return null
     },
   }
+})
+beforeEach(() => {
+  flags.allowSignup = false
+  flags.googleEnabled = false
+  flags.captchaSiteKey = null
 })
 const sessionA = { user: { id: 'user-a' } } as Session
 const sessionB = { user: { id: 'user-b' } } as Session
@@ -135,6 +140,21 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
       screen.getByRole('button', { name: 'Continue with Google' }),
     ).toBeDisabled()
     expect(mock.auth.signUp).not.toHaveBeenCalled()
+  })
+  it('does not advertise closed registration from the sign-in page', async () => {
+    form('sign-in')
+    await waitFor(() => expect(screen.getByLabelText('Email address')).toBeEnabled())
+    expect(screen.queryByRole('link', { name: 'Create an account' })).toBeNull()
+  })
+  it('keeps the account link when signup and CAPTCHA are enabled', async () => {
+    flags.allowSignup = true
+    flags.captchaSiteKey = 'synthetic-site-key'
+    form('sign-in')
+    await waitFor(() => expect(screen.getByLabelText('Email address')).toBeEnabled())
+    expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute(
+      'href',
+      '/auth/sign-up',
+    )
   })
   it('submits credentials to the SDK and navigates on success', async () => {
     const mock = form('sign-in')
