@@ -1,3 +1,4 @@
+import { usePublicMetadata } from '../../app/usePublicMetadata'
 import { VoiceNotes } from '../audio/VoiceNotes'
 import { voiceNotesEnabled } from '../audio/audio'
 import { entryIcon } from '../rich-editor/emojis'
@@ -24,6 +25,11 @@ import ReportStory from '../community/ReportStory'
 import type { CommunityStory } from '../community/communityApi'
 export { StoryDetail } from './DemoExplore'
 export default function Explore() {
+  usePublicMetadata({
+    title: 'Explore stories | DearDaily',
+    description: 'Discover stories DearDaily writers have chosen to publish.',
+    path: '/explore',
+  })
   return journalEnabled ? <PublicStories /> : <DemoExplore />
 }
 function PublicStories() {
@@ -245,6 +251,17 @@ export function PublishedStory() {
       document.removeEventListener('visibilitychange', load)
     }
   }, [client, id])
+  const published = status === 'ready' && story?.id === id ? story : null
+  usePublicMetadata({
+    title: published
+      ? `${published.title} | DearDaily`
+      : 'Public story | DearDaily',
+    description:
+      published?.body.replace(/\s+/g, ' ').trim().slice(0, 150) ||
+      'Read a public story on DearDaily.',
+    path: published ? `/explore/published/${published.id}` : undefined,
+    noindex: !published,
+  })
   if (!client)
     return (
       <div className="page">

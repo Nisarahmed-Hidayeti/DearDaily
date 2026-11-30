@@ -97,3 +97,9 @@ PR #88 passed GitHub verification and Netlify preview checks. Netlify recorded m
 - Added a public and workspace search dialog with Ctrl/Cmd+K, touch entry points, keyboard navigation, debounced requests and categorized results. Private search uses the existing owner-scoped journal page. New invoker functions search owned snapshots and the public directory with bounded result sets.
 - The public directory returns visible profile names and public story titles. Owned search joins through the caller's journal RLS. Requests are canceled on close, query change or session change. The dialog stores results only in memory.
 - Added a keyboard navigation test and a rollback-only visibility and ownership database fixture. Verify the additive RPCs on the hosted project after CI and before merge. Revert the frontend PR to remove search. The unused read-only RPCs can stay in place.
+
+## Phase 3 · Public indexing and profile accessibility
+
+- The profile editor preview had a second level-one heading. Its heading is now level two while the public profile keeps its own level-one heading. Added generic raw sharing metadata, a static public-route sitemap, and raw Netlify noindex headers for workspace and account routes. Browser metadata for public stories/profiles comes only from confirmed public responses and is cleared when visibility cannot be confirmed.
+- Added a repeatable raw HTTP indexing check and a frontend regression for removing the story canonical and title after withdrawal. Non-JavaScript crawlers still receive the generic shell on dynamic routes. Raw story-specific sharing metadata and HTTP 404/410 for missing stories remain open.
+- README links to the live site and a separate contributor guide. No domain, authentication, moderation, or database changes. Revert the frontend and Netlify config through a PR if needed.

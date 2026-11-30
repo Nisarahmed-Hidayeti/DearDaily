@@ -13,9 +13,10 @@
 - Personalize pages with covers, icons, photos, and music.
 - Keep entries private, or publish stories and manage a public profile.
 - Browse published writing and use the site on desktop or mobile.
+- Search your journal and public writing, review storage usage, and download a portable backup.
 
 Cover artwork credits and rights information are listed in [the image sources](public/covers/SOURCES.json).
 
 ## Built with
 
-React, TypeScript, Vite, and Supabase.
+React, TypeScript, Vite, TipTap, Supabase, Netlify and Capacitor. See the [contributor guide](docs/CONTRIBUTING.md) for architecture, testing and deployment.

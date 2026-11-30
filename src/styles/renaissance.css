@@ -3,7 +3,7 @@
   --editorial-line: 1.7;
   --reading-width: 760px;
 }
-.page-heading h1 {
+.page-heading .page-heading-title {
   font-size: clamp(28px, 3.2vw, 42px);
   line-height: 1.2;
   letter-spacing: -0.8px;
@@ -556,7 +556,9 @@
   line-height: 1;
   opacity: 0;
   cursor: pointer;
-  transition: opacity 140ms ease, background-color 140ms ease;
+  transition:
+    opacity 140ms ease,
+    background-color 140ms ease;
 }
 .profile-preview-edit:hover,
 .profile-preview-edit:focus-visible {
@@ -581,9 +583,13 @@
   padding: 0;
 }
 .profile-surface-preview .public-profile-banner:hover .profile-preview-edit,
-.profile-surface-preview .public-profile-banner:focus-within .profile-preview-edit,
+.profile-surface-preview
+  .public-profile-banner:focus-within
+  .profile-preview-edit,
 .profile-surface-preview .profile-preview-avatar:hover .profile-preview-edit,
-.profile-surface-preview .profile-preview-avatar:focus-within .profile-preview-edit {
+.profile-surface-preview
+  .profile-preview-avatar:focus-within
+  .profile-preview-edit {
   opacity: 1;
 }
 @media (hover: none) {
@@ -828,7 +834,7 @@
 .explore .page-heading {
   margin-bottom: 18px;
 }
-.explore .page-heading h1 {
+.explore .page-heading .page-heading-title {
   font-size: clamp(30px, 4vw, 42px);
 }
 .explore-controls {

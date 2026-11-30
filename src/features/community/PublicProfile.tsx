@@ -1,3 +1,4 @@
+import { usePublicMetadata } from '../../app/usePublicMetadata'
 import { liveRhythmEnabled } from './liveRhythm'
 import ActivityHeatmap from '../dashboard/ActivityHeatmap'
 import { publicRhythmEnabled, rhythmActivity } from './publicRhythm'
@@ -82,6 +83,18 @@ export default function PublicProfile() {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [client, username, page])
+  const visibleProfile =
+    status === 'ready' && profile?.username === username ? profile : null
+  usePublicMetadata({
+    title: visibleProfile
+      ? `${visibleProfile.display_name} | DearDaily`
+      : 'Public profile | DearDaily',
+    description:
+      visibleProfile?.bio.replace(/\s+/g, ' ').trim().slice(0, 150) ||
+      'Discover public writing on DearDaily.',
+    path: visibleProfile ? `/u/${encodeURIComponent(username)}` : undefined,
+    noindex: !visibleProfile,
+  })
   if (!validUsername(username))
     return (
       <div className="page">
@@ -159,7 +172,11 @@ export function PublicProfileSurface({
             alt="Author-selected public banner"
           />
         ) : cover ? (
-          <img src={cover.src} alt="Author-selected public banner" loading="lazy" />
+          <img
+            src={cover.src}
+            alt="Author-selected public banner"
+            loading="lazy"
+          />
         ) : (
           <span className="public-profile-empty-banner" aria-hidden="true" />
         )}
@@ -177,13 +194,17 @@ export function PublicProfileSurface({
             onClick={() => requestPhotoChange('banner')}
           >
             <ImagePlus size={16} />
-            <span>{photos?.banner || cover ? 'Change banner' : 'Add banner'}</span>
+            <span>
+              {photos?.banner || cover ? 'Change banner' : 'Add banner'}
+            </span>
           </button>
         )}
       </div>
       <section className="profile-masthead panel">
         <div className="profile-identity">
-          <span className={`profile-avatar${preview ? ' profile-preview-avatar' : ''}`}>
+          <span
+            className={`profile-avatar${preview ? ' profile-preview-avatar' : ''}`}
+          >
             <ProfileImage
               publicId={photos?.avatar}
               fallback={avatars[profile.avatar]}
@@ -203,6 +224,7 @@ export function PublicProfileSurface({
           <PageHeading
             eyebrow={`@${profile.username}`}
             title={profile.display_name}
+            level={preview ? 2 : 1}
           />
           <p className="profile-bio">{profile.bio}</p>
         </div>
