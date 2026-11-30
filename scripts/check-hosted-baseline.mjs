@@ -16,6 +16,13 @@ const html = await Promise.all(routes.map(async (path) => {
   const response = await get(path)
   assert.equal(response.status, 200, `Expected DearDaily shell at ${path}`)
   assert.match(response.headers.get('content-type') ?? '', /^text\/html/)
+  if (path === '/') {
+    assert.match(
+      response.headers.get('permissions-policy') ?? '',
+      /camera=\(\),\s*geolocation=\(\),\s*microphone=\(self\)/i,
+      'Expected camera and geolocation disabled, with microphone limited to this origin',
+    )
+  }
   const body = await response.text()
   assert.match(body, /<title>DearDaily/)
   console.log('PASS HTTP shell', path)
