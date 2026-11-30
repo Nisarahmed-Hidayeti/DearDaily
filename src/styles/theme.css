@@ -1851,3 +1851,10 @@ main:focus {
     font-size: 22px;
   }
 }
+
+@media (max-width: 359px) {
+  .editor-page .title-input {
+    font-size: 22px;
+    letter-spacing: -0.5px;
+  }
+}

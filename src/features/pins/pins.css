@@ -44,8 +44,8 @@
   color: var(--text);
   font-size: 0.8rem;
 }
-@media (hover: hover) and (pointer: fine) {
-  .pin-card:not(:hover, :focus-within)
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  :is(.pin-card, .profile-pinned-card):not(:hover, :focus-within)
     .pin-control[data-pinned='false']:not(:has(.pin-error)) {
     opacity: 0;
   }

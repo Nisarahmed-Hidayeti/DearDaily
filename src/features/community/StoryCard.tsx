@@ -1,11 +1,17 @@
-import { PinnedStoryMark } from '../pins/PinControl'
+import { PinControl, PinnedStoryMark } from '../pins/PinControl'
 import { validateMusic } from '../music/music'
 import { entryIcon } from '../rich-editor/emojis'
 import { PublicAuthor } from './PublicAuthor'
 import { PageCover } from '../rich-editor/PageCover'
 import { Link } from 'react-router-dom'
 import type { CommunityStory } from './communityApi'
-export function StoryCard({ story: s }: { story: CommunityStory }) {
+export function StoryCard({
+  story: s,
+  onPinChange,
+}: {
+  story: CommunityStory
+  onPinChange?: () => void
+}) {
   let hasMusic = false
   try {
     if (s.music) {
@@ -16,8 +22,18 @@ export function StoryCard({ story: s }: { story: CommunityStory }) {
     /* Unknown public format remains a normal story. */
   }
   return (
-    <article className="story-card profile-pinned-card">
-      {s.pinned_at && <PinnedStoryMark />}
+    <article className="story-card profile-pinned-card" data-story-id={s.id}>
+      {onPinChange ? (
+        <PinControl
+          id={s.id}
+          label={s.title}
+          pinned={!!s.pinned_at}
+          scope="profile"
+          onChange={onPinChange}
+        />
+      ) : s.pinned_at ? (
+        <PinnedStoryMark />
+      ) : null}
       <Link
         to={`/explore/published/${s.id}`}
         className="story-art"

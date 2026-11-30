@@ -10,7 +10,7 @@ import { publicStreaksEnabled } from './publicStreakConfig'
 import { photographicCovers } from '../rich-editor/covers'
 import { Camera, ImagePlus } from 'lucide-react'
 import { profileImagesEnabled } from '../profile-images/api'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { LoadingState, PageHeading } from '../../components/Shared'
@@ -25,8 +25,45 @@ import type { PublicProfile as Profile, CommunityStory } from './communityApi'
 import { StoryCard } from './StoryCard'
 export default function PublicProfile() {
   const { username = '' } = useParams()
+  const { session } = useAuth()
+  return (
+    <ProfileRoute
+      key={`${username}:${session?.user.id ?? 'guest'}`}
+      username={username}
+    />
+  )
+}
+
+function ProfileRoute({ username }: { username: string }) {
   const photos = usePublicImages(username)
-  const { client } = useAuth()
+  const { client, session } = useAuth()
+  const accountId = session?.user.id
+  const [ownership, setOwnership] = useState<{
+    accountId: string
+    username: string
+  }>()
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    if (!client || !accountId || !communityEnabled || !validUsername(username))
+      return
+    let active = true
+    void (async () => {
+      try {
+        const { data, error } = await client.rpc('my_public_profile')
+        if (active && !error && data?.visible && data.username === username)
+          setOwnership({ accountId, username })
+      } catch {
+        // Ownership is optional for viewing a public profile.
+      }
+    })()
+    return () => {
+      active = false
+    }
+  }, [client, accountId, username])
+  const canPin =
+    !!accountId &&
+    ownership?.accountId === accountId &&
+    ownership.username === username
   const [profile, setProfile] = useState<Profile | null>(null)
   const [stories, setStories] = useState<CommunityStory[]>([])
   const [storyCount, setStoryCount] = useState(0)
@@ -82,7 +119,12 @@ export default function PublicProfile() {
       if (timer) window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [client, username, page])
+  }, [client, username, page, revision])
+  function refreshAfterPin() {
+    setPage(0)
+    setRevision((current) => current + 1)
+    window.dispatchEvent(new Event('deardaily:public-stories'))
+  }
   const visibleProfile =
     status === 'ready' && profile?.username === username ? profile : null
   usePublicMetadata({
@@ -122,6 +164,7 @@ export default function PublicProfile() {
           page={page}
           more={more}
           onPageChange={setPage}
+          onPinChange={canPin ? refreshAfterPin : undefined}
         />
       ) : (
         <h1>This public profile is not available.</h1>
@@ -139,6 +182,7 @@ export function PublicProfileSurface({
   more,
   onPageChange,
   preview = false,
+  onPinChange,
 }: {
   profile: Profile
   stories: CommunityStory[]
@@ -148,7 +192,47 @@ export function PublicProfileSurface({
   more: boolean
   onPageChange: (page: number | ((current: number) => number)) => void
   preview?: boolean
+  onPinChange?: () => void
 }) {
+  const grid = useRef<HTMLDivElement>(null)
+  const previousPositions = useRef<Map<string, DOMRect> | null>(null)
+  function refreshPins() {
+    if (window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches)
+      previousPositions.current = new Map(
+        [
+          ...(grid.current?.querySelectorAll<HTMLElement>('[data-story-id]') ??
+            []),
+        ].map((card) => [card.dataset.storyId!, card.getBoundingClientRect()]),
+      )
+    onPinChange?.()
+  }
+  useLayoutEffect(() => {
+    const positions = previousPositions.current
+    previousPositions.current = null
+    if (
+      !positions ||
+      !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches
+    )
+      return
+    const animations: Animation[] = []
+    for (const card of grid.current?.querySelectorAll<HTMLElement>(
+      '[data-story-id]',
+    ) ?? []) {
+      const previous = positions.get(card.dataset.storyId!)
+      if (!previous || !card.animate) continue
+      const current = card.getBoundingClientRect()
+      const x = previous.left - current.left
+      const y = previous.top - current.top
+      if (x || y)
+        animations.push(
+          card.animate(
+            [{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }],
+            { duration: 190, easing: 'ease-out' },
+          ),
+        )
+    }
+    return () => animations.forEach((animation) => animation.cancel())
+  }, [stories])
   const cover = photographicCovers.find((item) => item.id === profile.cover_id)
   const requestPhotoChange = (slot: 'avatar' | 'banner') =>
     window.dispatchEvent(
@@ -239,9 +323,19 @@ export function PublicProfileSurface({
         <div>
           <details className="profile-stories-disclosure">
             <summary>Published stories · {storyCount}</summary>
-            <div className="story-grid">
+            <div className="story-grid" ref={grid}>
               {stories.map((story) => (
-                <StoryCard key={story.id} story={story} />
+                <StoryCard
+                  key={story.id}
+                  story={story}
+                  onPinChange={
+                    !preview &&
+                    story.public_username === profile.username &&
+                    onPinChange
+                      ? refreshPins
+                      : undefined
+                  }
+                />
               ))}
             </div>
             {!stories.length && (
