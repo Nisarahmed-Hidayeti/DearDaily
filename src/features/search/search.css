@@ -68,3 +68,16 @@
     padding: 16px;
   }
 }
+
+.search-unavailable {
+  position: fixed;
+  z-index: 65;
+  inset-inline: auto 16px;
+  inset-block-end: calc(76px + env(safe-area-inset-bottom));
+  max-inline-size: calc(100% - 32px);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--elevated);
+}
