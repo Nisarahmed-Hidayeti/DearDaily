@@ -12,7 +12,7 @@ import {
   readJournalOverview,
   readJournalPage,
 } from '../journal/journalApi'
-import type { EntrySummary } from '../journal/journalApi'
+import type { EntrySummary, JournalCursor } from '../journal/journalApi'
 import { journalStats } from '../journal/journalStats'
 import { listDeviceDrafts } from '../journal/localDrafts'
 import ActivityHeatmap from './ActivityHeatmap'
@@ -30,8 +30,10 @@ export default function CloudDashboard({
   const [date, setDate] = useState('')
   const [deviceDrafts, setDeviceDrafts] = useState(() => listDeviceDrafts())
   const [order, setOrder] = useState('newest')
-  const [page, setPage] = useState(0)
-  const [more, setMore] = useState(false)
+  const [cursors, setCursors] = useState<(JournalCursor | null)[]>([null])
+  const [nextCursor, setNextCursor] = useState<JournalCursor | null>(null)
+  const page = cursors.length - 1
+  const after = cursors[page] ?? null
   const [overview, setOverview] = useState<Awaited<
     ReturnType<typeof readJournalOverview>
   > | null>(null)
@@ -57,11 +59,11 @@ export default function CloudDashboard({
           mood: mood === 'All moods' ? null : mood,
           date: date || null,
           order,
-          page,
+          after,
         })
         if (active && request === sequence) {
           setRows(result.rows)
-          setMore(result.more)
+          setNextCursor(result.next)
           setStatus('ready')
         }
       } catch {
@@ -75,7 +77,7 @@ export default function CloudDashboard({
       window.clearTimeout(delay)
       window.removeEventListener('focus', load)
     }
-  }, [client, session, refresh, search, mood, date, order, page])
+  }, [client, session, refresh, search, mood, date, order, after])
   useEffect(() => {
     if (!client || !session) return
     let active = true
@@ -107,9 +109,10 @@ export default function CloudDashboard({
     const count = overview?.activity[day.date] ?? 0
     return { ...day, minutes: count, level: Math.min(count, 4) }
   })
-  function changePage(next: number) {
+  function resetPage() {
+    setCursors([null])
+    setNextCursor(null)
     setStatus('loading')
-    setPage(next)
   }
   return (
     <div className={`page dashboard ${library ? 'journal-library' : ''}`}>
@@ -235,7 +238,7 @@ export default function CloudDashboard({
                   value={order}
                   onChange={(e) => {
                     setOrder(e.target.value)
-                    changePage(0)
+                    resetPage()
                   }}
                 >
                   <option value="newest">Newest</option>
@@ -249,7 +252,7 @@ export default function CloudDashboard({
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value)
-                    changePage(0)
+                    resetPage()
                   }}
                   placeholder="Title, words or tags"
                 />
@@ -260,7 +263,7 @@ export default function CloudDashboard({
                   value={mood}
                   onChange={(e) => {
                     setMood(e.target.value)
-                    changePage(0)
+                    resetPage()
                   }}
                 >
                   {['All moods', ...availableMoods.map((mood) => mood[0])].map(
@@ -277,7 +280,7 @@ export default function CloudDashboard({
                   value={date}
                   onChange={(e) => {
                     setDate(e.target.value)
-                    changePage(0)
+                    resetPage()
                   }}
                 />
               </label>
@@ -343,27 +346,34 @@ export default function CloudDashboard({
                     pinned={!!r.pinned_at}
                     scope="journal"
                     onChange={() => {
-                      setPage(0)
+                      resetPage()
                       setRefresh((current) => current + 1)
                     }}
                   />
                 </div>
               ))}
             </div>
-            {(page > 0 || more) && (
+            {(page > 0 || nextCursor) && (
               <nav aria-label="Journal pages" className="row">
                 <button
                   className="button secondary"
                   disabled={page === 0 || status === 'loading'}
-                  onClick={() => changePage(page - 1)}
+                  onClick={() => {
+                    setStatus('loading')
+                    setCursors((current) => current.slice(0, -1))
+                  }}
                 >
                   Previous
                 </button>
                 <span>Page {page + 1}</span>
                 <button
                   className="button secondary"
-                  disabled={!more || status === 'loading'}
-                  onClick={() => changePage(page + 1)}
+                  disabled={!nextCursor || status === 'loading'}
+                  onClick={() => {
+                    if (!nextCursor) return
+                    setStatus('loading')
+                    setCursors((current) => [...current, nextCursor])
+                  }}
                 >
                   Next
                 </button>

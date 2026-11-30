@@ -142,3 +142,16 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 | 300 seconds | 9,600,078 | 898,421 | 592,359 |
 
 - The five-minute sample is a benchmark only. Production recordings remain limited to three minutes. The gateway currently accepts PCM WAV and creates approved excerpts with a bounded WAV parser. A compressed upload or copy path must preserve authorized clip ranges, revocation, older recordings and accurate seeking. It was not enabled.
+
+### Deletion request release
+
+- PR #97 passed isolated CI and Netlify preview. Hosted Supabase confirmed authenticated access, anonymous denial and no timestamp without an identity. Merge `7b0bb647f188cd99b01c4eec6f06c992c5501c9f` is on main. A real account's lifecycle was not exercised.
+
+## Phase 2.5 · Journal cursor pagination and performance measurements
+
+- Deep pages previously skipped all preceding rows, and inserts or deletes before the boundary could repeat or omit entries. The new opt-in page RPC uses a boundary containing the last visible row's ID, date, title and pin timestamp. The previous RPC remains for compatibility. Newer inserts and removal of the boundary row do not shift the next request. Reordering a row while browsing can still move it across the cursor.
+- The dashboard preserves the 24-row display, one lookahead, filters, sorting and pin precedence. It keeps prior cursors in memory for Previous and clears them on filter or pin changes. The overview is still a separate call and still computes words from the owner's text.
+- Synthetic SQL tests include a deleted boundary and newer insertion, title sort, ownership and bounded results. The fixture reports mean database execution time over five queries and result JSON size at 100, 1,000 and 10,000 entries. Measurements are diagnostic and do not gate CI on a runner-specific latency threshold.
+- Public shell benchmark from matched immutable Netlify builds, using `curl --compressed` for the shell and its directly linked JS/CSS. PR #90 baseline sent 192,146 JS and 22,842 CSS bytes across 10 assets. PR #96 sent 195,883 JS and 23,824 CSS bytes across 13 assets. This is a small increase, with editor/lazy assets, images and API responses excluded. Three-sample median raw shell TTFB varied between 553–957 ms for the baseline and 556–734 ms for #96. These samples do not establish an improvement in network or render performance.
+- Public search returned the correct empty state at 390 px on production, with zero captured console errors in that interaction. Browser Resource Timing was unavailable in the hosted test interface. Core Web Vitals, authenticated editor rendering, media timings and physical Android devices remain unmeasured.
+- Release gate: run CI and verify the new function and grants on the hosted database before merge. Rollback the dashboard PR first. The old function is still available.

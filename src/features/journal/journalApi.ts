@@ -242,6 +242,11 @@ export type EntrySummary = Pick<
   | 'cover_preset'
 > & { pinned_at?: string | null }
 
+export type JournalCursor = Pick<
+  EntrySummary,
+  'id' | 'title' | 'entry_date' | 'pinned_at'
+>
+
 export async function readJournalPage(
   client: SupabaseClient,
   filters: {
@@ -249,15 +254,19 @@ export async function readJournalPage(
     mood: string | null
     date: string | null
     order: string
-    page: number
+    after: JournalCursor | null
   },
 ) {
-  const { data, error } = await client.rpc('private_journal_page', {
+  const { after } = filters
+  const { data, error } = await client.rpc('private_journal_page_after', {
     search_text: filters.search,
     mood_filter: filters.mood,
     date_filter: filters.date,
     ordering: filters.order,
-    page_number: filters.page,
+    after_id: after?.id ?? null,
+    after_title: after?.title ?? null,
+    after_date: after?.entry_date ?? null,
+    after_pin: after?.pinned_at ?? null,
   })
   if (error || !Array.isArray(data)) throw new Error('Entries unavailable')
   const summaries = data as (Omit<EntrySummary, 'writing_document' | 'tags'> & {
@@ -279,7 +288,17 @@ export async function readJournalPage(
             }
           : null,
     }))
-  return { rows, more: summaries.length > 24 }
+  const last = rows.at(-1)
+  const next =
+    summaries.length > 24 && last
+      ? {
+          id: last.id,
+          title: last.title,
+          entry_date: last.entry_date,
+          pinned_at: last.pinned_at,
+        }
+      : null
+  return { rows, next }
 }
 
 export async function readJournalOverview(
