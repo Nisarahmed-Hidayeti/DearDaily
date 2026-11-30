@@ -40,33 +40,54 @@ const RichWriter = lazy(() =>
 )
 import { RichRead } from '../rich-editor/RichRead'
 import { documentFromText, documentText } from '../rich-editor/document'
-import { deleteDeviceDraft, getDeviceDraft } from './localDrafts'
+import {
+  deleteDeviceDraft,
+  deviceTransferId,
+  getDeviceDraft,
+} from './localDrafts'
 
 export default function CloudEditor() {
   const { id } = useParams()
   const location = useLocation()
   // Adopt the saved URL without replacing the live editor or upload dialog.
   // A different existing entry still receives an independent component lifetime.
-  const [{ newId, routeKey }, setNewPage] = useState(() => ({
-    newId: crypto.randomUUID(),
-    routeKey: location.key,
-  }))
-  if (!id && routeKey !== location.key)
-    setNewPage({ newId: crypto.randomUUID(), routeKey: location.key })
-  return <EntryForm key={id ?? newId} existingId={id} newId={newId} />
+  const [entry, setNewPage] = useState(() => {
+    const transfer = id ? undefined : deviceTransferId(location.search)
+    return {
+      newId: transfer ?? crypto.randomUUID(),
+      routeKey: location.key,
+      transfer,
+    }
+  })
+  if (!id && entry.routeKey !== location.key) {
+    const transfer = deviceTransferId(location.search)
+    setNewPage({
+      newId: transfer ?? crypto.randomUUID(),
+      routeKey: location.key,
+      transfer,
+    })
+  }
+  return (
+    <EntryForm
+      key={id ?? entry.newId}
+      existingId={id}
+      newId={entry.newId}
+      deviceDraftId={entry.transfer}
+    />
+  )
 }
 function EntryForm({
   existingId,
   newId,
+  deviceDraftId,
 }: {
   existingId?: string
-  newId?: string
+  newId: string
+  deviceDraftId?: string
 }) {
-  const location = useLocation()
-  const state = useJournalEntry(existingId, newId)
+  const state = useJournalEntry(existingId, newId, deviceDraftId !== undefined)
   const { draft, setDraft, ready, busy, error, dirty, row, published } = state
   const importedDeviceDraft = useRef<string | null>(null)
-  const deviceDraftId = new URLSearchParams(location.search).get('deviceDraft')
   useEffect(() => {
     if (
       !ready ||

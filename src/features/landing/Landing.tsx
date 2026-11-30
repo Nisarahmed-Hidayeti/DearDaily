@@ -100,10 +100,7 @@ export default function Landing() {
               <br className="desktop-break" /> and share the stories you choose.
             </p>
             <div className="row hero-actions">
-              <Link
-                className="button"
-                to={session ? '/app/write' : '/auth/sign-up'}
-              >
+              <Link className="button" to="/app/write">
                 {session ? 'Continue writing' : 'Start writing'}{' '}
                 <ArrowRight size={18} />
               </Link>
@@ -164,18 +161,15 @@ export default function Landing() {
             <br />
             <em>See where it takes you.</em>
           </h2>
-          <Link
-            className="button"
-            to={session ? '/app/write' : '/auth/sign-up'}
-          >
+          <Link className="button" to="/app/write">
             Find your first words <ArrowRight size={18} />
           </Link>
           <p className="muted">
             {session
               ? 'Your private pages are waiting for you.'
               : journalEnabled
-                ? 'Sign in to save private entries and deliberately share stories.'
-                : 'Explore the frontend preview. Drafts are temporary.'}
+                ? 'Write without an account. Sign in to sync your journal or publish a story.'
+                : 'Guest writing saves on this device.'}
           </p>
         </section>
       </main>

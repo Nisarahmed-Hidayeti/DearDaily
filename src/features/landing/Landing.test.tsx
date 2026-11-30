@@ -14,7 +14,7 @@ function show() {
     </MemoryRouter>,
   )
 }
-it('offers registration to guests without implying their writing is saved', () => {
+it('makes guest writing the primary action and keeps sign-in available', () => {
   state.session = null
   state.loading = false
   show()
@@ -24,7 +24,7 @@ it('offers registration to guests without implying their writing is saved', () =
   )
   expect(screen.getByRole('link', { name: 'Start writing' })).toHaveAttribute(
     'href',
-    '/auth/sign-up',
+    '/app/write',
   )
 })
 it('shows the account and real journal for a signed-in reader', () => {

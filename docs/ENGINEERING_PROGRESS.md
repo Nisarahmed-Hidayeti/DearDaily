@@ -187,3 +187,15 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - Controlled offline browser relaunch, deeper durable storage changes and compression rollout need privacy and device compatibility checks. Current encoding stays WAV and there is no automatic conversion of historical recordings. Account deletion remains manually fulfilled.
 - A hosted SQL audit found no Supabase migration ledger. Manual applications are tracked here. Establish a full historical baseline before initializing migration history or enabling automated migration pushes.
 - Use the verified Netlify host. No changes were made to the custom domain. Raw dynamic story metadata and HTTP status, physical Android flows, all-theme contrast and manual assistive technology checks are still pending. Keep public registration at the existing release gate until the hosted safety checks have been completed.
+
+### Integrated measurements and search release
+
+- The combined main CI run on `031bea1` passed 332 frontend tests plus the isolated database and media lifecycle checks. At 10,000 entries, its deep-page cursor averaged 6.11 ms versus 21.79 ms for offset. The cached overview averaged 4.14 ms versus 170.47 ms in the pre-cache cursor PR run. The two CI runs used the same synthetic test shape on different runners. The mutation path now computes counts once per relevant edit.
+- PR #102 passed CI and preview. At 320 px, a disposable guest entry autosaved, adopted its stable URL and reopened after a reload. The journal width stayed at 320 px immediately after resizing down from desktop. The 320 px account sheet and 390 px search panel were visually checked. The search returned its empty state; guest testing did not require access to a personal account.
+- PR #102 merged as `69a20377b30fd83f5effc3070469c2e7d044bb6c`. Search loading, auth and network access remain gated by existing permissions.
+
+## Phase 2.5 and Phase 3 · Guest onboarding and import
+
+- The landing page's start-writing action sent visitors into registration despite an existing device-local editor. It now opens the writer directly, and the demo banner describes local saving accurately.
+- A retried transfer previously generated a different cloud ID on reload, which could duplicate the imported entry. Transfer now uses the validated local UUID and a dedicated account recovery key. A confirmed save removes the guest copy, while failed or conflicting saves preserve it. The normal version guard and account ownership policy remain in force.
+- Tests cover the public start-writing route, stable transfer identity, the guest storage quota failure path and editor first-save/reconnect behavior. Hosted transfer between guest and account still requires a disposable account. No database changes. Revert this PR to restore the prior routing and transfer behavior.

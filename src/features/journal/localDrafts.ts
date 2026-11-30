@@ -1,4 +1,5 @@
 import type { Draft } from './journalApi'
+import { isMediaId } from '../media/mediaApi'
 
 const STORAGE_KEY = 'deardaily.device-drafts.v1'
 
@@ -53,4 +54,11 @@ export function deleteDeviceDraft(id: string): void {
   } catch {
     // Local storage may be unavailable or full.
   }
+}
+
+// The local draft UUID is also the cloud entry ID, making a transfer retry safe
+// even if the first server response was lost or another tab reopened the link.
+export function deviceTransferId(search: string) {
+  const id = new URLSearchParams(search).get('deviceDraft')
+  return isMediaId(id) && getDeviceDraft(id) ? id : undefined
 }

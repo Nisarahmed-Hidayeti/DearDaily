@@ -29,7 +29,9 @@ export function DemoNotice() {
     <div className="demo-notice">
       <span className="status-dot" />
       Sample space{' '}
-      <span>· Fictional sample content · Writing is not saved</span>
+      <span>
+        · Fictional sample content · Guest writing stays on this device
+      </span>
     </div>
   )
 }
