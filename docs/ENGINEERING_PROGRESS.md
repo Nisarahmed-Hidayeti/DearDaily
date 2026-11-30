@@ -97,3 +97,14 @@ PR #88 passed GitHub verification and Netlify preview checks. Netlify recorded m
 - Added a public and workspace search dialog with Ctrl/Cmd+K, touch entry points, keyboard navigation, debounced requests and categorized results. Private search uses the existing owner-scoped journal page. New invoker functions search owned snapshots and the public directory with bounded result sets.
 - The public directory returns visible profile names and public story titles. Owned search joins through the caller's journal RLS. Requests are canceled on close, query change or session change. The dialog stores results only in memory.
 - Added a keyboard navigation test and a rollback-only visibility and ownership database fixture. Verify the additive RPCs on the hosted project after CI and before merge. Revert the frontend PR to remove search. The unused read-only RPCs can stay in place.
+
+### Global search release
+
+- PR #94 passed the GitHub verification job and Netlify preview checks. Applied both invoker RPCs transactionally in hosted Supabase. Verified anonymous EXECUTE on the public directory, authenticated EXECUTE on owned search, and denied anonymous EXECUTE on owned search. Merge `bbde9987f4ea80b506230f72031817d84df18319` is on main.
+
+## Premium experience · Independent pins
+
+- Implemented six private journal pins and six public profile-story pins per account. Private pins use independent rows and do not advance journal editor versions. Public pins apply only to attributed stories and clear when the byline changes or a snapshot is removed.
+- Journal filters, list and gallery consume one ordered server result. Public profile pagination sorts pins before the existing publication order. Owner controls live on journal cards and in Published Stories. Profile visitors see a read-only pin marker. On mobile, buttons are visible and have 44 px targets.
+- Added frontend tests for successful journal unpin and profile quota errors. Added rollback-only database tests for sorting, search, ownership, independent limits and unpublish behavior.
+- Release gate: apply the tested migration with a short lock timeout before merging the frontend. For rollback, revert the frontend while preserving any pins; restore the prior page RPC through a reviewed migration if needed.

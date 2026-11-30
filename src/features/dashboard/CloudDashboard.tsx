@@ -1,3 +1,4 @@
+import { PinControl } from '../pins/PinControl'
 import { availableMoods } from '../journal/entryMetadata'
 import { entryIcon } from '../rich-editor/emojis'
 import { PageCover } from '../rich-editor/PageCover'
@@ -301,44 +302,52 @@ export default function CloudDashboard({
               }
             >
               {(status === 'loading' ? [] : rows).map((r) => (
-                <Link
-                  to={`/app/write/${r.id}`}
-                  className="entry-row"
-                  key={r.id}
-                >
-                  {view === 'gallery' && (
-                    <div className="library-cover">
-                      {r.writing_document?.page ||
-                      (r.cover_preset && r.cover_preset !== 'none') ? (
-                        <PageCover
-                          size="thumbnail"
-                          privateMedia
-                          document={r.writing_document}
-                          preset={r.cover_preset}
-                        />
-                      ) : (
-                        <span>
-                          {entryIcon(r.writing_document, r.page_icon) || '✧'}
-                        </span>
-                      )}
+                <div className="pin-card" key={r.id}>
+                  <Link to={`/app/write/${r.id}`} className="entry-row">
+                    {view === 'gallery' && (
+                      <div className="library-cover">
+                        {r.writing_document?.page ||
+                        (r.cover_preset && r.cover_preset !== 'none') ? (
+                          <PageCover
+                            size="thumbnail"
+                            privateMedia
+                            document={r.writing_document}
+                            preset={r.cover_preset}
+                          />
+                        ) : (
+                          <span>
+                            {entryIcon(r.writing_document, r.page_icon) || '✧'}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <div>
+                      <span className="tiny muted">
+                        {r.entry_date} · {r.status}
+                      </span>
+                      <h3>
+                        {entryIcon(r.writing_document, r.page_icon) && (
+                          <span>
+                            {entryIcon(r.writing_document, r.page_icon)}{' '}
+                          </span>
+                        )}
+                        {entryTitle(r.title, r.entry_date)}
+                      </h3>
+                      <p>{r.body.slice(0, 150)}</p>
+                      <span className="visibility">Private source entry</span>
                     </div>
-                  )}
-                  <div>
-                    <span className="tiny muted">
-                      {r.entry_date} · {r.status}
-                    </span>
-                    <h3>
-                      {entryIcon(r.writing_document, r.page_icon) && (
-                        <span>
-                          {entryIcon(r.writing_document, r.page_icon)}{' '}
-                        </span>
-                      )}
-                      {entryTitle(r.title, r.entry_date)}
-                    </h3>
-                    <p>{r.body.slice(0, 150)}</p>
-                    <span className="visibility">Private source entry</span>
-                  </div>
-                </Link>
+                  </Link>
+                  <PinControl
+                    id={r.id}
+                    label={entryTitle(r.title, r.entry_date)}
+                    pinned={!!r.pinned_at}
+                    scope="journal"
+                    onChange={() => {
+                      setPage(0)
+                      setRefresh((current) => current + 1)
+                    }}
+                  />
+                </div>
               ))}
             </div>
             {(page > 0 || more) && (
