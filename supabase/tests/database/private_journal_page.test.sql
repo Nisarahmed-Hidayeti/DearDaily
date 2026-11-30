@@ -69,7 +69,7 @@ select is((public.private_journal_overview(current_date-83,current_date)->>'tota
 select is(jsonb_array_length(public.private_journal_page_after('',null,null,'newest',null,null,null,null)),25,'cursor first page remains bounded');
 create temporary table seek_boundary as
 select public.private_journal_page_after('',null,null,'newest',null,null,null,null)->23 as snapshot;
-insert into public.journal_entries(title,body,entry_date) values('Newer entry','Synthetic','2099-01-01');
+insert into public.journal_entries(id,title,body,entry_date) values(gen_random_uuid(),'Newer entry','Synthetic','2099-01-01');
 delete from public.journal_entries where id=(select (snapshot->>'id')::uuid from seek_boundary);
 select is(public.private_journal_page_after('',null,null,'newest',
   (snapshot->>'id')::uuid,snapshot->>'title',(snapshot->>'entry_date')::date,null)->0->>'title',
