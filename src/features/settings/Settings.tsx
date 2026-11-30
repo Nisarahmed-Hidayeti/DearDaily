@@ -150,8 +150,8 @@ export default function Settings() {
           <p>
             Guest theme preferences stay on this device. Signed-in theme
             preferences sync to your private account. Appearance settings
-            contain no journal text. Private writing is never stored in browser
-            localStorage.
+            contain no journal text. See Account privacy to manage unsynced
+            writing stored on this device.
           </p>
         </div>
         <Link to="/" className="text-link">

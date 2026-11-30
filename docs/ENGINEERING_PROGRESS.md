@@ -142,3 +142,9 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 | 300 seconds | 9,600,078 | 898,421 | 592,359 |
 
 - The five-minute sample is a benchmark only. Production recordings remain limited to three minutes. The gateway currently accepts PCM WAV and creates approved excerpts with a bounded WAV parser. A compressed upload or copy path must preserve authorized clip ranges, revocation, older recordings and accurate seeking. It was not enabled.
+
+## Phase 1 follow-up · Ambiguous saves and shared-device recovery
+
+- PR #98 passed CI and preview checks. After a guarded update misses or a retry collides with an existing insert, it reads only the caller's row and confirms success only when the next version and all submitted fields exactly match. Differing or later revisions remain conflicts. Regression coverage also exercises the existing offline-to-online event path. Netlify marked `833be4391150fde3c2dd195f34cbf6f351736ec8` ready. Hosted multi-device conflicts and a real lost reply remain unverified.
+- Recovery copies can persist after sign-out for interrupted saves. Corrected the settings description and added owner-scoped download and confirmed local removal controls in Account privacy. The same existing browser storage keys and journal recovery workflow remain. Other accounts' keys and guest drafts are excluded from these controls. There is no automatic purge or cloud deletion.
+- Browser-local recovery is still readable by someone with access to the same browser profile or its tools. IndexedDB migration, storage-exhaustion coverage and hosted shared-device recovery remain pending. Revert this PR to remove the controls without changing locally stored recovery keys.
