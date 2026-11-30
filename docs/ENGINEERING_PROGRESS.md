@@ -169,3 +169,21 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - CI benchmark for the tested synthetic dataset averaged 0.73 → 0.26 ms at 100 entries, 2.85 → 0.81 ms at 1,000 and 23.24 → 6.21 ms at 10,000 on the deepest sampled pages. Page JSON was 1,520 or 6,080 bytes in these samples. This is server execution time, from one runner, and excludes HTTP and render time.
 - Hosted Supabase verified authenticated EXECUTE, anonymous denial and empty results without an identity for the cursor RPC.
 - The debug Android APK installed and the main activity reached the foreground on a fresh Android API 36 emulator. No physical-device, microphone, authenticated flow or deep-link claim follows from this startup check.
+
+### Cursor and overview release
+
+- PR #99 merged as `031bea137f6de4bfc8183f8f933876a6e5c3fa30`. Netlify recorded the exact revision ready on production. Hosted database access checks passed. Signed-in pagination in a hosted browser still needs a disposable account.
+- The old overview tokenized every entry body on every dashboard load. PR #101 moved word counts into a separate owner-scoped table, maintained on insert, relevant edit and delete. Supabase verified the backfill matched the source count for all entries and denied anonymous reads and direct authenticated mutation. Netlify marked `b8d5ee952856b0c1a3b8b972b8d77ecc16583b91` ready. Entry bodies and edit versions did not change. To roll back, restore the original overview function first. Leave the derived table intact until its triggers and dependencies have been reviewed.
+
+## Premium experience · Search startup and motion
+
+- Search originally shipped its dialog code in the initial bundle. The shell now defers it until a user opens search and announces a retry message if the module cannot load. A route or identity change closes the old search context. Added short entrances for the first few cards with reduced-motion support.
+- Responsive browser measurements surfaced transient horizontal overflow when desktop sidebar margin animated across the mobile breakpoint. The mobile workspace now adopts the zero-margin layout immediately. Desktop sidebar animation remains available.
+- Revert the PR to restore the prior rendering and initial search bundle. No database migration.
+
+## Release gates still open
+
+- Dedicated hosted account coverage is needed for signed-out public audio, unpublish revocation, cross-account privacy, concurrent edits, ambiguous replies, storage failure, shared-device recovery, backup including hosted media and all account deletion stages. Isolated CI covers database permission, publish and audio/image lifecycle cases. The production checks ran without personal entries.
+- Controlled offline browser relaunch, deeper durable storage changes and compression rollout need privacy and device compatibility checks. Current encoding stays WAV and there is no automatic conversion of historical recordings. Account deletion remains manually fulfilled.
+- A hosted SQL audit found no Supabase migration ledger. Manual applications are tracked here. Establish a full historical baseline before initializing migration history or enabling automated migration pushes.
+- Use the verified Netlify host. No changes were made to the custom domain. Raw dynamic story metadata and HTTP status, physical Android flows, all-theme contrast and manual assistive technology checks are still pending. Keep public registration at the existing release gate until the hosted safety checks have been completed.
