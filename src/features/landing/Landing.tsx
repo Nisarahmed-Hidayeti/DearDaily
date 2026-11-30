@@ -1,3 +1,4 @@
+import { usePublicMetadata } from '../../app/usePublicMetadata'
 import { SearchButton } from '../search/WorkspaceSearch'
 import { journalEnabled } from '../journal/journalApi'
 import { Link, NavLink } from 'react-router-dom'
@@ -11,6 +12,12 @@ import {
 import { Logo } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 export default function Landing() {
+  usePublicMetadata({
+    title: 'DearDaily — Every day has a story.',
+    description:
+      'Write privately, find your rhythm, and share only the stories you choose.',
+    path: '/',
+  })
   const { session, loading } = useAuth()
   return (
     <div className="landing">

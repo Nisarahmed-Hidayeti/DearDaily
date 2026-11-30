@@ -909,7 +909,7 @@ footer a:not(.logo) {
   flex: 1;
   min-height: 440px;
 }
-.explore .page-heading h1 {
+.explore .page-heading .page-heading-title {
   max-width: 650px;
   font-size: 48px;
 }
@@ -1312,10 +1312,10 @@ footer a:not(.logo) {
   .story-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .explore .page-heading h1 {
+  .explore .page-heading .page-heading-title {
     font-size: 40px;
   }
-  .page-heading h1 {
+  .page-heading .page-heading-title {
     font-size: 34px;
   }
   .page-heading .button {
@@ -1481,7 +1481,7 @@ footer a:not(.logo) {
     flex-wrap: wrap;
     gap: 20px;
   }
-  .page-heading h1 {
+  .page-heading .page-heading-title {
     font-size: 35px;
   }
   .page-heading .eyebrow {
@@ -1599,7 +1599,7 @@ footer a:not(.logo) {
   .save-panel {
     padding: 25px 4px;
   }
-  .explore .page-heading h1 {
+  .explore .page-heading .page-heading-title {
     font-size: 39px;
   }
   .explore-label {

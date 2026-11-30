@@ -108,3 +108,13 @@ PR #88 passed GitHub verification and Netlify preview checks. Netlify recorded m
 - Journal filters, list and gallery consume one ordered server result. Public profile pagination sorts pins before the existing publication order. Owner controls live on journal cards and in Published Stories. Profile visitors see a read-only pin marker. On mobile, buttons are visible and have 44 px targets.
 - Added frontend tests for successful journal unpin and profile quota errors. Added rollback-only database tests for sorting, search, ownership, independent limits and unpublish behavior.
 - Release gate: apply the tested migration with a short lock timeout before merging the frontend. For rollback, revert the frontend while preserving any pins; restore the prior page RPC through a reviewed migration if needed.
+
+### Pinning release
+
+- PR #95 passed GitHub verification and preview checks. Applied the schema changes with a three-second lock timeout. Hosted grants allow public reads of public pin markers, deny anonymous mutation and private pin reads, and permit authenticated use of the owner-checked pin functions. Merge `01cae5a316ce3edeef3f258463224934311d1e13` is on main. Authenticated browser pinning remains unverified.
+
+## Phase 3 · Public indexing and profile accessibility
+
+- The profile editor preview had a second level-one heading. Its heading is now level two while the public profile keeps its own level-one heading. Added generic raw sharing metadata, a static public-route sitemap, and raw Netlify noindex headers for workspace and account routes. Browser metadata for public stories/profiles comes only from confirmed public responses and is cleared when visibility cannot be confirmed.
+- Added a repeatable raw HTTP indexing check and a frontend regression for removing the story canonical and title after withdrawal. Non-JavaScript crawlers still receive the generic shell on dynamic routes. Raw story-specific sharing metadata and HTTP 404/410 for missing stories remain open.
+- README links to the live site and a separate contributor guide. No domain, authentication, moderation, or database changes. Revert the frontend and Netlify config through a PR if needed.

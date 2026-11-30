@@ -37,16 +37,19 @@ export function PageHeading({
   eyebrow,
   title,
   children,
+  level = 1,
 }: {
   eyebrow: string
   title: string
   children?: ReactNode
+  level?: 1 | 2
 }) {
+  const Heading = level === 1 ? 'h1' : 'h2'
   return (
     <header className="page-heading">
       <div>
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h1>{title}</h1>
+        <Heading className="page-heading-title">{title}</Heading>
       </div>
       {children}
     </header>

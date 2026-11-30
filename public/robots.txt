@@ -1,0 +1,2 @@
+User-agent: *
+Sitemap: https://deardailyy.netlify.app/sitemap.xml
