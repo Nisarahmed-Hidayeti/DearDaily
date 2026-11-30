@@ -118,3 +118,27 @@ PR #88 passed GitHub verification and Netlify preview checks. Netlify recorded m
 - The profile editor preview had a second level-one heading. Its heading is now level two while the public profile keeps its own level-one heading. Added generic raw sharing metadata, a static public-route sitemap, and raw Netlify noindex headers for workspace and account routes. Browser metadata for public stories/profiles comes only from confirmed public responses and is cleared when visibility cannot be confirmed.
 - Added a repeatable raw HTTP indexing check and a frontend regression for removing the story canonical and title after withdrawal. Non-JavaScript crawlers still receive the generic shell on dynamic routes. Raw story-specific sharing metadata and HTTP 404/410 for missing stories remain open.
 - README links to the live site and a separate contributor guide. No domain, authentication, moderation, or database changes. Revert the frontend and Netlify config through a PR if needed.
+
+### Public indexing release
+
+- PR #96 passed GitHub and Netlify preview checks after declaring the Node globals needed by the raw HTTP script. The preview served the four-route public sitemap, generic Open Graph metadata and noindex headers on seven sampled private routes. Merge `aad8fbb76c94cd9dd0a84cc59a8cb9bcab2022d7` is on main.
+- `npm run android:debug` built the Capacitor APK successfully with JDK 21 and the installed Android SDK. No device or emulator was connected. Deep links, back, microphone and playback remain device verification tasks.
+
+## Phase 2.5 · Account deletion request status
+
+- Previously, the confirmation was transient and a dropped HTTP reply made it unclear whether a request had been saved. The privacy page now reads the caller's request timestamp and reconciles it after a failed or successful submission. Existing idempotent request insertion remains the write path.
+- Added a focused browser-component regression for a lost reply and a rollback-only SQL fixture for repeat submissions, account isolation and anonymous access. Apply the read-only RPC only after CI and before merge.
+- Fulfillment remains manual. Before enabling automatic deletion, verify identity, set an explicit retention policy, use a trusted resumable worker, track public revocation and object cleanup separately from database deletion, and exercise partial failures against disposable accounts. No production data was deleted.
+- Rollback: revert this PR. The read-only function can remain, and recorded requests retain their original timestamps.
+
+## Phase 2.5 · Audio format sizing
+
+Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic signal with pauses. Both compressed encoders used a nominal 24 kbit/s target. These values measure file size for one signal, and do not establish spoken-voice quality, user-device compatibility, or safe clip handling.
+
+| Length | WAV bytes | Ogg Opus bytes | M4A AAC bytes |
+| --- | ---: | ---: | ---: |
+| 30 seconds | 960,078 | 86,666 | 56,858 |
+| 60 seconds | 1,920,078 | 176,861 | 116,985 |
+| 300 seconds | 9,600,078 | 898,421 | 592,359 |
+
+- The five-minute sample is a benchmark only. Production recordings remain limited to three minutes. The gateway currently accepts PCM WAV and creates approved excerpts with a bounded WAV parser. A compressed upload or copy path must preserve authorized clip ranges, revocation, older recordings and accurate seeking. It was not enabled.
