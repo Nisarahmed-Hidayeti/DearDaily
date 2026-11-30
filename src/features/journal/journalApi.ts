@@ -52,6 +52,7 @@ export interface JournalEntry extends Draft {
   updated_at: string
 }
 export interface PublicStory {
+  pinned_at?: string | null
   voice_notes?: VoiceNote[]
   music?: StoryMusic | null
   writing_document?: WritingDocument | null
@@ -239,7 +240,7 @@ export type EntrySummary = Pick<
   | 'writing_document'
   | 'page_icon'
   | 'cover_preset'
->
+> & { pinned_at?: string | null }
 
 export async function readJournalPage(
   client: SupabaseClient,
