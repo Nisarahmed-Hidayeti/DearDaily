@@ -88,7 +88,9 @@ describe('DearDaily prototype', () => {
     expect(
       screen.getByRole('heading', { name: 'My quiet day' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Two little words')).toBeInTheDocument()
+    expect(
+      screen.getByText('Two little words', { selector: 'article p' }),
+    ).toBeInTheDocument()
   })
   it('updates mood and tags and supports removing a tag', async () => {
     page('/app/write')
@@ -106,11 +108,9 @@ describe('DearDaily prototype', () => {
   })
   it('saves privately on the device and does not publish an empty entry', async () => {
     page('/app/write')
-    expect(
-      screen.getByText(/Sign in to sync it or publish/),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/Sign in to sync this page/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Publish/ })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Save now' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Save now' })).toBeDisabled()
   })
   it('shows filters and opens sample stories', async () => {
     page('/explore')

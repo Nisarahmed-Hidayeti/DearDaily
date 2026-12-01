@@ -2303,18 +2303,6 @@ main:focus {
 .home-local-note a {
   color: inherit;
 }
-.guest-private-note {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0 0 8px;
-  color: var(--text);
-  font-size: 13px;
-}
-.guest-private-note svg {
-  flex: 0 0 auto;
-  color: var(--muted);
-}
 @media (max-width: 700px) {
   .home-sanctuary {
     grid-template-columns: 1fr;
