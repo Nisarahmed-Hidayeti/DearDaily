@@ -18,7 +18,7 @@ export const defaultAppearance: Appearance = {
   size: 18,
   width: 'standard',
   spacing: 'comfortable',
-  texture: 'none',
+  texture: 'paper',
 }
 const hex = (v: unknown) =>
   v === null || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v))

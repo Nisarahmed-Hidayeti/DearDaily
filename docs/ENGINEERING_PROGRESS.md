@@ -338,3 +338,5 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 ### Palette differentiation and paper texture
 
 - Refined all six palettes across the workspace background, sidebar and raised surfaces. Midnight Purple remains the default and theme IDs are unchanged. The optional paper texture uses slightly larger theme-colored dots and respects forced-colors mode. No migration. Revert the PR to restore the earlier colors and dot pattern.
+
+- Paper dots are now the default for appearance settings without a texture preference. The denser ink tone makes the existing staggered pattern more visible across the six themes. A saved None selection still hides it. No data migration.
