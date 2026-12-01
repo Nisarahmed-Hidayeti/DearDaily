@@ -156,7 +156,7 @@ describe('theme preferences', () => {
     const writes = vi.spyOn(Storage.prototype, 'setItem')
     const view = renderApp()
     await userEvent.click(
-      screen.getByRole('radio', { name: 'Midnight Purple' }),
+      screen.getByRole('radio', { name: 'Obsidian Black' }),
     )
     await userEvent.click(primaryLink('Write'))
     await userEvent.type(screen.getByLabelText('Entry title'), 'Private title')
@@ -167,7 +167,7 @@ describe('theme preferences', () => {
     await userEvent.type(screen.getByLabelText('Tags'), 'private-tag{enter}')
     await userEvent.click(screen.getByRole('button', { name: /Happy/ }))
     view.unmount()
-    expect(writes).toHaveBeenCalledWith(themeStorageKey, 'midnight-purple')
+    expect(writes).toHaveBeenCalledWith(themeStorageKey, 'obsidian-black')
     const deviceDrafts = JSON.parse(
       localStorage.getItem('deardaily.device-drafts.v1') ?? '[]',
     )
