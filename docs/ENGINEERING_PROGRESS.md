@@ -351,3 +351,4 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - The writing route uses subtler dots for readability. The rest of the workspace retains the existing paper texture and Appearance controls.
 
 - Reduced the workspace dot color mix from 24% to 22% for a slightly softer pattern outside the editor.
+- Follow-up lowered workspace dot contrast from 22% to 20%. The writing page uses its existing 7% override.
