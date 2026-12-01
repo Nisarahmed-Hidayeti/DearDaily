@@ -38,6 +38,7 @@ describe('DearDaily prototype', () => {
   })
   it('renders a real-data guest home without fictional memories or statistics', async () => {
     page('/app')
+    expect(primaryLink('Home')).toHaveAttribute('aria-current', 'page')
     expect(
       screen.queryByText(/Fictional sample content/),
     ).not.toBeInTheDocument()
@@ -146,7 +147,9 @@ describe('DearDaily prototype', () => {
     ).toBeInTheDocument()
     view.unmount()
     page()
-    await userEvent.click(screen.getByRole('link', { name: 'Sign in' }))
+    await userEvent.click(
+      within(screen.getByRole('main')).getByRole('link', { name: 'Sign in' }),
+    )
     expect(screen.getByRole('status')).toHaveTextContent(
       'Account services are not configured yet',
     )
