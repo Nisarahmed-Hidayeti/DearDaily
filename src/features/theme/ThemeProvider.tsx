@@ -1,3 +1,4 @@
+import { defaultTheme } from './themes'
 import { SystemBars, SystemBarsStyle } from '@capacitor/core'
 import { isAndroidApp } from '../../lib/supabase/nativeStorage'
 import { flushSync } from 'react-dom'
@@ -46,7 +47,7 @@ export function ThemeProvider({
   const busy = useRef(false)
   const active = useRef(true)
   const [initialTheme] = useState(() =>
-    userId ? readAccountTheme(userId, store.read()) : store.read(),
+    userId ? readAccountTheme(userId, defaultTheme) : store.read(),
   )
   const [theme, setTheme] = useState<ThemeId>(() => initialTheme)
   const [storageAvailable, setStorageAvailable] = useState(true)
@@ -65,7 +66,7 @@ export function ThemeProvider({
       if (busy.current) return
       busy.current = true
       try {
-        const cloud = await loadCloudTheme(client, userId, initialTheme)
+        const cloud = await loadCloudTheme(client, userId, defaultTheme)
         if (!cancelled) {
           writeAccountTheme(userId, cloud)
           setTheme(cloud)
@@ -90,7 +91,7 @@ export function ThemeProvider({
       window.clearInterval(timer)
       window.removeEventListener('focus', onFocus)
     }
-  }, [client, userId, initialTheme, refresh])
+  }, [client, userId, refresh])
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme

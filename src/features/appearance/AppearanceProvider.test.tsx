@@ -187,3 +187,37 @@ it('stores only safe guest appearance and never imports it into an authenticated
   )
   expect(f.update).not.toHaveBeenCalled()
 })
+
+it('shows the palette over saved black colors until custom colors are enabled', async () => {
+  const f = fixture()
+  f.replace({
+    appearance: {
+      ...defaultAppearance,
+      background: '#050505',
+      accent: '#c4c4c4',
+      font: 'serif',
+    },
+    updated_at: 'legacy-appearance',
+  })
+  mocks.auth.mockReturnValue({
+    client: f.client,
+    session: { user: { id: 'A' } },
+  })
+  render(
+    <AppearanceProvider>
+      <Probe />
+    </AppearanceProvider>,
+  )
+  await screen.findByText('synced / serif')
+  const root = document.documentElement
+  expect(root.style.getPropertyValue('--bg')).toBe('')
+  expect(root.style.getPropertyValue('--accent')).toBe('')
+  expect(root.dataset.writingFont).toBe('serif')
+
+  act(() => current.setUseCustomColors(true))
+  expect(root.style.getPropertyValue('--bg')).toBe('#050505')
+  act(() => current.setUseCustomColors(false))
+  expect(root.style.getPropertyValue('--bg')).toBe('')
+  expect(current.appearance.background).toBe('#050505')
+  expect(f.update).not.toHaveBeenCalled()
+})

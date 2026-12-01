@@ -31,17 +31,40 @@ const Context = createContext<{
   status: string
   save: (p: Appearance, expected?: Appearance) => Promise<boolean>
   retry: () => void
+  useCustomColors: boolean
+  setUseCustomColors: (enabled: boolean) => void
 }>({
   appearance: defaultAppearance,
   status: 'guest',
   save: async () => false,
   retry: () => {},
+  useCustomColors: false,
+  setUseCustomColors: () => {},
 })
 export const useAppearance = () => useContext(Context)
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const { theme } = useTheme()
   const { client, session } = useAuth(),
     user = session?.user.id
+  const colorModeKey = user
+    ? `deardaily.custom-colors.account.${user}`
+    : 'deardaily.custom-colors.guest'
+  const [useCustomColors, setColorMode] = useState(() => {
+    try {
+      return localStorage.getItem(colorModeKey) === 'true'
+    } catch {
+      return false
+    }
+  })
+  function setUseCustomColors(enabled: boolean) {
+    setColorMode(enabled)
+    try {
+      if (enabled) localStorage.setItem(colorModeKey, 'true')
+      else localStorage.removeItem(colorModeKey)
+    } catch {
+      // The current session can still switch between palette and custom colors.
+    }
+  }
   const [appearance, setAppearance] = useState(() =>
       user ? defaultAppearance : guest(),
     ),
@@ -107,9 +130,15 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     }
   }, [client, user, refresh])
   useLayoutEffect(() => {
-    const tokens = appearanceTokens(appearance, themeBackgrounds[theme]),
-      root = document.documentElement
+    const colors = useCustomColors
+      ? appearance
+      : { ...appearance, background: null, accent: null }
+    const tokens = appearanceTokens(colors, themeBackgrounds[theme])
+    const root = document.documentElement
     Object.entries(tokens).forEach(([k, v]) => root.style.setProperty(k, v))
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', colors.background ?? themeBackgrounds[theme])
     root.dataset.writingFont = appearance.font
     root.dataset.writingSpacing = appearance.spacing
     root.dataset.writingTexture = appearance.texture
@@ -119,7 +148,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       delete root.dataset.writingSpacing
       delete root.dataset.writingTexture
     }
-  }, [appearance, theme])
+  }, [appearance, theme, useCustomColors])
   async function save(next: Appearance, expected?: Appearance) {
     if (busy.current) return false
     // A remote refresh must never silently overwrite a preview based on older settings.
@@ -166,6 +195,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       value={{
         appearance,
         status,
+        useCustomColors,
+        setUseCustomColors,
         save,
         retry: () => setRefresh((n) => n + 1),
       }}
