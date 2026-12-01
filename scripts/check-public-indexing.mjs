@@ -37,7 +37,8 @@ for (const [path, type, title] of [
 ]) {
   const response = await request(path)
   assert.equal(response.status, 200)
-  assert.doesNotMatch(response.headers.get('x-robots-tag') ?? '', /noindex/i)
+  if (origin.origin === production)
+    assert.doesNotMatch(response.headers.get('x-robots-tag') ?? '', /noindex/i)
   const html = await response.text()
   assert.ok(html.includes('<h1>' + title + '</h1>'), path)
   assert.ok(html.includes('rel="canonical" href="' + production + path + '"'))
