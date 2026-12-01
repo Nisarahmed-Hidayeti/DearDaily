@@ -318,3 +318,8 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 ### Journal Home at the root
 
 - The homepage opens the existing journal dashboard for guests and signed-in users. The old marketing screen was removed. Home navigation points to the root and existing /app bookmarks redirect there on the same origin. Guest Home links to sign-in, the guide, Privacy and Terms. No migration or account changes are needed.
+
+### Theme presets and custom colors
+
+- Saved advanced background and accent values could override a selected preset at the document root. Presets now supply the workspace colors by default. Advanced Appearance can explicitly enable saved custom colors on the current browser. Selecting a preset returns to its palette, while the saved custom values and writing settings remain available.
+- An account without settings starts with Midnight Purple, independently of the device's guest preference. Existing account and guest themes are still honored. No database migration. Revert the PR to restore the previous appearance behavior.

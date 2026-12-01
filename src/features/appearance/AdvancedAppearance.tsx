@@ -12,7 +12,14 @@ import {
 import type { CSSProperties } from 'react'
 export function AdvancedAppearance() {
   const { theme } = useTheme()
-  const { appearance, status, save, retry } = useAppearance(),
+  const {
+      appearance,
+      status,
+      save,
+      retry,
+      useCustomColors,
+      setUseCustomColors,
+    } = useAppearance(),
     [draftChoice, setDraft] = useState<{
       value: Appearance
       base: Appearance
@@ -63,6 +70,17 @@ export function AdvancedAppearance() {
                 value={draft.background ?? themeBackgrounds[theme]}
                 onChange={(e) => change({ background: e.target.value })}
               />
+            </label>
+          </div>
+          <div className="row">
+            <input
+              id="custom-workspace-colors"
+              type="checkbox"
+              checked={useCustomColors}
+              onChange={(e) => setUseCustomColors(e.target.checked)}
+            />
+            <label htmlFor="custom-workspace-colors">
+              Use saved custom colors on this browser
             </label>
           </div>
           <label>

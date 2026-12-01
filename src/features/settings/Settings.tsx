@@ -1,3 +1,4 @@
+import { useAppearance } from '../appearance/AppearanceProvider'
 import { MediaMaintenance } from '../media/MediaMaintenance'
 import { StorageUsage } from './StorageUsage'
 import { AdvancedAppearance } from '../appearance/AdvancedAppearance'
@@ -25,6 +26,7 @@ export default function Settings() {
     themeDisabled,
   } = useTheme()
   const { session } = useAuth()
+  const { useCustomColors, setUseCustomColors } = useAppearance()
   const current = themes.find((preset) => preset.id === theme)!
   return (
     <div className="page settings-page">
@@ -61,7 +63,14 @@ export default function Settings() {
                 name="website-theme"
                 value={preset.id}
                 checked={theme === preset.id}
-                onChange={() => selectTheme(preset.id)}
+                onClick={() => {
+                  if (theme === preset.id && useCustomColors)
+                    setUseCustomColors(false)
+                }}
+                onChange={() => {
+                  setUseCustomColors(false)
+                  selectTheme(preset.id)
+                }}
                 aria-label={preset.name}
               />
               <span className="theme-option-content">
@@ -115,6 +124,7 @@ export default function Settings() {
           <Check size={16} />
           <p>
             <strong>{current.name}</strong> is active.{' '}
+            {useCustomColors && 'Using custom colors on this browser. '}{' '}
             {session
               ? {
                   loading: 'Loading your private cloud preference…',

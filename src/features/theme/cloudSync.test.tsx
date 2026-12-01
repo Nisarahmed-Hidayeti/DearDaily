@@ -37,6 +37,23 @@ describe('account theme lifecycle', () => {
     vi.mocked(loadCloudTheme).mockReset()
     vi.mocked(saveCloudTheme).mockReset()
   })
+  it('uses Midnight Purple for a new account even with a saved guest theme', async () => {
+    localStorage.setItem('deardaily.theme', 'obsidian-black')
+    vi.mocked(loadCloudTheme).mockResolvedValue('midnight-purple')
+    render(
+      <ThemeProvider>
+        <Probe />
+      </ThemeProvider>,
+    )
+    await waitFor(() =>
+      expect(loadCloudTheme).toHaveBeenCalledWith(
+        expect.anything(),
+        'user-a',
+        'midnight-purple',
+      ),
+    )
+    expect(screen.getByTestId('theme')).toHaveTextContent('midnight-purple')
+  })
   it('loads correctly under StrictMode without accidental writes', async () => {
     vi.mocked(loadCloudTheme).mockResolvedValue('paper-white')
     render(
