@@ -202,6 +202,33 @@ export async function storyPage(
     count: count ?? 0,
   }
 }
+
+/** Search only explicitly visible public profiles through the existing RLS view. */
+export async function searchPublicProfiles(
+  client: SupabaseClient,
+  search: string,
+): Promise<PublicProfile[]> {
+  const term = search
+    .normalize('NFKC')
+    .trim()
+    .slice(0, 80)
+    .replace(/[^\p{L}\p{N} _-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!term) return []
+  const pattern = term.replace(/[\\%_]/g, '\\$&')
+  const { data, error } = await client
+    .from('public_profiles')
+    .select('username,display_name,bio,avatar,visible,joined_month')
+    .eq('visible', true)
+    .or(`username.ilike.%${pattern}%,display_name.ilike.%${pattern}%`)
+    .order('display_name', { ascending: true })
+    .limit(12)
+  if (error) throw new Error('Public profiles unavailable')
+  return ((data ?? []) as PublicProfile[])
+    .filter((profile) => profile.visible && validUsername(profile.username))
+    .slice(0, 12)
+}
 export interface ReportItem {
   id: string
   story_id: string

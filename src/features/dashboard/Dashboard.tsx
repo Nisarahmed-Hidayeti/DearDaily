@@ -1,200 +1,145 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { LoadingState } from '../../components/Shared'
-import { CloudUnavailable } from '../journal/CloudUnavailable'
+import { ArrowRight, BookOpen } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import {
-  ArrowRight,
-  Flame,
-  BookOpen,
-  PenLine,
-  LockKeyhole,
-  Globe,
-  Plus,
-} from 'lucide-react'
-import { ArrowLink, PageHeading, Scene } from '../../components/Shared'
-import { entries, dashboardStats } from '../../data/demo'
-import ActivityHeatmap from './ActivityHeatmap'
-const CloudDashboard = lazy(() => import('./CloudDashboard'))
+import { LoadingState, PageHeading } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { RequireAccount } from '../auth/AuthPages'
 import { journalEnabled } from '../journal/journalApi'
-import type { Entry } from '../../data/demo'
-import { listDeviceDrafts, type DeviceDraft } from '../journal/localDrafts'
+import { CloudUnavailable } from '../journal/CloudUnavailable'
 import { entryTitle } from '../journal/journalApi'
-const statIcons = { streak: Flame, entries: BookOpen, words: PenLine }
-function DemoDashboard({
-  recentEntries = entries,
-  library = false,
-}: {
-  recentEntries?: Entry[]
-  library?: boolean
-}) {
-  const [deviceDrafts] = useState<DeviceDraft[]>(listDeviceDrafts)
-  const [drafts, setDrafts] = useState(deviceDrafts)
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDrafts(listDeviceDrafts()), 0)
-    return () => window.clearTimeout(timer)
-  }, [])
+import {
+  deviceDraftsChangedEvent,
+  listDeviceDrafts,
+  type DeviceDraft,
+} from '../journal/localDrafts'
+import { HomeSanctuary } from './HomeSanctuary'
+
+const CloudDashboard = lazy(() => import('./CloudDashboard'))
+
+function DeviceJournal({ drafts }: { drafts: DeviceDraft[] }) {
   return (
-    <div className={`page dashboard ${library ? 'journal-library' : ''}`}>
-      <PageHeading
-        eyebrow="Your journal / Overview"
-        title={library ? 'My Journal' : 'A new day. A new page.'}
-      >
-        <Link className="button" to="/app/write">
-          <Plus size={17} />
-          New Entry
-        </Link>
-      </PageHeading>
-      <p className="page-subtitle">What would you like to remember?</p>
-      {!library && (
-        <>
-          <div className="dashboard-banner">
-            <Scene />
-            <div>
-              <p className="eyebrow">A gentle reminder</p>
-              <h2>
-                You don’t have to do it all.
-                <br />
-                <em>Just notice a little.</em>
-              </h2>
-              <Link to="/app/write" className="text-link">
-                Take a moment to write <ArrowRight size={16} />
-              </Link>
-            </div>
+    <section className="home-memories" aria-labelledby="device-pages-title">
+      <div className="home-memories-heading">
+        <div>
+          <p className="eyebrow">YOUR PRIVATE PAGES</p>
+          <h2 id="device-pages-title">Recent memories</h2>
+        </div>
+        {!!drafts.length && (
+          <Link to="/app/journal" className="home-secondary-link">
+            View your journal <ArrowRight size={15} />
+          </Link>
+        )}
+      </div>
+      {!drafts.length ? (
+        <div className="home-empty-memory">
+          <BookOpen size={21} aria-hidden="true" />
+          <div>
+            <h3>Your first page is waiting.</h3>
+            <p>
+              Begin with one small moment. Your writing stays on this device.
+            </p>
           </div>
-          <div className="stats">
-            {dashboardStats
-              .filter((stat) => stat.kind !== 'streak')
-              .map(({ kind, value, label, note }) => {
-                const Icon = statIcons[kind]
-                return (
-                  <article className="panel stat" key={label}>
-                    <Icon size={21} />
-                    <div>
-                      <strong>{value}</strong>
-                      <span>{label}</span>
-                    </div>
-                    <small>{note}</small>
-                  </article>
-                )
-              })}
-          </div>
-          <ActivityHeatmap />
-        </>
-      )}
-      {library && (
-        <section className="panel recent device-drafts">
-          <div className="row spread">
-            <h2>Saved on this device</h2>
-            <span className="badge">Private drafts</span>
-          </div>
-          {!drafts.length ? (
-            <div className="empty-state">
-              <BookOpen />
-              <h3>No saved drafts yet.</h3>
-              <p>Write without an account. Your words save in this browser.</p>
-              <ArrowLink to="/app/write">Start writing</ArrowLink>
-            </div>
-          ) : (
-            drafts.map((draft) => (
-              <Link
-                to={`/app/write/${draft.id}`}
-                className="entry-row"
-                key={draft.id}
-              >
-                <div>
-                  <span className="tiny muted">
-                    Saved {new Date(draft.updated_at).toLocaleString()}
-                  </span>
-                  <h3>{entryTitle(draft.title, draft.entry_date)}</h3>
-                  <p>
-                    {draft.body.slice(0, 180) ||
-                      'An empty page, ready when you are.'}
-                  </p>
-                  <span className="visibility">
-                    Private · Stored on this device
-                  </span>
-                </div>
-                <ArrowRight size={16} />
-              </Link>
-            ))
-          )}
-        </section>
-      )}
-      {!library && (
-        <div className="dashboard-bottom">
-          <section className="panel recent">
-            <div className="row spread">
-              <h2>Recent pages</h2>
-              <span className="badge">Sample entries</span>
-            </div>
-            {recentEntries.length === 0 && (
-              <div className="empty-state">
-                <BookOpen />
-                <h3>Your first page is waiting.</h3>
-                <p>Begin with one small moment.</p>
-                <ArrowLink to="/app/write">Write your first entry</ArrowLink>
-              </div>
-            )}
-            {recentEntries.map((entry, i) => (
-              <Link
-                to={`/app/entries/${entry.id}`}
-                className="entry-row"
-                key={entry.id}
-              >
-                <Scene kind={['mountains', 'window', 'stars'][i]} />
-                <div>
-                  <span className="tiny muted">{entry.date}</span>
-                  <h3>{entry.title}</h3>
-                  <p>{entry.body}</p>
-                  <span className="visibility">
-                    {entry.visibility === 'Private' ? (
-                      <LockKeyhole size={12} />
-                    ) : (
-                      <Globe size={12} />
-                    )}{' '}
-                    {entry.visibility} · Sample
-                  </span>
-                </div>
-                <ArrowRight size={16} />
-              </Link>
-            ))}
-          </section>
-          {!library && (
-            <section className="panel prompt">
-              <p className="eyebrow">A thought to begin with</p>
-              <span className="prompt-star">✧</span>
-              <h2>What’s one small thing that made today feel like yours?</h2>
-              <p>
-                You don’t need a remarkable day to have something worth writing.
-              </p>
-              <ArrowLink to="/app/write">Write about it</ArrowLink>
-              <ArrowLink to="/explore">Find inspiration in stories</ArrowLink>
-            </section>
-          )}
+          <Link to="/app/write" aria-label="Write your first entry">
+            <ArrowRight size={18} />
+          </Link>
+        </div>
+      ) : (
+        <div className="home-memory-list">
+          {drafts.slice(0, 3).map((draft) => (
+            <Link
+              to={`/app/write/${draft.id}`}
+              className="home-memory"
+              key={draft.id}
+            >
+              <time dateTime={draft.entry_date}>
+                {new Date(`${draft.entry_date}T12:00:00`).toLocaleDateString(
+                  undefined,
+                  { month: 'short', day: 'numeric' },
+                )}
+              </time>
+              <span>
+                <strong>{entryTitle(draft.title, draft.entry_date)}</strong>
+                <small>
+                  {draft.body.trim().slice(0, 150) ||
+                    'An open page, ready when you are.'}
+                </small>
+              </span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          ))}
         </div>
       )}
+    </section>
+  )
+}
+
+function GuestHome() {
+  const [drafts, setDrafts] = useState<DeviceDraft[]>(listDeviceDrafts)
+  useEffect(() => {
+    const refresh = () => setDrafts(listDeviceDrafts())
+    const timer = window.setTimeout(refresh, 0)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('storage', refresh)
+    window.addEventListener(deviceDraftsChangedEvent, refresh)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener(deviceDraftsChangedEvent, refresh)
+    }
+  }, [])
+
+  const words = drafts.reduce(
+    (sum, draft) => sum + draft.body.trim().split(/\s+/).filter(Boolean).length,
+    0,
+  )
+  return (
+    <div className="page dashboard guest-sanctuary">
+      <HomeSanctuary memories={drafts} total={drafts.length} words={words} />
+      <DeviceJournal drafts={drafts} />
+      <p className="home-local-note">
+        Private by default · Saved only in this browser ·{' '}
+        <Link to="/app/journal">Your device journal</Link>
+      </p>
     </div>
   )
 }
 
-export default function Dashboard(props: {
-  recentEntries?: Entry[]
-  library?: boolean
-}) {
+function DeviceJournalPage() {
+  const [drafts, setDrafts] = useState<DeviceDraft[]>(listDeviceDrafts)
+  useEffect(() => {
+    const refresh = () => setDrafts(listDeviceDrafts())
+    const timer = window.setTimeout(refresh, 0)
+    window.addEventListener('focus', refresh)
+    window.addEventListener(deviceDraftsChangedEvent, refresh)
+    window.addEventListener('storage', refresh)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener(deviceDraftsChangedEvent, refresh)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [])
+  return (
+    <div className="page journal-library">
+      <PageHeading eyebrow="YOUR JOURNAL · ON THIS DEVICE" title="My Journal" />
+      <p className="page-subtitle">Private pages saved in this browser.</p>
+      <DeviceJournal drafts={drafts} />
+    </div>
+  )
+}
+
+export default function Dashboard({ library = false }: { library?: boolean }) {
   const { session, loading } = useAuth()
   if (loading) return <LoadingState>Restoring your account…</LoadingState>
   if (session && !journalEnabled) return <CloudUnavailable />
   if (session)
     return (
       <RequireAccount>
-        <Suspense
-          fallback={<LoadingState>Loading your private journal…</LoadingState>}
-        >
-          <CloudDashboard library={props.library} />
+        <Suspense fallback={<LoadingState>Opening your journal…</LoadingState>}>
+          <CloudDashboard library={library} />
         </Suspense>
       </RequireAccount>
     )
-  return <DemoDashboard {...props} />
+  return library ? <DeviceJournalPage /> : <GuestHome />
 }

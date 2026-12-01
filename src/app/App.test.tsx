@@ -20,7 +20,7 @@ describe('DearDaily prototype', () => {
   it('offers a useful empty journal state', () => {
     render(
       <MemoryRouter>
-        <Dashboard recentEntries={[]} />
+        <Dashboard />
       </MemoryRouter>,
     )
     expect(screen.getByText('Your first page is waiting.')).toBeInTheDocument()
@@ -37,18 +37,45 @@ describe('DearDaily prototype', () => {
     await userEvent.click(primaryLink('Write'))
     expect(screen.getByLabelText('Entry title')).toBeInTheDocument()
   })
-  it('renders fictional dashboard data and working navigation', async () => {
+  it('renders a real-data guest home without fictional memories or statistics', async () => {
     page('/app')
     expect(screen.getByText(/Fictional sample content/)).toBeInTheDocument()
-    expect(screen.getByText('24')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: /Good (morning|afternoon|evening)\./,
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('24')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sample entries')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Write your first entry' }),
+    ).toBeInTheDocument()
     await userEvent.click(primaryLink('Explore'))
     expect(
       screen.getByRole('heading', { name: /Different lives/ }),
     ).toBeInTheDocument()
   })
-  it('accepts writing, counts words and defaults to private', async () => {
+  it('reflects a locally saved guest entry on Home immediately', async () => {
     page('/app/write')
-    expect(screen.getByLabelText('Entry visibility')).toHaveValue('Private')
+    await userEvent.type(
+      screen.getByLabelText('Entry title'),
+      'A real guest memory',
+    )
+    await userEvent.type(
+      screen.getByLabelText('Journal body'),
+      'Saved in this browser only',
+    )
+    await screen.findByText('Saved', {}, { timeout: 2000 })
+    await userEvent.click(primaryLink('Home'))
+    expect(
+      await screen.findByRole('link', { name: /A real guest memory/ }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Sample entries')).not.toBeInTheDocument()
+  })
+  it('accepts writing, counts words and clearly identifies device privacy', async () => {
+    page('/app/write')
+    expect(screen.getByText('Private on this device')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Entry visibility')).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Entry title'), 'My quiet day')
     await userEvent.type(
       screen.getByLabelText('Journal body'),
@@ -77,11 +104,9 @@ describe('DearDaily prototype', () => {
   })
   it('saves privately on the device and does not publish an empty entry', async () => {
     page('/app/write')
-    await userEvent.selectOptions(
-      screen.getByLabelText('Entry visibility'),
-      'Public',
-    )
-    expect(screen.getByText(/This entry is not public/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Sign in to sync it or publish/),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Publish/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Save now' })).toBeEnabled()
   })

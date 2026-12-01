@@ -121,7 +121,7 @@ export default function Settings() {
                   saving: 'Saving your preference…',
                   synced: 'Your preference is synchronized with your account.',
                   error:
-                    'Cloud settings are unavailable. Your existing preference has not been overwritten.',
+                    'Cloud settings are unavailable. This choice is for this session; your saved account preference has not been overwritten.',
                   guest: '',
                 }[syncStatus]
               : storageAvailable

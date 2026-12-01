@@ -1,14 +1,44 @@
-import { useEffect, useRef, useState } from 'react'
-import { Eye, LockKeyhole, Globe, Feather, X } from 'lucide-react'
-import type { Mood, Visibility } from '../../data/demo'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Eye, LockKeyhole, Feather, X } from 'lucide-react'
 import { formatLocalDate } from '../../lib/dates'
-import { PageHeading, Modal } from '../../components/Shared'
+import { PageHeading, Modal, LoadingState } from '../../components/Shared'
 import { downloadPublicStory } from './publicExport'
 import { entryTitle, exportMarkdown, localDay, newDraft } from './journalApi'
 import type { Draft } from './journalApi'
 import { getDeviceDraft, saveDeviceDraft } from './localDrafts'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { authConfig } from '../../lib/supabase/client'
+import { MoodPicker } from './MoodPicker'
+import { journalCategories } from './entryMetadata'
+import { richEditorEnabled } from '../rich-editor/config'
+import { PageAppearance } from '../rich-editor/PageAppearance'
+import { PageCover } from '../rich-editor/PageCover'
+import { RichRead } from '../rich-editor/RichRead'
+import { documentFromText, documentText } from '../rich-editor/document'
+import { entryIcon } from '../rich-editor/emojis'
+const RichWriter = lazy(() =>
+  import('../rich-editor/RichWriter').then((module) => ({
+    default: module.RichWriter,
+  })),
+)
+function hasMeaningfulDraft(draft: Draft) {
+  const hasRichContent = Boolean(
+    draft.writing_document &&
+    JSON.stringify(draft.writing_document.content) !==
+      JSON.stringify(documentFromText('').content),
+  )
+  return Boolean(
+    draft.title.trim() ||
+    draft.body.trim() ||
+    draft.tags.length ||
+    draft.mood !== 'Calm' ||
+    draft.category !== 'Personal' ||
+    draft.page_icon ||
+    (draft.cover_preset && draft.cover_preset !== 'none') ||
+    draft.writing_document?.page ||
+    hasRichContent,
+  )
+}
 export default function Editor() {
   const { id: routeId } = useParams()
   const navigate = useNavigate()
@@ -19,8 +49,7 @@ export default function Editor() {
   const latestDraft = useRef(draft)
   const { title, body, mood, tags } = draft
   const [tag, setTag] = useState('')
-  const [visibility, setVisibility] = useState<Visibility>('Private'),
-    [preview, setPreview] = useState(false)
+  const [preview, setPreview] = useState(false)
   const [reviewPublic, setReviewPublic] = useState(false)
   const [publishGate, setPublishGate] = useState(false)
   const signupAvailable =
@@ -28,15 +57,14 @@ export default function Editor() {
   const [saveStatus, setSaveStatus] = useState<
     'editing' | 'saved' | 'unavailable'
   >('saved')
+  const hasAppearance = Boolean(
+    draft.page_icon ||
+    (draft.cover_preset && draft.cover_preset !== 'none') ||
+    draft.writing_document?.page,
+  )
+  const hasDraftContent = hasMeaningfulDraft(draft)
   useEffect(() => {
-    if (
-      !title.trim() &&
-      !body.trim() &&
-      !tags.length &&
-      draft.mood === 'Calm' &&
-      draft.category === 'Personal'
-    )
-      return
+    if (!hasDraftContent) return
     const timer = window.setTimeout(() => {
       if (saveDeviceDraft(draft, id)) {
         setSaveStatus('saved')
@@ -44,18 +72,11 @@ export default function Editor() {
       } else setSaveStatus('unavailable')
     }, 900)
     return () => window.clearTimeout(timer)
-  }, [draft, id, navigate, routeId, title, body, tags.length])
+  }, [draft, hasDraftContent, id, navigate, routeId])
   useEffect(
     () => () => {
       const current = latestDraft.current
-      if (
-        current.title.trim() ||
-        current.body.trim() ||
-        current.tags.length ||
-        current.mood !== 'Calm' ||
-        current.category !== 'Personal'
-      )
-        saveDeviceDraft(current, id)
+      if (hasMeaningfulDraft(current)) saveDeviceDraft(current, id)
     },
     [id],
   )
@@ -103,10 +124,43 @@ export default function Editor() {
             <span>{formatLocalDate(new Date())}</span>
             <Feather size={20} />
           </div>
+          {richEditorEnabled && (
+            <PageAppearance
+              showCover
+              document={draft.writing_document ?? documentFromText(body)}
+              preset={draft.cover_preset}
+              icon={entryIcon(draft.writing_document, draft.page_icon)}
+              onApply={({ document, preset, icon }) =>
+                changeDraft({
+                  writing_document: {
+                    ...document,
+                    content: (draft.writing_document ?? documentFromText(body))
+                      .content,
+                  },
+                  cover_preset: preset,
+                  page_icon: icon,
+                })
+              }
+            />
+          )}
           {preview ? (
             <article className="entry-preview">
+              {richEditorEnabled && hasAppearance && (
+                <PageCover
+                  priority
+                  document={draft.writing_document}
+                  preset={draft.cover_preset}
+                />
+              )}
               <h2>{entryTitle(title, localDay())}</h2>
-              <p>{body || 'Your words will appear here.'}</p>
+              {richEditorEnabled && draft.writing_document ? (
+                <RichRead
+                  document={draft.writing_document}
+                  fallback={body || 'Your words will appear here.'}
+                />
+              ) : (
+                <p>{body || 'Your words will appear here.'}</p>
+              )}
             </article>
           ) : (
             <>
@@ -117,20 +171,36 @@ export default function Editor() {
                 id="entry-title"
                 className="title-input"
                 placeholder={entryTitle('', draft.entry_date)}
-                value={
-                  title === entryTitle('', draft.entry_date) ? '' : title
-                }
+                value={title === entryTitle('', draft.entry_date) ? '' : title}
                 onChange={(e) => changeDraft({ title: e.target.value })}
               />
               <label className="sr-only" htmlFor="entry-body">
                 Journal body
               </label>
-              <textarea
-                id="entry-body"
-                placeholder="What’s on your mind today? Take your time. This space is yours."
-                value={body}
-                onChange={(e) => changeDraft({ body: e.target.value })}
-              />
+              {richEditorEnabled ? (
+                <Suspense
+                  fallback={
+                    <LoadingState>Preparing your writing space…</LoadingState>
+                  }
+                >
+                  <RichWriter
+                    value={draft.writing_document ?? documentFromText(body)}
+                    onChange={(document) =>
+                      changeDraft({
+                        writing_document: document,
+                        body: documentText(document),
+                      })
+                    }
+                  />
+                </Suspense>
+              ) : (
+                <textarea
+                  id="entry-body"
+                  placeholder="What’s on your mind today? Take your time. This space is yours."
+                  value={body}
+                  onChange={(e) => changeDraft({ body: e.target.value })}
+                />
+              )}
             </>
           )}
           <div className="paper-footer">
@@ -142,45 +212,18 @@ export default function Editor() {
         </section>
         <aside className="entry-settings">
           <section className="panel">
-            <label htmlFor="visibility">Entry visibility</label>
-            <div className="select-icon">
-              {visibility === 'Private' ? (
-                <LockKeyhole size={16} />
-              ) : (
-                <Globe size={16} />
-              )}
-              <select
-                id="visibility"
-                value={visibility}
-                onChange={(e) => setVisibility(e.target.value as Visibility)}
-              >
-                <option>Private</option>
-                <option>Public</option>
-              </select>
-            </div>
-            <p className="tiny muted">
-              {visibility === 'Private'
-                ? 'Only you, when private storage is available.'
-                : 'Preview preference only. This entry is not public.'}
+            <p className="guest-private-note">
+              <LockKeyhole size={16} />
+              Private on this device
             </p>
-            <fieldset>
-              <legend>How are you feeling?</legend>
-              <div className="moods">
-                {(['Calm', 'Happy', 'Reflective', 'Low'] as Mood[]).map(
-                  (item, i) => (
-                    <button
-                      className={mood === item ? 'selected' : ''}
-                      aria-pressed={mood === item}
-                      onClick={() => changeDraft({ mood: item })}
-                      key={item}
-                    >
-                      <span>{['☁', '☀', '☾', '☂'][i]}</span>
-                      {item}
-                    </button>
-                  ),
-                )}
-              </div>
-            </fieldset>
+            <p className="tiny muted">
+              This page stays in this browser. Sign in to sync it or publish a
+              public story.
+            </p>
+            <MoodPicker
+              value={mood}
+              onChange={(value) => changeDraft({ mood: value })}
+            />
             <label htmlFor="tags">Tags</label>
             <form
               className="tag-form"
@@ -221,10 +264,9 @@ export default function Editor() {
               value={draft.category}
               onChange={(e) => changeDraft({ category: e.target.value })}
             >
-              <option>Personal</option>
-              <option>Gratitude</option>
-              <option>Growth</option>
-              <option>Travel</option>
+              {journalCategories.map((category) => (
+                <option key={category}>{category}</option>
+              ))}
             </select>
           </section>
           <div className="save-panel">
