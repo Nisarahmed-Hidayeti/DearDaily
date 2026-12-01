@@ -8,9 +8,13 @@ import type { CommunityStory } from './communityApi'
 export function StoryCard({
   story: s,
   onPinChange,
+  editorial = false,
+  index = 0,
 }: {
   story: CommunityStory
   onPinChange?: () => void
+  editorial?: boolean
+  index?: number
 }) {
   let hasMusic = false
   try {
@@ -21,8 +25,18 @@ export function StoryCard({
   } catch {
     /* Unknown public format remains a normal story. */
   }
+  const hasCover = Boolean(
+    s.writing_document?.page || (s.cover_preset && s.cover_preset !== 'none'),
+  )
+  const body = typeof s.body === 'string' ? s.body : ''
+  const excerpt = body.replace(/\s+/g, ' ').trim().slice(0, 190)
   return (
-    <article className="story-card profile-pinned-card" data-story-id={s.id}>
+    <article
+      className={`story-card profile-pinned-card${editorial ? ' editorial-story-card' : ''}`}
+      data-story-id={s.id}
+      data-editorial-index={editorial ? index : undefined}
+      data-art={editorial && !hasCover ? 'text' : 'cover'}
+    >
       {onPinChange ? (
         <PinControl
           id={s.id}
@@ -34,29 +48,30 @@ export function StoryCard({
       ) : s.pinned_at ? (
         <PinnedStoryMark />
       ) : null}
-      <Link
-        to={`/explore/published/${s.id}`}
-        className="story-art"
-        aria-label={`Read ${s.title}`}
-      >
-        {s.writing_document?.page ||
-        (s.cover_preset && s.cover_preset !== 'none') ? (
-          <PageCover
-            size="thumbnail"
-            document={s.writing_document}
-            preset={s.cover_preset}
-            fallback={
-              <span className="story-icon-fallback" aria-hidden="true">
-                {entryIcon(s.writing_document, s.page_icon) || '✧'}
-              </span>
-            }
-          />
-        ) : (
-          <span className="story-icon-fallback" aria-hidden="true">
-            {entryIcon(s.writing_document, s.page_icon) || '✧'}
-          </span>
-        )}
-      </Link>
+      {!(editorial && !hasCover) && (
+        <Link
+          to={`/explore/published/${s.id}`}
+          className="story-art"
+          aria-label={`Read ${s.title}`}
+        >
+          {hasCover ? (
+            <PageCover
+              size="thumbnail"
+              document={s.writing_document}
+              preset={s.cover_preset}
+              fallback={
+                <span className="story-icon-fallback" aria-hidden="true">
+                  {entryIcon(s.writing_document, s.page_icon) || '✧'}
+                </span>
+              }
+            />
+          ) : (
+            <span className="story-icon-fallback" aria-hidden="true">
+              {entryIcon(s.writing_document, s.page_icon) || '✧'}
+            </span>
+          )}
+        </Link>
+      )}
       <div className="story-content">
         <h2>
           <Link to={`/explore/published/${s.id}`}>
@@ -83,6 +98,12 @@ export function StoryCard({
           >
             ♫ Listen
           </Link>
+        )}
+        {editorial && excerpt && (
+          <p className="story-excerpt">
+            {excerpt}
+            {body.length > excerpt.length ? '…' : ''}
+          </p>
         )}
       </div>
     </article>

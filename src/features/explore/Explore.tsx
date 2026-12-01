@@ -8,7 +8,7 @@ import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowRight, Search, X } from 'lucide-react'
+import { ArrowRight, Search, X, SlidersHorizontal } from 'lucide-react'
 import { LoadingState } from '../../components/Shared'
 import { RichRead } from '../rich-editor/RichRead'
 import { useAuth } from '../auth/AuthProvider'
@@ -120,72 +120,69 @@ function PublicStories() {
   if (!client)
     return (
       <div className="page">
-        <h1>Public stories are not configured.</h1>
-        <Link to="/explore/samples">Read the fictional examples</Link>
+        <p role="status">Public stories are temporarily unavailable.</p>
       </div>
     )
   return (
     <div className="page explore">
       <header className="explore-intro">
-        <p className="eyebrow">A WORLD OF WORDS</p>
         <h1>Explore</h1>
-        <p>Find a story, a subject, or a voice that stays with you.</p>
+        <form
+          className="explore-search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const value = search.trim()
+            if (!value) return
+            const next = [
+              value,
+              ...recent.filter((item) => item !== value),
+            ].slice(0, 5)
+            setRecent(next)
+            writeRecentSearches(next)
+            setFocused(false)
+          }}
+        >
+          <Search size={20} aria-hidden="true" />
+          <label className="sr-only" htmlFor="explore-search-input">
+            Search public stories, topics, and people
+          </label>
+          <input
+            id="explore-search-input"
+            type="search"
+            maxLength={80}
+            placeholder="Stories, topics, people"
+            value={search}
+            onFocus={() => setFocused(true)}
+            onBlur={() => window.setTimeout(() => setFocused(false), 120)}
+            onChange={(event) => changeSearch(event.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => changeSearch('')}
+            >
+              <X size={17} />
+            </button>
+          )}
+          {focused && !search && recent.length > 0 && (
+            <div className="explore-recent" aria-label="Recent searches">
+              <span>Recent searches</span>
+              {recent.map((item) => (
+                <button
+                  type="button"
+                  key={item}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => changeSearch(item)}
+                >
+                  <Search size={13} /> {item}
+                </button>
+              ))}
+            </div>
+          )}
+        </form>
       </header>
-      <form
-        className="explore-search"
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const query = search.trim()
-          if (!query) return
-          const next = [
-            query,
-            ...recent.filter((item) => item !== query),
-          ].slice(0, 5)
-          setRecent(next)
-          writeRecentSearches(next)
-          setFocused(false)
-        }}
-      >
-        <Search size={20} aria-hidden="true" />
-        <label className="sr-only" htmlFor="explore-search-input">
-          Search public stories and people
-        </label>
-        <input
-          id="explore-search-input"
-          type="search"
-          maxLength={80}
-          placeholder="Search stories, topics, or writers"
-          value={search}
-          onFocus={() => setFocused(true)}
-          onBlur={() => window.setTimeout(() => setFocused(false), 120)}
-          onChange={(event) => changeSearch(event.target.value)}
-        />
-        {search && (
-          <button
-            type="button"
-            aria-label="Clear search"
-            onClick={() => changeSearch('')}
-          >
-            <X size={17} />
-          </button>
-        )}
-        {focused && !search && recent.length > 0 && (
-          <div className="explore-recent" aria-label="Recent searches">
-            <span>Recent searches</span>
-            {recent.map((query) => (
-              <button
-                type="button"
-                key={query}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => changeSearch(query)}
-              >
-                <Search size={13} /> {query}
-              </button>
-            ))}
-          </div>
-        )}
-      </form>
       {status === 'error' && (
         <div role="alert">
           Could not load public stories.
@@ -203,27 +200,45 @@ function PublicStories() {
       {communityEnabled && (
         <form
           className="explore-controls"
-          aria-label="Filter public stories"
+          aria-label="Explore topics and sort stories"
           onSubmit={(e) => e.preventDefault()}
         >
-          <label>
-            Category
-            <select
-              value={category}
-              onChange={(e) => {
-                setCategory(e.target.value)
+          <div
+            className="explore-topics"
+            role="group"
+            aria-label="Story topics"
+          >
+            <button
+              type="button"
+              className={!category ? 'is-active' : ''}
+              aria-pressed={!category}
+              onClick={() => {
+                setCategory('')
                 setPage(0)
                 setStatus('loading')
               }}
             >
-              <option value="">All categories</option>
-              {categories.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </label>
+              All stories
+            </button>
+            {categories.map((item) => (
+              <button
+                type="button"
+                key={item}
+                className={category === item ? 'is-active' : ''}
+                aria-pressed={category === item}
+                onClick={() => {
+                  setCategory(category === item ? '' : item)
+                  setPage(0)
+                  setStatus('loading')
+                }}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
           <label>
-            Sort
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            <span className="sr-only">Sort public stories by date</span>
             <select
               value={oldest ? 'oldest' : 'newest'}
               onChange={(e) => {
@@ -260,7 +275,9 @@ function PublicStories() {
             ))}
           </>
         ) : (
-          rows.map((r) => <StoryCard key={r.id} story={r} />)
+          rows.map((r, index) => (
+            <StoryCard key={r.id} story={r} editorial index={index} />
+          ))
         )}
       </div>
       {query && matches.length > 0 && (
@@ -314,9 +331,6 @@ function PublicStories() {
           </button>
         </div>
       )}
-      <Link className="text-link explore-sample-link" to="/explore/samples">
-        Read clearly labeled sample stories
-      </Link>
     </div>
   )
 }
