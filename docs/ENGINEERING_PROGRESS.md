@@ -329,3 +329,8 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 ### Search controls in context
 
 - Removed the duplicate global search button from desktop and mobile navigation. Explore and My Journal retain their page search controls. Ctrl+K and Cmd+K still open global search where supported. No database changes. Revert this PR to restore the button.
+
+### Public product information and discoverability
+
+- Added a static About page for guest writing, local storage, release availability, publication boundaries and support. Expanded the existing journaling guide with another original example and a short exercise. Added canonical, sharing and structured metadata for both resources.
+- The sitemap and guest Home link to the resources. The legacy About URL redirects to the official domain. Crawler rules and account protections are unchanged. Research, launch copy, index verification and privacy-conscious measurement are in [DISCOVERABILITY.md](DISCOVERABILITY.md). No database migration or metered hosting changes. Revert the PR to roll back.

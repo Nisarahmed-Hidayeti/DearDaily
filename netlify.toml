@@ -50,6 +50,12 @@ VITE_ENABLE_LIVE_RHYTHM = "true"
   status = 301
   force = true
 
+[[redirects]]
+  from = "https://deardailyy.netlify.app/about.html"
+  to = "https://deardaily.blog/about.html"
+  status = 301
+  force = true
+
 # Preserve static assets; route all other paths through React Router.
 [[redirects]]
   from = "/*"
