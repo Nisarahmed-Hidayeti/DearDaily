@@ -162,21 +162,6 @@
   padding: 16px 0;
   border-radius: 0;
 }
-.library-view-toggle {
-  display: flex;
-  gap: 4px;
-}
-.library-view-toggle button {
-  padding: 6px 10px;
-  color: var(--muted);
-  border-radius: 5px;
-  background: transparent;
-  font-size: 12px;
-}
-.library-view-toggle [aria-pressed='true'] {
-  background: var(--surface-hover);
-  color: var(--text);
-}
 :is(.journal-gallery, .story-grid) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -38,15 +38,6 @@ export default function CloudDashboard({
     ReturnType<typeof readJournalOverview>
   > | null>(null)
   const [activityWindow] = useState(() => journalStats([]).activity)
-  const [view, setView] = useState<'list' | 'gallery'>(() => {
-    try {
-      return localStorage.getItem('deardaily.library-view') === 'list'
-        ? 'list'
-        : 'gallery'
-    } catch {
-      return 'gallery'
-    }
-  })
   useEffect(() => {
     if (!client || !session) return
     let active = true
@@ -148,27 +139,29 @@ export default function CloudDashboard({
                 <h2>Saved on this device</h2>
                 <span className="badge">Private drafts</span>
               </div>
-              {deviceDrafts.map((draft) => (
-                <Link
-                  to={`/app/write?deviceDraft=${encodeURIComponent(draft.id)}`}
-                  className="entry-row"
-                  key={draft.id}
-                >
-                  <div>
-                    <span className="tiny muted">
-                      Saved {new Date(draft.updated_at).toLocaleString()}
-                    </span>
-                    <h3>{entryTitle(draft.title, draft.entry_date)}</h3>
-                    <p>
-                      {draft.body.slice(0, 180) ||
-                        'An empty page, ready when you are.'}
-                    </p>
-                    <span className="visibility">
-                      Import this private draft into your account
-                    </span>
-                  </div>
-                </Link>
-              ))}
+              <div className="journal-gallery">
+                {deviceDrafts.map((draft) => (
+                  <Link
+                    to={`/app/write?deviceDraft=${encodeURIComponent(draft.id)}`}
+                    className="entry-row"
+                    key={draft.id}
+                  >
+                    <div>
+                      <span className="tiny muted">
+                        Saved {new Date(draft.updated_at).toLocaleString()}
+                      </span>
+                      <h3>{entryTitle(draft.title, draft.entry_date)}</h3>
+                      <p>
+                        {draft.body.slice(0, 180) ||
+                          'An empty page, ready when you are.'}
+                      </p>
+                      <span className="visibility">
+                        Import this private draft into your account
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
             </section>
           )}
           {!library && (
@@ -180,41 +173,7 @@ export default function CloudDashboard({
             />
           )}
           <section className="panel recent">
-            <div className="row spread">
-              <h2>Your pages</h2>
-              <div
-                className="library-view-toggle"
-                role="group"
-                aria-label="Journal view"
-              >
-                <button
-                  aria-pressed={view === 'list'}
-                  onClick={() => {
-                    setView('list')
-                    try {
-                      localStorage.setItem('deardaily.library-view', 'list')
-                    } catch {
-                      /* Storage unavailable. */
-                    }
-                  }}
-                >
-                  List
-                </button>
-                <button
-                  aria-pressed={view === 'gallery'}
-                  onClick={() => {
-                    setView('gallery')
-                    try {
-                      localStorage.setItem('deardaily.library-view', 'gallery')
-                    } catch {
-                      /* Storage unavailable. */
-                    }
-                  }}
-                >
-                  Gallery
-                </button>
-              </div>
-            </div>
+            <h2>Your pages</h2>
             <div className="filters journal-filters">
               <label>
                 Sort
@@ -283,31 +242,25 @@ export default function CloudDashboard({
                 <Link to="/app/write">Write an entry</Link>
               </div>
             )}
-            <div
-              className={
-                view === 'gallery' ? 'journal-gallery' : 'journal-list'
-              }
-            >
+            <div className="journal-gallery">
               {(status === 'loading' ? [] : rows).map((r) => (
                 <div className="pin-card" key={r.id}>
                   <Link to={`/app/write/${r.id}`} className="entry-row">
-                    {view === 'gallery' && (
-                      <div className="library-cover">
-                        {r.writing_document?.page ||
-                        (r.cover_preset && r.cover_preset !== 'none') ? (
-                          <PageCover
-                            size="thumbnail"
-                            privateMedia
-                            document={r.writing_document}
-                            preset={r.cover_preset}
-                          />
-                        ) : (
-                          <span>
-                            {entryIcon(r.writing_document, r.page_icon) || '✧'}
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    <div className="library-cover">
+                      {r.writing_document?.page ||
+                      (r.cover_preset && r.cover_preset !== 'none') ? (
+                        <PageCover
+                          size="thumbnail"
+                          privateMedia
+                          document={r.writing_document}
+                          preset={r.cover_preset}
+                        />
+                      ) : (
+                        <span>
+                          {entryIcon(r.writing_document, r.page_icon) || '✧'}
+                        </span>
+                      )}
+                    </div>
                     <div>
                       <span className="tiny muted">
                         {r.entry_date} · {r.status}

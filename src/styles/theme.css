@@ -1955,71 +1955,6 @@ main:focus {
 .explore-recent button:hover {
   background: var(--surface);
 }
-.explore-tabs {
-  display: flex;
-  gap: 25px;
-  margin-top: 28px;
-  border-bottom: 1px solid var(--border);
-}
-.explore-tabs button {
-  position: relative;
-  min-height: 45px;
-  padding: 0 1px;
-  color: var(--muted);
-  border: 0;
-  background: transparent;
-  font-size: 12px;
-}
-.explore-tabs button::after {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  content: '';
-  background: transparent;
-  transform: scaleX(0.5);
-  transition:
-    transform 160ms ease,
-    background-color 160ms ease;
-}
-.explore-tabs button.active {
-  color: var(--text);
-}
-.explore-tabs button.active::after {
-  background: var(--accent);
-  transform: scaleX(1);
-}
-.explore-topics {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 17px 0 5px;
-  scrollbar-width: none;
-}
-.explore-topics::-webkit-scrollbar {
-  display: none;
-}
-.explore-topics button {
-  min-height: 34px;
-  flex: 0 0 auto;
-  padding: 0 13px;
-  color: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  background: transparent;
-  font-size: 11px;
-  transition:
-    color 150ms ease,
-    border-color 150ms ease,
-    background 150ms ease;
-}
-.explore-topics button.selected,
-.explore-topics button:hover {
-  color: var(--text);
-  border-color: var(--border-strong);
-  background: var(--surface);
-}
 .explore-empty {
   padding: 34px 0;
   color: var(--muted);
@@ -2120,10 +2055,6 @@ main:focus {
     height: 48px;
     font-size: 13px;
   }
-  .explore-tabs {
-    gap: 21px;
-    margin-top: 19px;
-  }
   .explore-controls {
     grid-template-columns: 1fr 1fr;
     gap: 10px;
@@ -2134,8 +2065,6 @@ main:focus {
 }
 @media (prefers-reduced-motion: reduce) {
   .explore-search,
-  .explore-tabs button::after,
-  .explore-topics button,
   .explore .story-card {
     animation: none;
     transition: none;

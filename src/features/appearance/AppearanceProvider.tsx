@@ -1,3 +1,4 @@
+import { defaultTheme } from '../theme/themes'
 import { useTheme } from '../theme/ThemeProvider'
 import {
   createContext,
@@ -77,7 +78,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         if (!error && !data) {
           const inserted = await client
             .from('user_settings')
-            .insert({ user_id: user })
+            .insert({ user_id: user, theme_id: defaultTheme })
           if (inserted.error && inserted.error.code !== '23505')
             throw inserted.error
           if (!cancelled) setRefresh((n) => n + 1)

@@ -38,7 +38,10 @@ export default function Explore() {
 function PublicStories() {
   const { client } = useAuth()
   const [rows, setRows] = useState<PublicStory[]>([])
-  const [people, setPeople] = useState<PublicProfile[]>([])
+  const [people, setPeople] = useState<{
+    query: string
+    profiles: PublicProfile[]
+  }>()
   const [status, setStatus] = useState('loading')
   const [retry, setRetry] = useState(0)
   const [search, setSearch] = useState('')
@@ -46,33 +49,45 @@ function PublicStories() {
   const [oldest, setOldest] = useState(false)
   const [page, setPage] = useState(0)
   const [more, setMore] = useState(false)
-  const [view, setView] = useState<'discover' | 'stories' | 'people'>(
-    'discover',
-  )
   const [focused, setFocused] = useState(false)
   const [recent, setRecent] = useState(readRecentSearches)
-  const tabs: ('discover' | 'stories' | 'people')[] = communityEnabled
-    ? ['discover', 'stories', 'people']
-    : ['discover', 'stories']
+  const query = search.trim()
+  const matches = people?.query === query ? people.profiles : []
+  function changeSearch(value: string) {
+    if (value.trim() !== query) setPeople(undefined)
+    setPage(0)
+    setSearch(value)
+    if (value !== search || page !== 0) setStatus('loading')
+  }
+  useEffect(() => {
+    if (!client || !communityEnabled || !query) return
+    let active = true
+    const timer = window.setTimeout(() => {
+      void searchPublicProfiles(client, query).then(
+        (profiles) => {
+          if (active) setPeople({ query, profiles })
+        },
+        () => {
+          if (active) setPeople(undefined)
+        },
+      )
+    }, 250)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [client, query, retry])
   useEffect(() => {
     let active = true
     if (!client) return
     const timer = window.setTimeout(() => {
       const load = async () => {
-        if (view === 'people' && communityEnabled) {
-          const result = await searchPublicProfiles(client, search)
-          if (active) {
-            setPeople(result)
-            setStatus('ready')
-          }
-          return
-        }
         if (communityEnabled) {
           const result = await storyPage(client, {
             search,
             category,
-            oldest: view === 'stories' && oldest,
-            page: view === 'stories' ? page : 0,
+            oldest,
+            page,
           })
           if (active) {
             setRows(result.stories)
@@ -101,7 +116,7 @@ function PublicStories() {
       active = false
       window.clearTimeout(timer)
     }
-  }, [client, retry, search, category, oldest, page, view])
+  }, [client, retry, search, category, oldest, page])
   if (!client)
     return (
       <div className="page">
@@ -140,25 +155,17 @@ function PublicStories() {
           id="explore-search-input"
           type="search"
           maxLength={80}
-          placeholder={
-            view === 'people'
-              ? 'Search public writers'
-              : 'Search stories, topics, or writers'
-          }
+          placeholder="Search stories, topics, or writers"
           value={search}
           onFocus={() => setFocused(true)}
           onBlur={() => window.setTimeout(() => setFocused(false), 120)}
-          onChange={(event) => {
-            setSearch(event.target.value)
-            setPage(0)
-            setStatus('loading')
-          }}
+          onChange={(event) => changeSearch(event.target.value)}
         />
         {search && (
           <button
             type="button"
             aria-label="Clear search"
-            onClick={() => setSearch('')}
+            onClick={() => changeSearch('')}
           >
             <X size={17} />
           </button>
@@ -171,7 +178,7 @@ function PublicStories() {
                 type="button"
                 key={query}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => setSearch(query)}
+                onClick={() => changeSearch(query)}
               >
                 <Search size={13} /> {query}
               </button>
@@ -179,56 +186,9 @@ function PublicStories() {
           </div>
         )}
       </form>
-      <div className="explore-tabs" role="tablist" aria-label="Explore views">
-        {tabs.map((tab) => (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === tab}
-            className={view === tab ? 'active' : ''}
-            key={tab}
-            onClick={() => {
-              setView(tab)
-              setStatus('loading')
-              setPage(0)
-            }}
-          >
-            {tab === 'discover'
-              ? 'Discover'
-              : tab === 'stories'
-                ? 'Stories'
-                : 'People'}
-          </button>
-        ))}
-      </div>
-      {view === 'discover' && communityEnabled && (
-        <nav className="explore-topics" aria-label="Browse public topics">
-          <button
-            className={!category ? 'selected' : ''}
-            onClick={() => {
-              setCategory('')
-              setStatus('loading')
-            }}
-          >
-            All writing
-          </button>
-          {categories.map((item) => (
-            <button
-              className={category === item ? 'selected' : ''}
-              key={item}
-              onClick={() => {
-                setCategory(item)
-                setStatus('loading')
-              }}
-            >
-              {item}
-            </button>
-          ))}
-        </nav>
-      )}
       {status === 'error' && (
         <div role="alert">
-          Could not load public {view === 'people' ? 'writers' : 'stories'}.
+          Could not load public stories.
           <button
             className="button secondary"
             onClick={() => {
@@ -240,7 +200,7 @@ function PublicStories() {
           </button>
         </div>
       )}
-      {view === 'stories' && communityEnabled && (
+      {communityEnabled && (
         <form
           className="explore-controls"
           aria-label="Filter public stories"
@@ -278,64 +238,58 @@ function PublicStories() {
           </label>
         </form>
       )}
-      {view !== 'people' && status === 'ready' && !rows.length && (
+      {status === 'ready' && !rows.length && (
         <p className="explore-empty">
           {search || category
             ? 'No stories match your search yet.'
             : 'No public stories yet. A good story takes its time.'}
         </p>
       )}
-      {view !== 'people' && (
-        <div className="story-grid" aria-busy={status === 'loading'}>
-          {status === 'loading' ? (
-            <>
-              <span className="sr-only" role="status">
-                Loading public stories…
-              </span>
-              {[0, 1, 2].map((id) => (
-                <div key={id} className="story-skeleton" aria-hidden="true">
-                  <div />
-                  <span />
-                  <span />
-                </div>
-              ))}
-            </>
-          ) : (
-            rows.map((r) => <StoryCard key={r.id} story={r} />)
-          )}
-        </div>
+      <div className="story-grid" aria-busy={status === 'loading'}>
+        {status === 'loading' ? (
+          <>
+            <span className="sr-only" role="status">
+              Loading public stories…
+            </span>
+            {[0, 1, 2].map((id) => (
+              <div key={id} className="story-skeleton" aria-hidden="true">
+                <div />
+                <span />
+                <span />
+              </div>
+            ))}
+          </>
+        ) : (
+          rows.map((r) => <StoryCard key={r.id} story={r} />)
+        )}
+      </div>
+      {query && matches.length > 0 && (
+        <section aria-labelledby="explore-people-title">
+          <h2 id="explore-people-title">People</h2>
+          <div className="explore-people">
+            {matches.map((person) => (
+              <Link
+                className="explore-person"
+                to={`/u/${encodeURIComponent(person.username)}`}
+                key={person.username}
+              >
+                <span className="explore-person-avatar" aria-hidden="true">
+                  {person.display_name.slice(0, 1).toLocaleUpperCase()}
+                </span>
+                <span>
+                  <strong>{person.display_name}</strong>
+                  <small>@{person.username}</small>
+                  {person.bio && (
+                    <small className="explore-person-bio">{person.bio}</small>
+                  )}
+                </span>
+                <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
-      {view === 'people' && status === 'ready' && !people.length && (
-        <p className="explore-empty">
-          {search
-            ? 'No public writers match that search.'
-            : 'Search for a public writer by name or username.'}
-        </p>
-      )}
-      {view === 'people' && status === 'ready' && !!people.length && (
-        <div className="explore-people" aria-busy="false">
-          {people.map((person) => (
-            <Link
-              className="explore-person"
-              to={`/u/${encodeURIComponent(person.username)}`}
-              key={person.username}
-            >
-              <span className="explore-person-avatar" aria-hidden="true">
-                {person.display_name.slice(0, 1).toLocaleUpperCase()}
-              </span>
-              <span>
-                <strong>{person.display_name}</strong>
-                <small>@{person.username}</small>
-                {person.bio && (
-                  <small className="explore-person-bio">{person.bio}</small>
-                )}
-              </span>
-              <ArrowRight size={17} aria-hidden="true" />
-            </Link>
-          ))}
-        </div>
-      )}
-      {view === 'stories' && communityEnabled && (
+      {communityEnabled && (page > 0 || more) && (
         <div className="row">
           <button
             className="button secondary"
