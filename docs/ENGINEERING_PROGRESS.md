@@ -349,3 +349,5 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 
 - Guest writing and preview use the existing YouTube attachment control. Music selections are saved with the private device entry and start with public sharing disabled.
 - The writing route uses subtler dots for readability. The rest of the workspace retains the existing paper texture and Appearance controls.
+
+- Reduced the workspace dot color mix from 24% to 22% for a slightly softer pattern outside the editor.
