@@ -14,9 +14,9 @@ import { useAuth } from '../auth/AuthProvider'
 import { authConfig } from '../../lib/supabase/client'
 export default function Landing() {
   usePublicMetadata({
-    title: 'DearDaily — Every day has a story.',
+    title: 'DearDaily — Free Online Journal & Diary',
     description:
-      'Write privately, find your rhythm, and share only the stories you choose.',
+      'Write a daily journal in your browser without creating an account. Keep entries on this device, find writing prompts, and explore stories people choose to share.',
     path: '/',
   })
   const { session, loading } = useAuth()
@@ -187,6 +187,7 @@ export default function Landing() {
         <Link to="/app/settings">
           Appearance <ArrowRight size={14} />
         </Link>
+        <a href="/journal-guide.html">Journaling guide</a>
         <Link to="/privacy">Privacy</Link>
         <Link to="/terms">Beta terms</Link>
         <span>© 2026 DearDaily</span>

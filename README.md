@@ -4,7 +4,7 @@
 
 ## Open the website
 
-[deardailyy.netlify.app](https://deardailyy.netlify.app)
+[deardaily.blog](https://deardaily.blog)
 
 ## What you can do
 

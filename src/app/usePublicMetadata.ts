@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-const publicHost = 'https://deardailyy.netlify.app'
+const publicHost = 'https://deardaily.blog'
 
 export function usePublicMetadata(page: {
   title: string

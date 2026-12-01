@@ -58,3 +58,12 @@ describe('authentication configuration and redirect boundaries', () => {
     expect(safeNext(next)).toBe('/account')
   })
 })
+
+it('uses the official domain for web authentication redirects', () => {
+  expect(authRedirect('/auth/callback', 'https://deardaily.blog')).toBe(
+    'https://deardaily.blog/auth/callback',
+  )
+  expect(authRedirect('/auth/reset-password', 'https://deardaily.blog')).toBe(
+    'https://deardaily.blog/auth/reset-password',
+  )
+})
