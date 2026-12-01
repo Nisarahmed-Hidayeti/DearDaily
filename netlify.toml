@@ -13,6 +13,43 @@ VITE_ENABLE_YOUTUBE_MUSIC = "true"
 VITE_ENABLE_PUBLIC_RHYTHM = "true"
 VITE_ENABLE_LIVE_RHYTHM = "true"
 
+# Move public pages while keeping legacy auth and browser-local writing reachable.
+[[redirects]]
+  from = "https://deardailyy.netlify.app/explore"
+  to = "https://deardaily.blog/explore"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://deardailyy.netlify.app/explore/*"
+  to = "https://deardaily.blog/explore/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://deardailyy.netlify.app/u/*"
+  to = "https://deardaily.blog/u/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://deardailyy.netlify.app/privacy"
+  to = "https://deardaily.blog/privacy"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://deardailyy.netlify.app/terms"
+  to = "https://deardaily.blog/terms"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://deardailyy.netlify.app/journal-guide.html"
+  to = "https://deardaily.blog/journal-guide.html"
+  status = 301
+  force = true
+
 # Preserve static assets; route all other paths through React Router.
 [[redirects]]
   from = "/*"

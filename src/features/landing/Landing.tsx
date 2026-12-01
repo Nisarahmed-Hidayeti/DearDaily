@@ -181,6 +181,9 @@ export default function Landing() {
       <footer>
         <Logo />
         <p>Every day has a story.</p>
+        {window.location.hostname === 'deardailyy.netlify.app' && (
+          <a href="https://deardaily.blog/">Continue to deardaily.blog</a>
+        )}
         <Link to="/app">
           {session ? 'My journal' : 'Try the demo'} <ArrowRight size={14} />
         </Link>
