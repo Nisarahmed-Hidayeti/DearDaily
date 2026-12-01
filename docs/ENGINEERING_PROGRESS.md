@@ -315,11 +315,13 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - Darker Midnight Purple is the default for visitors and newly created account settings. Both settings creation paths supply the theme explicitly. The six presets and existing saved preferences remain available. No database migration is needed.
 - Roll back by reverting this release through a PR. The previous layout preference remains available to the earlier application.
 
+### Theme presets and custom colors
+
+- The fallback Obsidian root selector overrode the first three presets on the document. Midnight Purple now provides the fallback only when the root has no theme, and Obsidian applies only when selected. Browser verification compares computed root colors.
+- Saved advanced background and accent values could override a selected preset at the document root. Presets now supply the workspace colors by default. Advanced Appearance can explicitly enable saved custom colors on the current browser. Selecting a preset returns to its palette, while the saved custom values and writing settings remain available.
+- An account without settings starts with Midnight Purple, independently of the device's guest preference. Existing account and guest themes are still honored. No database migration. Revert the PR to restore the previous appearance behavior.
+
+
 ### Journal Home at the root
 
 - The homepage opens the existing journal dashboard for guests and signed-in users. The old marketing screen was removed. Home navigation points to the root and existing /app bookmarks redirect there on the same origin. Guest Home links to sign-in, the guide, Privacy and Terms. No migration or account changes are needed.
-
-### Theme presets and custom colors
-
-- Saved advanced background and accent values could override a selected preset at the document root. Presets now supply the workspace colors by default. Advanced Appearance can explicitly enable saved custom colors on the current browser. Selecting a preset returns to its palette, while the saved custom values and writing settings remain available.
-- An account without settings starts with Midnight Purple, independently of the device's guest preference. Existing account and guest themes are still honored. No database migration. Revert the PR to restore the previous appearance behavior.
