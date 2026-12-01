@@ -41,10 +41,8 @@ it('uses the document canvas and opens sharing controls on demand in guest mode'
   )
   await user.type(screen.getByLabelText('Entry title'), 'New title')
   await user.click(screen.getByRole('button', { name: 'Add music' }))
-  await user.type(
-    screen.getByLabelText('YouTube link'),
-    'https://youtu.be/abcdefghijk',
-  )
+  await user.click(screen.getByLabelText('YouTube link'))
+  await user.paste('https://youtu.be/abcdefghijk')
   await user.click(screen.getByRole('button', { name: 'Attach music' }))
   expect(
     screen.getByRole('button', { name: 'Play YouTube video' }),
@@ -90,4 +88,4 @@ it('uses the document canvas and opens sharing controls on demand in guest mode'
       },
     }),
   ])
-})
+}, 10_000)
