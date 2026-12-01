@@ -344,3 +344,8 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 
 - Implemented the signed-in document layout, page options, preview and responsive Share & details panel for guest writing. Guest entries and appearance preferences use browser storage. Publishing still requires an account.
 - Added regression coverage for opening the panel, editing and saving an existing guest entry, previewing it and reaching the sign-in gate. Browser checks passed for preview, local reload, the sign-in gate and the mobile details sheet at 390 px. Hosted verification follows deployment.
+
+### Guest music and editor readability
+
+- Guest writing and preview use the existing YouTube attachment control. Music selections are saved with the private device entry and start with public sharing disabled.
+- The writing route uses subtler dots for readability. The rest of the workspace retains the existing paper texture and Appearance controls.

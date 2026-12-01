@@ -1,3 +1,4 @@
+import { WritingMusic } from '../music/WritingMusic'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Eye, LockKeyhole, Feather, X } from 'lucide-react'
 import { formatLocalDate } from '../../lib/dates'
@@ -34,6 +35,7 @@ function hasMeaningfulDraft(draft: Draft) {
     draft.title.trim() ||
     draft.body.trim() ||
     draft.tags.length ||
+    draft.music ||
     draft.mood !== 'Calm' ||
     draft.category !== 'Personal' ||
     draft.page_icon ||
@@ -313,7 +315,10 @@ export default function Editor() {
           )}
           {preview && (
             <article className="entry-preview">
-              <h2>{entryTitle(title, draft.entry_date)}</h2>
+              <div className="editor-title-row">
+                <h2>{entryTitle(title, draft.entry_date)}</h2>
+                <WritingMusic value={draft.music} />
+              </div>
               {richEditorEnabled && draft.writing_document ? (
                 <RichRead
                   document={draft.writing_document}
@@ -325,17 +330,25 @@ export default function Editor() {
             </article>
           )}
           <div className="editor-canvas" hidden={preview}>
-            <label className="sr-only" htmlFor="entry-title">
-              Entry title
-            </label>
-            <input
-              id="entry-title"
-              className="title-input"
-              maxLength={200}
-              placeholder={entryTitle('', draft.entry_date)}
-              value={title === entryTitle('', draft.entry_date) ? '' : title}
-              onChange={(e) => changeDraft({ title: e.target.value })}
-            />
+            <div className="editor-title-row">
+              <label className="sr-only" htmlFor="entry-title">
+                Entry title
+              </label>
+              <input
+                id="entry-title"
+                className="title-input"
+                maxLength={200}
+                placeholder={entryTitle('', draft.entry_date)}
+                value={title === entryTitle('', draft.entry_date) ? '' : title}
+                onChange={(e) => changeDraft({ title: e.target.value })}
+              />
+              {richEditorEnabled && !preview && (
+                <WritingMusic
+                  value={draft.music}
+                  onChange={(music) => changeDraft({ music })}
+                />
+              )}
+            </div>
             <label className="sr-only" htmlFor="entry-body">
               Journal body
             </label>

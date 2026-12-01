@@ -11,6 +11,11 @@ vi.mock('../rich-editor/config', () => ({
   richPublicFields: '',
 }))
 
+vi.mock('../music/youtube', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../music/youtube')>()),
+  youtubeMusicEnabled: true,
+}))
+
 it('uses the document canvas and opens sharing controls on demand in guest mode', async () => {
   localStorage.clear()
   saveDeviceDraft({ ...newDraft(), body: 'Guest editor test.' }, 'guest-test')
@@ -35,7 +40,17 @@ it('uses the document canvas and opens sharing controls on demand in guest mode'
     { timeout: 5000 },
   )
   await user.type(screen.getByLabelText('Entry title'), 'New title')
+  await user.click(screen.getByRole('button', { name: 'Add music' }))
+  await user.click(screen.getByLabelText('YouTube link'))
+  await user.paste('https://youtu.be/abcdefghijk')
+  await user.click(screen.getByRole('button', { name: 'Attach music' }))
+  expect(
+    screen.getByRole('button', { name: 'Play YouTube video' }),
+  ).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Preview' }))
+  expect(
+    screen.getByRole('button', { name: 'Play YouTube video' }),
+  ).toBeVisible()
   expect(
     screen.getByText('Guest editor test.', { selector: 'article p' }),
   ).toBeVisible()
@@ -48,9 +63,7 @@ it('uses the document canvas and opens sharing controls on demand in guest mode'
     within(details).getByLabelText('Journal category'),
     'Travel',
   )
-  await user.click(
-    within(details).getByRole('button', { name: 'Publish' }),
-  )
+  await user.click(within(details).getByRole('button', { name: 'Publish' }))
   expect(
     screen.getByRole('dialog', { name: 'Sign in to publish' }),
   ).toBeVisible()
@@ -67,6 +80,12 @@ it('uses the document canvas and opens sharing controls on demand in guest mode'
       body: 'Guest editor test.',
       category: 'Travel',
       title: 'New title',
+      music: {
+        provider: 'youtube',
+        kind: 'video',
+        id: 'abcdefghijk',
+        share: false,
+      },
     }),
   ])
-})
+}, 10_000)
