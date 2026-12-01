@@ -39,9 +39,24 @@ it('shows people only for a matching search and keeps the story filters', async 
     </MemoryRouter>,
   )
   expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Category')).toBeInTheDocument()
-  expect(screen.getByLabelText('Sort')).toBeInTheDocument()
+  expect(
+    screen.getByRole('group', { name: 'Story topics' }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'All stories' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(
+    screen.getByLabelText('Sort public stories by date'),
+  ).toBeInTheDocument()
   expect(searchPublicProfiles).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Work' }))
+  await waitFor(() =>
+    expect(storyPage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ category: 'Work' }),
+    ),
+  )
 
   const search = screen.getByRole('searchbox')
   fireEvent.change(search, { target: { value: 'sample' } })

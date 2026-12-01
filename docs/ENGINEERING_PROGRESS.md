@@ -36,6 +36,7 @@ Confirm the intended public hostname and its owner-managed Netlify/DNS configura
 - Offline investigation: the existing worker only serves the offline page after a navigation fetch rejects. It does not cache authenticated navigation responses. Previous hosted runs had connection/TLS failures even while individual route probes worked, so a stale worker or application defect has not been established. Recheck a fresh browser profile and a controlled offline/reconnect cycle before changing offline storage.
 - Open Phase 1 gates: hosted signed-out audio playback and revocation, cross-account privacy, multi-device edit conflicts, ambiguous saves, and storage exhaustion/shared-device recovery. Do not use personal stories as fixtures.
 - Remaining Phase 2: server pagination and dataset benchmarks, storage accounting and cleanup dry runs, compressed audio compatibility, portable media archives, durable offline/guest transfer tests, and deletion lifecycle coverage. Rollback this milestone by reverting its merge through a PR.
+
 ### Public reading deployment
 
 PR #88 passed GitHub verification and Netlify preview checks. Netlify recorded main revision `4f0f81fa1b962ac2462fe627939bd75a7b53263e` as ready on deploy `6b0b505cccc0d3896d3ea7e6`. Hosted browser playback and the prior offline discrepancy remain open.
@@ -135,11 +136,11 @@ PR #88 passed GitHub verification and Netlify preview checks. Netlify recorded m
 
 Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic signal with pauses. Both compressed encoders used a nominal 24 kbit/s target. These values measure file size for one signal, and do not establish spoken-voice quality, user-device compatibility, or safe clip handling.
 
-| Length | WAV bytes | Ogg Opus bytes | M4A AAC bytes |
-| --- | ---: | ---: | ---: |
-| 30 seconds | 960,078 | 86,666 | 56,858 |
-| 60 seconds | 1,920,078 | 176,861 | 116,985 |
-| 300 seconds | 9,600,078 | 898,421 | 592,359 |
+| Length      | WAV bytes | Ogg Opus bytes | M4A AAC bytes |
+| ----------- | --------: | -------------: | ------------: |
+| 30 seconds  |   960,078 |         86,666 |        56,858 |
+| 60 seconds  | 1,920,078 |        176,861 |       116,985 |
+| 300 seconds | 9,600,078 |        898,421 |       592,359 |
 
 - The five-minute sample is a benchmark only. Production recordings remain limited to three minutes. The gateway currently accepts PCM WAV and creates approved excerpts with a bounded WAV parser. A compressed upload or copy path must preserve authorized clip ranges, revocation, older recordings and accurate seeking. It was not enabled.
 
@@ -321,7 +322,6 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - Saved advanced background and accent values could override a selected preset at the document root. Presets now supply the workspace colors by default. Advanced Appearance can explicitly enable saved custom colors on the current browser. Selecting a preset returns to its palette, while the saved custom values and writing settings remain available.
 - An account without settings starts with Midnight Purple, independently of the device's guest preference. Existing account and guest themes are still honored. No database migration. Revert the PR to restore the previous appearance behavior.
 
-
 ### Journal Home at the root
 
 - The homepage opens the existing journal dashboard for guests and signed-in users. The old marketing screen was removed. Home navigation points to the root and existing /app bookmarks redirect there on the same origin. Guest Home links to sign-in, the guide, Privacy and Terms. No migration or account changes are needed.
@@ -359,3 +359,12 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - Write opens with collapsed desktop navigation for both modes. Expand it for the current visit without changing the saved layout for other routes.
 - Workspace dots use a 15% mix. The writing page keeps its 7% mix and Appearance still controls whether the pattern is shown.
 - Follow-up lowered workspace dot contrast from 15%% to 12%%. The writing page remains at 7%%.
+
+### Editorial Explore redesign
+
+- Replaced the Explore tabs and explanatory hero copy with one search-led public story feed. Category filters are touch-scrollable topic chips; date sorting, pagination, recent searches, and matching visible-profile results continue to use existing APIs. No private journal search or private data is used.
+- Varied the desktop editorial grid, made mobile a single-column browsing stream, and added public-text excerpts. Stories with no explicit cover render as typographic feature cards; covered stories retain the existing safe `PageCover` rendering. Sample stories are no longer linked from the live Explore feed.
+- The design direction was informed by [Instagram's Explore engineering overview](https://engineering.fb.com/2023/08/09/ml-applications/scaling-instagram-explore-recommendations-system/) and [Medium's story-led navigation redesign](https://readmedium.com/redesigned-for-more-connection-3d20176dedbb). DearDaily continues to show newest public stories rather than introducing personalized ranking or added infrastructure.
+- **Local verification:** 390 px mobile and desktop browser previews loaded real published stories; topic chips and sort controls were accessible, and the mobile bottom navigation remained intact. The visual styles use the active theme's palette tokens across all six themes. No production content was changed.
+- **Automated verification:** `npm run typecheck`, `npm run lint`, `npm run build`, and `npm test` pass (86 files, 354 tests). Explore and text/cover card regressions are covered. Production deployment and hosted-domain verification are pending the release PR.
+- **Rollback:** revert the Explore redesign PR. No database or infrastructure changes.
