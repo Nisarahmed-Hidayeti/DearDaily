@@ -358,3 +358,4 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - Removed the separate Write preview in guest and account editors. Public publication confirmation and the guest public export review remain available.
 - Write opens with collapsed desktop navigation for both modes. Expand it for the current visit without changing the saved layout for other routes.
 - Workspace dots use a 15% mix. The writing page keeps its 7% mix and Appearance still controls whether the pattern is shown.
+- Follow-up lowered workspace dot contrast from 15%% to 12%%. The writing page remains at 7%%.
