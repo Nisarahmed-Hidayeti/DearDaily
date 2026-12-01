@@ -115,7 +115,20 @@ function GuestHome() {
       <DeviceJournal drafts={drafts} />
       <p className="home-local-note">
         Private by default · Saved only in this browser ·{' '}
-        <Link to="/app/journal">Your device journal</Link>
+        <Link to="/app/journal">Your device journal</Link> ·{' '}
+        <Link to="/auth/sign-in">Sign in</Link>
+        {' · '}
+        <a href="/journal-guide.html">Journaling guide</a>
+        {' · '}
+        <Link to="/privacy">Privacy</Link>
+        {' · '}
+        <Link to="/terms">Terms</Link>
+        {window.location.hostname === 'deardailyy.netlify.app' && (
+          <>
+            {' '}
+            · <a href="https://deardaily.blog/">Open deardaily.blog</a>
+          </>
+        )}
       </p>
     </div>
   )

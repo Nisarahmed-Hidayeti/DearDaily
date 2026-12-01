@@ -22,7 +22,14 @@ const PublishedManager = lazy(
 )
 const Moderation = lazy(() => import('./features/community/Moderation'))
 const AccountPrivacy = lazy(() => import('./features/community/AccountPrivacy'))
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+  Navigate,
+  useLocation,
+} from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 const VoiceSecurityCheck = import.meta.env.DEV
   ? lazy(() => import('./features/auth/VoiceSecurityCheck'))
@@ -39,7 +46,6 @@ const OwnerSecurityCheck = import.meta.env.DEV
 const RegistrationSecurityCheck = import.meta.env.DEV
   ? lazy(() => import('./features/auth/RegistrationSecurityCheck'))
   : null
-import Landing from './features/landing/Landing'
 const LegalPage = lazy(() => import('./features/legal/LegalPage'))
 import Dashboard from './features/dashboard/Dashboard'
 import Editor from './features/journal/Editor'
@@ -84,7 +90,6 @@ function ThemedRoutes() {
         <AuthStatus />
         <Suspense fallback={<LoadingState>Opening your space…</LoadingState>}>
           <Routes>
-            <Route path="/" element={<Landing />} />
             <Route path="/privacy" element={<LegalPage kind="privacy" />} />
             <Route path="/terms" element={<LegalPage kind="terms" />} />
             {(
@@ -269,7 +274,8 @@ function ThemedRoutes() {
                   />
                 </>
               )}
-              <Route path="/app" element={<Dashboard />} />
+              <Route index element={<Dashboard />} />
+              <Route path="/app" element={<LegacyHome />} />
               <Route path="/app/journal" element={<Dashboard library />} />
               <Route
                 path="/account"
@@ -318,6 +324,11 @@ function ThemedRoutes() {
     </ThemeProvider>
   )
 }
+function LegacyHome() {
+  const { search, hash } = useLocation()
+  return <Navigate replace to={{ pathname: '/', search, hash }} />
+}
+
 export default function App() {
   return (
     <BrowserRouter>

@@ -51,20 +51,19 @@ describe('theme preferences', () => {
     },
   )
 
-  it('keeps the chosen theme across landing, editor, dashboard, and story routes', async () => {
+  it('keeps the chosen theme across Home, editor, and story routes', async () => {
     renderApp()
     await userEvent.click(screen.getByRole('radio', { name: 'Paper White' }))
     await userEvent.click(
       screen.getByRole('link', { name: /See your theme on the homepage/ }),
     )
     expect(
-      screen.getByRole('heading', { name: 'Every day has a story.' }),
+      screen.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }),
     ).toBeInTheDocument()
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
       'paper-white',
     )
-    await userEvent.click(screen.getByRole('link', { name: /Try the demo/ }))
     await userEvent.click(primaryLink('Write'))
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
@@ -155,9 +154,7 @@ describe('theme preferences', () => {
   it('keeps the theme preference separate from a device-local journal draft', async () => {
     const writes = vi.spyOn(Storage.prototype, 'setItem')
     const view = renderApp()
-    await userEvent.click(
-      screen.getByRole('radio', { name: 'Obsidian Black' }),
-    )
+    await userEvent.click(screen.getByRole('radio', { name: 'Obsidian Black' }))
     await userEvent.click(primaryLink('Write'))
     await userEvent.type(screen.getByLabelText('Entry title'), 'Private title')
     await userEvent.type(

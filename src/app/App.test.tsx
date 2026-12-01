@@ -28,18 +28,19 @@ describe('DearDaily prototype', () => {
       screen.getByRole('link', { name: 'Write your first entry' }),
     ).toHaveAttribute('href', '/app/write')
   })
-  it('introduces journaling and navigates to the editor', async () => {
+  it('opens journal Home at the root and navigates to the editor', async () => {
     page()
     expect(
-      screen.getByRole('heading', { name: /Every day has a story/ }),
+      screen.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }),
     ).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('link', { name: /Try the demo/ }))
     await userEvent.click(primaryLink('Write'))
     expect(screen.getByLabelText('Entry title')).toBeInTheDocument()
   })
   it('renders a real-data guest home without fictional memories or statistics', async () => {
     page('/app')
-    expect(screen.getByText(/Fictional sample content/)).toBeInTheDocument()
+    expect(
+      screen.queryByText(/Fictional sample content/),
+    ).not.toBeInTheDocument()
     expect(
       screen.getByRole('heading', {
         name: /Good (morning|afternoon|evening)\./,
