@@ -118,6 +118,8 @@ function GuestHome() {
         <Link to="/app/journal">Your device journal</Link> ·{' '}
         <Link to="/auth/sign-in">Sign in</Link>
         {' · '}
+        <a href="/about.html">About DearDaily</a>
+        {' · '}
         <a href="/journal-guide.html">Journaling guide</a>
         {' · '}
         <Link to="/privacy">Privacy</Link>

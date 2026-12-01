@@ -8,7 +8,7 @@ const request = (path) => fetch(new URL(path, origin), { signal: AbortSignal.tim
 const sitemap = await request('/sitemap.xml')
 assert.equal(sitemap.status, 200)
 const urls = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url)
-assert.deepEqual(urls, ['/', '/explore', '/privacy', '/terms', '/journal-guide.html'].map((path) => new URL(path, production).href))
+assert.deepEqual(urls, ['/', '/explore', '/privacy', '/terms', '/journal-guide.html', '/about.html'].map((path) => new URL(path, production).href))
 
 const robots = await request('/robots.txt')
 assert.equal(robots.status, 200)
@@ -30,3 +30,20 @@ const guideHtml = await guide.text()
 assert.match(guideHtml, /<h1>How to start journaling<\/h1>/)
 assert.match(guideHtml, /rel="canonical" href="https:\/\/deardaily\.blog\/journal-guide\.html"/)
 assert.match(guideHtml, /href="\/app\/write"/)
+
+for (const [path, type, title] of [
+  ['/about.html', 'AboutPage', 'About DearDaily'],
+  ['/journal-guide.html', 'Article', 'How to start journaling'],
+]) {
+  const response = await request(path)
+  assert.equal(response.status, 200)
+  assert.doesNotMatch(response.headers.get('x-robots-tag') ?? '', /noindex/i)
+  const html = await response.text()
+  assert.ok(html.includes('<h1>' + title + '</h1>'), path)
+  assert.ok(html.includes('rel="canonical" href="' + production + path + '"'))
+  assert.ok(html.includes('property="og:url" content="' + production + path + '"'))
+  const markup = html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)?.[1]
+  assert.equal(JSON.parse(markup)['@type'], type)
+  assert.ok(html.includes('href="/app/write"'), path)
+  console.log('PASS static content and structured data', path)
+}
