@@ -53,3 +53,8 @@ it('keeps every shipped theme accent readable against its base background', () =
       contrast(themeBackgrounds[theme], themeAccents[theme]),
     ).toBeGreaterThanOrEqual(4.5)
 })
+
+it('shows paper dots by default and respects an explicit no-texture preference', () => {
+  expect(validateAppearance({}).texture).toBe('paper')
+  expect(validateAppearance({ texture: 'none' }).texture).toBe('none')
+})

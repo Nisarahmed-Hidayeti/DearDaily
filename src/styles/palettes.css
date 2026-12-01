@@ -131,7 +131,7 @@
   --art-surface: color-mix(in srgb, var(--bg) 92%, transparent);
   --shadow: color-mix(in srgb, var(--text) 7%, transparent);
   --backdrop: #000b;
-  --paper-dot: color-mix(in srgb, var(--accent) 10%, transparent);
+  --paper-dot: color-mix(in srgb, var(--muted) 24%, transparent);
 }
 
 [data-theme='warm-sepia'] {

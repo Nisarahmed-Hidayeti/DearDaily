@@ -479,8 +479,8 @@
 }
 [data-writing-texture='paper'] .studio-main {
   background-image:
-    radial-gradient(circle, var(--paper-dot) 0.75px, transparent 1.1px),
-    radial-gradient(circle, var(--paper-dot) 0.75px, transparent 1.1px);
+    radial-gradient(circle, var(--paper-dot) 0.8px, transparent 1.2px),
+    radial-gradient(circle, var(--paper-dot) 0.8px, transparent 1.2px);
   background-position: 0 0, 4px 4px;
   background-size: 8px 8px;
 }
