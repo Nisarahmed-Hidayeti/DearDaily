@@ -10,7 +10,11 @@ import {
   useState,
 } from 'react'
 import type { ReactNode } from 'react'
-import { localThemePreference } from './themePreference'
+import {
+  localThemePreference,
+  readAccountTheme,
+  writeAccountTheme,
+} from './themePreference'
 import type { ThemePreferenceStore } from './themePreference'
 import type { ThemeId } from './themes'
 import { useAuth } from '../auth/AuthProvider'
@@ -36,13 +40,15 @@ export function ThemeProvider({
   const { client, session, loading: authLoading } = useAuth()
   const userId = session?.user.id
   const [syncStatus, setSyncStatus] = useState<ThemeContextValue['syncStatus']>(
-    userId ? 'loading' : 'guest',
+    userId ? (client ? 'loading' : 'error') : 'guest',
   )
   const [refresh, setRefresh] = useState(0)
   const busy = useRef(false)
   const active = useRef(true)
-  const [initialTheme] = useState(() => store.read())
-  const [theme, setTheme] = useState<ThemeId>(() => store.read())
+  const [initialTheme] = useState(() =>
+    userId ? readAccountTheme(userId, store.read()) : store.read(),
+  )
+  const [theme, setTheme] = useState<ThemeId>(() => initialTheme)
   const [storageAvailable, setStorageAvailable] = useState(true)
 
   useEffect(() => {
@@ -52,7 +58,8 @@ export function ThemeProvider({
     }
   }, [])
   useEffect(() => {
-    if (!client || !userId) return
+    if (!userId) return
+    if (!client) return
     let cancelled = false
     const load = async () => {
       if (busy.current) return
@@ -60,6 +67,7 @@ export function ThemeProvider({
       try {
         const cloud = await loadCloudTheme(client, userId, initialTheme)
         if (!cancelled) {
+          writeAccountTheme(userId, cloud)
           setTheme(cloud)
           setSyncStatus('synced')
         }
@@ -101,15 +109,26 @@ export function ThemeProvider({
   }, [theme])
 
   async function selectTheme(next: ThemeId) {
-    if (authLoading || busy.current || (userId && syncStatus !== 'synced'))
+    if (
+      authLoading ||
+      busy.current ||
+      (userId && (syncStatus === 'loading' || syncStatus === 'saving'))
+    )
       return
     let saved = true
-    if (client && userId) {
+    if (userId) {
+      if (!client || syncStatus === 'error') {
+        // Keep the interaction useful offline, while leaving the last confirmed
+        // account preference untouched until a successful sync is available.
+        setTheme(next)
+        return
+      }
       busy.current = true
       setSyncStatus('saving')
       try {
         await saveCloudTheme(client, userId, next)
         if (!active.current) return
+        writeAccountTheme(userId, next)
         setSyncStatus('synced')
       } catch {
         if (active.current) setSyncStatus('error')
@@ -147,7 +166,7 @@ export function ThemeProvider({
           setRefresh((n) => n + 1)
         },
         themeDisabled:
-          authLoading || Boolean(userId && syncStatus !== 'synced'),
+          authLoading || syncStatus === 'loading' || syncStatus === 'saving',
       }}
     >
       {children}

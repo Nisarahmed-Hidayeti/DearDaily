@@ -8,7 +8,8 @@ import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { LoadingState, PageHeading } from '../../components/Shared'
+import { ArrowRight, Search, X } from 'lucide-react'
+import { LoadingState } from '../../components/Shared'
 import { RichRead } from '../rich-editor/RichRead'
 import { useAuth } from '../auth/AuthProvider'
 import { journalEnabled, readStories } from '../journal/journalApi'
@@ -18,11 +19,13 @@ import {
   categories,
   communityEnabled,
   readingTime,
+  searchPublicProfiles,
   storyPage,
 } from '../community/communityApi'
 import { StoryCard } from '../community/StoryCard'
 import ReportStory from '../community/ReportStory'
 import type { CommunityStory } from '../community/communityApi'
+import type { PublicProfile } from '../community/communityApi'
 export { StoryDetail } from './DemoExplore'
 export default function Explore() {
   usePublicMetadata({
@@ -35,6 +38,7 @@ export default function Explore() {
 function PublicStories() {
   const { client } = useAuth()
   const [rows, setRows] = useState<PublicStory[]>([])
+  const [people, setPeople] = useState<PublicProfile[]>([])
   const [status, setStatus] = useState('loading')
   const [retry, setRetry] = useState(0)
   const [search, setSearch] = useState('')
@@ -42,31 +46,62 @@ function PublicStories() {
   const [oldest, setOldest] = useState(false)
   const [page, setPage] = useState(0)
   const [more, setMore] = useState(false)
+  const [view, setView] = useState<'discover' | 'stories' | 'people'>(
+    'discover',
+  )
+  const [focused, setFocused] = useState(false)
+  const [recent, setRecent] = useState(readRecentSearches)
+  const tabs: ('discover' | 'stories' | 'people')[] = communityEnabled
+    ? ['discover', 'stories', 'people']
+    : ['discover', 'stories']
   useEffect(() => {
     let active = true
     if (!client) return
     const timer = window.setTimeout(() => {
-      void (
-        communityEnabled
-          ? storyPage(client, { search, category, oldest, page })
-          : readStories(client).then((stories) => ({ stories, more: false }))
-      )
-        .then((data) => {
+      const load = async () => {
+        if (view === 'people' && communityEnabled) {
+          const result = await searchPublicProfiles(client, search)
           if (active) {
-            setRows(data.stories)
-            setMore(data.more)
+            setPeople(result)
             setStatus('ready')
           }
-        })
-        .catch(() => {
-          if (active) setStatus('error')
-        })
+          return
+        }
+        if (communityEnabled) {
+          const result = await storyPage(client, {
+            search,
+            category,
+            oldest: view === 'stories' && oldest,
+            page: view === 'stories' ? page : 0,
+          })
+          if (active) {
+            setRows(result.stories)
+            setMore(result.more)
+            setStatus('ready')
+          }
+          return
+        }
+        const stories = await readStories(client)
+        const filtered = stories.filter((story) =>
+          story.title
+            .toLocaleLowerCase()
+            .includes(search.trim().toLocaleLowerCase()),
+        )
+        if (active) {
+          setRows(filtered)
+          setMore(false)
+          setStatus('ready')
+        }
+      }
+      void load().catch(() => {
+        if (active) setStatus('error')
+      })
     }, 250)
     return () => {
       active = false
       window.clearTimeout(timer)
     }
-  }, [client, retry, search, category, oldest, page])
+  }, [client, retry, search, category, oldest, page, view])
   if (!client)
     return (
       <div className="page">
@@ -76,10 +111,124 @@ function PublicStories() {
     )
   return (
     <div className="page explore">
-      <PageHeading eyebrow="" title="Explore" />
+      <header className="explore-intro">
+        <p className="eyebrow">A WORLD OF WORDS</p>
+        <h1>Explore</h1>
+        <p>Find a story, a subject, or a voice that stays with you.</p>
+      </header>
+      <form
+        className="explore-search"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const query = search.trim()
+          if (!query) return
+          const next = [
+            query,
+            ...recent.filter((item) => item !== query),
+          ].slice(0, 5)
+          setRecent(next)
+          writeRecentSearches(next)
+          setFocused(false)
+        }}
+      >
+        <Search size={20} aria-hidden="true" />
+        <label className="sr-only" htmlFor="explore-search-input">
+          Search public stories and people
+        </label>
+        <input
+          id="explore-search-input"
+          type="search"
+          maxLength={80}
+          placeholder={
+            view === 'people'
+              ? 'Search public writers'
+              : 'Search stories, topics, or writers'
+          }
+          value={search}
+          onFocus={() => setFocused(true)}
+          onBlur={() => window.setTimeout(() => setFocused(false), 120)}
+          onChange={(event) => {
+            setSearch(event.target.value)
+            setPage(0)
+            setStatus('loading')
+          }}
+        />
+        {search && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => setSearch('')}
+          >
+            <X size={17} />
+          </button>
+        )}
+        {focused && !search && recent.length > 0 && (
+          <div className="explore-recent" aria-label="Recent searches">
+            <span>Recent searches</span>
+            {recent.map((query) => (
+              <button
+                type="button"
+                key={query}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setSearch(query)}
+              >
+                <Search size={13} /> {query}
+              </button>
+            ))}
+          </div>
+        )}
+      </form>
+      <div className="explore-tabs" role="tablist" aria-label="Explore views">
+        {tabs.map((tab) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === tab}
+            className={view === tab ? 'active' : ''}
+            key={tab}
+            onClick={() => {
+              setView(tab)
+              setStatus('loading')
+              setPage(0)
+            }}
+          >
+            {tab === 'discover'
+              ? 'Discover'
+              : tab === 'stories'
+                ? 'Stories'
+                : 'People'}
+          </button>
+        ))}
+      </div>
+      {view === 'discover' && communityEnabled && (
+        <nav className="explore-topics" aria-label="Browse public topics">
+          <button
+            className={!category ? 'selected' : ''}
+            onClick={() => {
+              setCategory('')
+              setStatus('loading')
+            }}
+          >
+            All writing
+          </button>
+          {categories.map((item) => (
+            <button
+              className={category === item ? 'selected' : ''}
+              key={item}
+              onClick={() => {
+                setCategory(item)
+                setStatus('loading')
+              }}
+            >
+              {item}
+            </button>
+          ))}
+        </nav>
+      )}
       {status === 'error' && (
         <div role="alert">
-          Could not load public stories.
+          Could not load public {view === 'people' ? 'writers' : 'stories'}.
           <button
             className="button secondary"
             onClick={() => {
@@ -91,32 +240,12 @@ function PublicStories() {
           </button>
         </div>
       )}
-      {status === 'ready' && !rows.length && (
-        <p className="panel">
-          {search || category
-            ? 'No stories match these filters.'
-            : 'No public stories yet.'}
-        </p>
-      )}
-      {communityEnabled && (
+      {view === 'stories' && communityEnabled && (
         <form
           className="explore-controls"
           aria-label="Filter public stories"
           onSubmit={(e) => e.preventDefault()}
         >
-          <label>
-            Search story titles
-            <input
-              type="search"
-              maxLength={100}
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(0)
-                setStatus('loading')
-              }}
-            />
-          </label>
           <label>
             Category
             <select
@@ -128,8 +257,8 @@ function PublicStories() {
               }}
             >
               <option value="">All categories</option>
-              {categories.map((c) => (
-                <option key={c}>{c}</option>
+              {categories.map((item) => (
+                <option key={item}>{item}</option>
               ))}
             </select>
           </label>
@@ -149,25 +278,64 @@ function PublicStories() {
           </label>
         </form>
       )}
-      <div className="story-grid" aria-busy={status === 'loading'}>
-        {status === 'loading' ? (
-          <>
-            <span className="sr-only" role="status">
-              Loading public stories…
-            </span>
-            {[0, 1, 2].map((id) => (
-              <div key={id} className="story-skeleton" aria-hidden="true">
-                <div />
-                <span />
-                <span />
-              </div>
-            ))}
-          </>
-        ) : (
-          rows.map((r) => <StoryCard key={r.id} story={r} />)
-        )}
-      </div>
-      {communityEnabled && (
+      {view !== 'people' && status === 'ready' && !rows.length && (
+        <p className="explore-empty">
+          {search || category
+            ? 'No stories match your search yet.'
+            : 'No public stories yet. A good story takes its time.'}
+        </p>
+      )}
+      {view !== 'people' && (
+        <div className="story-grid" aria-busy={status === 'loading'}>
+          {status === 'loading' ? (
+            <>
+              <span className="sr-only" role="status">
+                Loading public stories…
+              </span>
+              {[0, 1, 2].map((id) => (
+                <div key={id} className="story-skeleton" aria-hidden="true">
+                  <div />
+                  <span />
+                  <span />
+                </div>
+              ))}
+            </>
+          ) : (
+            rows.map((r) => <StoryCard key={r.id} story={r} />)
+          )}
+        </div>
+      )}
+      {view === 'people' && status === 'ready' && !people.length && (
+        <p className="explore-empty">
+          {search
+            ? 'No public writers match that search.'
+            : 'Search for a public writer by name or username.'}
+        </p>
+      )}
+      {view === 'people' && status === 'ready' && !!people.length && (
+        <div className="explore-people" aria-busy="false">
+          {people.map((person) => (
+            <Link
+              className="explore-person"
+              to={`/u/${encodeURIComponent(person.username)}`}
+              key={person.username}
+            >
+              <span className="explore-person-avatar" aria-hidden="true">
+                {person.display_name.slice(0, 1).toLocaleUpperCase()}
+              </span>
+              <span>
+                <strong>{person.display_name}</strong>
+                <small>@{person.username}</small>
+                {person.bio && (
+                  <small className="explore-person-bio">{person.bio}</small>
+                )}
+              </span>
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          ))}
+        </div>
+      )}
+      {view === 'stories' && communityEnabled && (
         <div className="row">
           <button
             className="button secondary"
@@ -192,11 +360,34 @@ function PublicStories() {
           </button>
         </div>
       )}
-      <Link className="text-link" to="/explore/samples">
-        Explore fictional examples
+      <Link className="text-link explore-sample-link" to="/explore/samples">
+        Read clearly labeled sample stories
       </Link>
     </div>
   )
+}
+
+const recentSearchKey = 'deardaily.explore-recent-searches.v1'
+function readRecentSearches(): string[] {
+  try {
+    const value: unknown = JSON.parse(
+      localStorage.getItem(recentSearchKey) ?? '[]',
+    )
+    return Array.isArray(value)
+      ? value
+          .filter((item): item is string => typeof item === 'string')
+          .slice(0, 5)
+      : []
+  } catch {
+    return []
+  }
+}
+function writeRecentSearches(searches: string[]) {
+  try {
+    localStorage.setItem(recentSearchKey, JSON.stringify(searches))
+  } catch {
+    /* Search still works without storage. */
+  }
 }
 export function PublishedStory() {
   const { id } = useParams()

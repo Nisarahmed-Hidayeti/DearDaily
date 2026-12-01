@@ -2,6 +2,11 @@ import type { Draft } from './journalApi'
 import { isMediaId } from '../media/mediaApi'
 
 const STORAGE_KEY = 'deardaily.device-drafts.v1'
+export const deviceDraftsChangedEvent = 'deardaily:device-drafts-changed'
+
+function notifyDraftsChanged() {
+  window.dispatchEvent(new Event(deviceDraftsChangedEvent))
+}
 
 export interface DeviceDraft extends Draft {
   id: string
@@ -39,6 +44,7 @@ export function saveDeviceDraft(draft: Draft, id: string): boolean {
     const drafts = readAll().filter((item) => item.id !== id)
     drafts.push({ ...draft, id, updated_at: new Date().toISOString() })
     localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts))
+    notifyDraftsChanged()
     return true
   } catch {
     return false
@@ -51,6 +57,7 @@ export function deleteDeviceDraft(id: string): void {
       STORAGE_KEY,
       JSON.stringify(readAll().filter((draft) => draft.id !== id)),
     )
+    notifyDraftsChanged()
   } catch {
     // Local storage may be unavailable or full.
   }

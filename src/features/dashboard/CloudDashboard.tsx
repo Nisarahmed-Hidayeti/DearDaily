@@ -4,7 +4,7 @@ import { entryIcon } from '../rich-editor/emojis'
 import { PageCover } from '../rich-editor/PageCover'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { LoadingState, PageHeading } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import {
@@ -15,7 +15,7 @@ import {
 import type { EntrySummary, JournalCursor } from '../journal/journalApi'
 import { journalStats } from '../journal/journalStats'
 import { listDeviceDrafts } from '../journal/localDrafts'
-import ActivityHeatmap from './ActivityHeatmap'
+import { HomeSanctuary } from './HomeSanctuary'
 export default function CloudDashboard({
   library = false,
 }: {
@@ -105,10 +105,6 @@ export default function CloudDashboard({
     window.addEventListener('focus', refreshLocal)
     return () => window.removeEventListener('focus', refreshLocal)
   }, [])
-  const activity = activityWindow.map((day) => {
-    const count = overview?.activity[day.date] ?? 0
-    return { ...day, minutes: count, level: Math.min(count, 4) }
-  })
   function resetPage() {
     setCursors([null])
     setNextCursor(null)
@@ -116,15 +112,14 @@ export default function CloudDashboard({
   }
   return (
     <div className={`page dashboard ${library ? 'journal-library' : ''}`}>
-      <PageHeading
-        eyebrow="Your journal / Overview"
-        title={library ? 'My Journal' : 'A new day. A new page.'}
-      >
-        <Link className="button" to="/app/write">
-          <Plus size={17} />
-          New Entry
-        </Link>
-      </PageHeading>
+      {library && (
+        <PageHeading eyebrow="Your journal / Library" title="My Journal">
+          <Link className="button" to="/app/write">
+            <Plus size={17} />
+            New Entry
+          </Link>
+        </PageHeading>
+      )}
       {status === 'loading' && (
         <LoadingState>Loading your private entries…</LoadingState>
       )}
@@ -177,23 +172,12 @@ export default function CloudDashboard({
             </section>
           )}
           {!library && (
-            <>
-              <div className="stats">
-                {[
-                  [overview?.total ?? '—', 'Total entries'],
-                  [overview?.words ?? '—', 'Words written'],
-                ].map(([value, label]) => (
-                  <article className="panel stat" key={label}>
-                    <BookOpen />
-                    <div>
-                      <strong>{value}</strong>
-                      <span>{label}</span>
-                    </div>
-                  </article>
-                ))}
-              </div>
-              <ActivityHeatmap activity={overview ? activity : []} real />
-            </>
+            <HomeSanctuary
+              memories={rows}
+              total={overview?.total}
+              words={overview?.words}
+              activeDates={overview ? Object.keys(overview.activity) : []}
+            />
           )}
           <section className="panel recent">
             <div className="row spread">

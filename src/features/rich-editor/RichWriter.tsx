@@ -87,7 +87,7 @@ function ValidatedRichWriter({
     if (id === 'image') {
       if (!onUpload) {
         setError(
-          'Private photo upload is not enabled in this preview. Open your signed-in cloud editor.',
+          'Photo blocks need signed-in cloud storage. Your text and formatting still save on this device.',
         )
         return
       }
@@ -582,8 +582,8 @@ function ValidatedRichWriter({
           </button>
           {!onUpload && (
             <small>
-              Private photo upload is unavailable in this preview. Open your
-              signed-in cloud editor.
+              Photo uploads need signed-in cloud storage. Your writing and
+              formatting still save on this device.
             </small>
           )}
           <button

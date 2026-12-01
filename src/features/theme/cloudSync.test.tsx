@@ -51,7 +51,7 @@ describe('account theme lifecycle', () => {
     )
     expect(screen.getByRole('status')).toHaveTextContent('synced')
     expect(saveCloudTheme).not.toHaveBeenCalled()
-    expect(localStorage.length).toBe(0)
+    expect(localStorage.getItem('deardaily.theme')).toBeNull()
   })
   it('ignores a previous account response after the provider identity changes', async () => {
     let resolveA!: (theme: 'paper-white') => void
@@ -93,14 +93,18 @@ describe('account theme lifecycle', () => {
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent('error'),
     )
-    expect(screen.getByRole('button', { name: 'Change theme' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Change theme' })).toBeEnabled()
     expect(saveCloudTheme).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Change theme' }))
+    expect(screen.getByTestId('theme')).toHaveTextContent('forest-green')
+    expect(screen.getByRole('status')).toHaveTextContent('error')
+    expect(localStorage.getItem('deardaily.theme')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() =>
       expect(screen.getByTestId('theme')).toHaveTextContent('paper-white'),
     )
   })
-  it('applies a changed theme only after a confirmed cloud write, never to localStorage', async () => {
+  it('applies a changed theme only after a confirmed cloud write and keeps it out of the guest preference', async () => {
     vi.mocked(loadCloudTheme).mockResolvedValue('paper-white')
     let complete!: () => void
     vi.mocked(saveCloudTheme).mockReturnValue(
@@ -125,7 +129,7 @@ describe('account theme lifecycle', () => {
       complete()
     })
     expect(screen.getByTestId('theme')).toHaveTextContent('forest-green')
-    expect(localStorage.length).toBe(0)
+    expect(localStorage.getItem('deardaily.theme')).toBeNull()
   })
   it('retains the last confirmed theme when a cloud save fails', async () => {
     vi.mocked(loadCloudTheme).mockResolvedValue('paper-white')
@@ -143,6 +147,18 @@ describe('account theme lifecycle', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Change theme' }))
     expect(screen.getByRole('status')).toHaveTextContent('error')
     expect(screen.getByTestId('theme')).toHaveTextContent('paper-white')
-    expect(localStorage.length).toBe(0)
+    expect(localStorage.getItem('deardaily.theme')).toBeNull()
+  })
+
+  it('uses an account-scoped cached theme while cloud settings load', async () => {
+    localStorage.setItem('deardaily.theme.account.user-a', 'forest-green')
+    vi.mocked(loadCloudTheme).mockReturnValue(new Promise(() => {}))
+    render(
+      <ThemeProvider>
+        <Probe />
+      </ThemeProvider>,
+    )
+    expect(screen.getByTestId('theme')).toHaveTextContent('forest-green')
+    expect(localStorage.getItem('deardaily.theme')).toBeNull()
   })
 })
