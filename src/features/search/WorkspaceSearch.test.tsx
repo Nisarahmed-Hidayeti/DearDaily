@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
-import { SearchButton, SearchProvider } from './WorkspaceSearch'
+import { SearchProvider } from './WorkspaceSearch'
 
 const rpc = vi.hoisted(() => vi.fn())
 const client = { rpc }
@@ -30,7 +30,6 @@ it('opens by shortcut, searches public results for guests, and navigates by keyb
   render(
     <MemoryRouter>
       <SearchProvider>
-        <SearchButton />
         <CurrentRoute />
       </SearchProvider>
     </MemoryRouter>,
