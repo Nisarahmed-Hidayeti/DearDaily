@@ -1,4 +1,3 @@
-import { SearchButton } from '../features/search/WorkspaceSearch'
 import { OwnProfileAvatar } from '../features/profile-images/ProfileImage'
 import { useRef, useState, useEffect } from 'react'
 import { communityEnabled } from '../features/community/communityApi'
@@ -173,7 +172,6 @@ export default function Shell() {
             )}
           </button>
         </div>
-        <SearchButton />
         {primaryLinks}
         <details
           className="studio-account"
@@ -204,7 +202,6 @@ export default function Shell() {
       <div className="studio-main">
         <header className="studio-mobile-header">
           <Logo />
-          <SearchButton />
         </header>
         {!writing &&
           pathname !== '/' &&

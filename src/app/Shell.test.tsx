@@ -49,10 +49,7 @@ it('automatically minimizes navigation for writing without saving an implicit pr
     'false',
   )
   await userEvent.click(primaryLink('My Journal'))
-  expect(primaryLink('My Journal')).toHaveAttribute(
-    'aria-current',
-    'page',
-  )
+  expect(primaryLink('My Journal')).toHaveAttribute('aria-current', 'page')
 })
 it('remembers an explicit layout and preserves focus, selection and writing on pointer toggle', async () => {
   const view = workspace()
@@ -136,4 +133,11 @@ it('does not discard unsaved writing through the account sign-out shortcut', asy
   } finally {
     marker.remove()
   }
+})
+
+it('omits the duplicate global search button from the workspace navigation', () => {
+  workspace('/explore')
+  expect(
+    screen.queryByRole('button', { name: 'Search DearDaily' }),
+  ).not.toBeInTheDocument()
 })
