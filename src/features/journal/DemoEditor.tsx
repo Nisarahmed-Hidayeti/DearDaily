@@ -1,6 +1,6 @@
 import { WritingMusic } from '../music/WritingMusic'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Eye, LockKeyhole, Feather, X } from 'lucide-react'
+import { LockKeyhole, Feather, X } from 'lucide-react'
 import { formatLocalDate } from '../../lib/dates'
 import { PageHeading, Modal, LoadingState } from '../../components/Shared'
 import { downloadPublicStory } from './publicExport'
@@ -16,8 +16,6 @@ import { MoodPicker } from './MoodPicker'
 import { journalCategories } from './entryMetadata'
 import { richEditorEnabled } from '../rich-editor/config'
 import { PageAppearance } from '../rich-editor/PageAppearance'
-import { PageCover } from '../rich-editor/PageCover'
-import { RichRead } from '../rich-editor/RichRead'
 import { documentFromText, documentText } from '../rich-editor/document'
 import { entryIcon } from '../rich-editor/emojis'
 const RichWriter = lazy(() =>
@@ -54,7 +52,6 @@ export default function Editor() {
   const latestDraft = useRef(draft)
   const { title, body, mood, tags } = draft
   const [tag, setTag] = useState('')
-  const [preview, setPreview] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const {
     appearance,
@@ -69,11 +66,6 @@ export default function Editor() {
   const [saveStatus, setSaveStatus] = useState<
     'editing' | 'saved' | 'unavailable'
   >('saved')
-  const hasAppearance = Boolean(
-    draft.page_icon ||
-    (draft.cover_preset && draft.cover_preset !== 'none') ||
-    draft.writing_document?.page,
-  )
   const hasDraftContent = hasMeaningfulDraft(draft)
   useEffect(() => {
     if (!hasDraftContent && !routeId) return
@@ -217,13 +209,7 @@ export default function Editor() {
             >
               Save now
             </button>
-            <button
-              className="quiet"
-              aria-pressed={preview}
-              onClick={() => setPreview(!preview)}
-            >
-              {preview ? 'Edit' : 'Preview'}
-            </button>
+
             <button
               className="quiet"
               aria-expanded={detailsOpen}
@@ -250,16 +236,7 @@ export default function Editor() {
         <PageHeading
           eyebrow="Your journal / A blank canvas"
           title="Make room for your thoughts."
-        >
-          <button
-            className="button secondary"
-            aria-pressed={preview}
-            onClick={() => setPreview(!preview)}
-          >
-            <Eye size={16} />
-            {preview ? 'Keep writing' : 'Preview'}
-          </button>
-        </PageHeading>
+        />
       )}
       <p className="draft-notice" role="status">
         <LockKeyhole size={14} />
@@ -287,7 +264,7 @@ export default function Editor() {
               <Feather size={20} />
             </div>
           )}
-          {richEditorEnabled && !preview && (
+          {richEditorEnabled && (
             <PageAppearance
               showCover
               document={draft.writing_document ?? documentFromText(body)}
@@ -306,30 +283,7 @@ export default function Editor() {
               }
             />
           )}
-          {preview && richEditorEnabled && hasAppearance && (
-            <PageCover
-              priority
-              document={draft.writing_document}
-              preset={draft.cover_preset}
-            />
-          )}
-          {preview && (
-            <article className="entry-preview">
-              <div className="editor-title-row">
-                <h2>{entryTitle(title, draft.entry_date)}</h2>
-                <WritingMusic value={draft.music} />
-              </div>
-              {richEditorEnabled && draft.writing_document ? (
-                <RichRead
-                  document={draft.writing_document}
-                  fallback={body || 'Your words will appear here.'}
-                />
-              ) : (
-                <p>{body || 'Your words will appear here.'}</p>
-              )}
-            </article>
-          )}
-          <div className="editor-canvas" hidden={preview}>
+          <div className="editor-canvas">
             <div className="editor-title-row">
               <label className="sr-only" htmlFor="entry-title">
                 Entry title
@@ -342,7 +296,7 @@ export default function Editor() {
                 value={title === entryTitle('', draft.entry_date) ? '' : title}
                 onChange={(e) => changeDraft({ title: e.target.value })}
               />
-              {richEditorEnabled && !preview && (
+              {richEditorEnabled && (
                 <WritingMusic
                   value={draft.music}
                   onChange={(music) => changeDraft({ music })}

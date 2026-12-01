@@ -47,14 +47,10 @@ it('uses the document canvas and opens sharing controls on demand in guest mode'
   expect(
     screen.getByRole('button', { name: 'Play YouTube video' }),
   ).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Preview' }))
+  expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
   expect(
-    screen.getByRole('button', { name: 'Play YouTube video' }),
-  ).toBeVisible()
-  expect(
-    screen.getByText('Guest editor test.', { selector: 'article p' }),
-  ).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Edit' }))
+    screen.getByRole('textbox', { name: 'Journal body' }),
+  ).toHaveTextContent('Guest editor test.')
 
   const sharing = screen.getByRole('button', { name: 'Share & details' })
   await user.click(sharing)

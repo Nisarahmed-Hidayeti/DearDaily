@@ -20,7 +20,6 @@ import {
 import { mediaEnabled, documentAssetIds } from '../media/mediaApi'
 import { useAppearance } from '../appearance/AppearanceProvider'
 import { PageAppearance } from '../rich-editor/PageAppearance'
-import { PageCover } from '../rich-editor/PageCover'
 import { useWritingFocus } from '../rich-editor/useWritingFocus'
 import { LoadingState } from '../../components/Shared'
 import { useState, useEffect, useRef, lazy, Suspense } from 'react'
@@ -28,7 +27,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { communityEnabled, myProfile } from '../community/communityApi'
 import type { PublicProfile } from '../community/communityApi'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Eye, LockKeyhole, X } from 'lucide-react'
+import { LockKeyhole, X } from 'lucide-react'
 import { Modal, PageHeading } from '../../components/Shared'
 import { useJournalEntry } from './useJournalEntry'
 import { draftOf, entryTitle } from './journalApi'
@@ -38,7 +37,6 @@ const RichWriter = lazy(() =>
     default: module.RichWriter,
   })),
 )
-import { RichRead } from '../rich-editor/RichRead'
 import { documentFromText, documentText } from '../rich-editor/document'
 import {
   deleteDeviceDraft,
@@ -121,31 +119,6 @@ function EntryForm({
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
   }, [state, ready, busy, dirty])
-  const [preview, setPreview] = useState(false)
-  const selection = useRef<Range | null>(null)
-  const togglePreview = () => {
-    if (!preview) {
-      const current = document.getSelection()
-      if (
-        current?.rangeCount &&
-        current.anchorNode?.parentElement?.closest('.tiptap')
-      )
-        selection.current = current.getRangeAt(0).cloneRange()
-    }
-    setPreview(!preview)
-    if (preview)
-      requestAnimationFrame(() => {
-        const body = document.querySelector<HTMLElement>(
-          '.editor-canvas .tiptap, .editor-canvas textarea',
-        )
-        body?.focus({ preventScroll: true })
-        if (selection.current?.startContainer.isConnected) {
-          const current = document.getSelection()
-          current?.removeAllRanges()
-          current?.addRange(selection.current)
-        }
-      })
-  }
   const { focus, setFocus } = useWritingFocus()
   const {
     appearance,
@@ -307,14 +280,7 @@ function EntryForm({
             >
               {busy ? 'Saving…' : 'Save now'}
             </button>
-            <button
-              className="quiet"
-              aria-pressed={preview}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={togglePreview}
-            >
-              {preview ? 'Edit' : 'Preview'}
-            </button>
+
             <button
               className="quiet"
               aria-expanded={detailsOpen}
@@ -346,17 +312,7 @@ function EntryForm({
           <PageHeading
             eyebrow="Your private journal"
             title="Make room for your thoughts."
-          >
-            <button
-              className="button secondary"
-              aria-pressed={preview}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={togglePreview}
-            >
-              <Eye size={16} />
-              {preview ? 'Edit' : 'Preview'}
-            </button>
-          </PageHeading>
+          />
         </>
       )}
       <p
@@ -450,68 +406,39 @@ function EntryForm({
       <div className="editor-layout">
         <section className="writing-paper">
           {richEditorEnabled && (
-            <>
-              {preview && (
-                <PageCover
-                  priority
-                  privateMedia
-                  document={draft.writing_document}
-                  preset={draft.cover_preset}
-                />
-              )}
-              {!preview && (
-                <PageAppearance
-                  showCover
-                  onUpload={
-                    mediaEnabled && client
-                      ? (file) =>
-                          uploadEntryPhoto(
-                            client,
-                            file,
-                            documentAssetIds(draft.writing_document).length,
-                            row,
-                            () => state.save(),
-                          )
-                      : undefined
-                  }
-                  disabled={!ready}
-                  document={
-                    draft.writing_document ?? documentFromText(draft.body)
-                  }
-                  preset={draft.cover_preset}
-                  icon={entryIcon(draft.writing_document, draft.page_icon)}
-                  onApply={(style) =>
-                    patch({
-                      writing_document: {
-                        ...style.document,
-                        content: (
-                          draft.writing_document ?? documentFromText(draft.body)
-                        ).content,
-                      },
-                      cover_preset: style.preset,
-                      page_icon: style.icon,
-                    })
-                  }
-                />
-              )}
-            </>
+            <PageAppearance
+              showCover
+              onUpload={
+                mediaEnabled && client
+                  ? (file) =>
+                      uploadEntryPhoto(
+                        client,
+                        file,
+                        documentAssetIds(draft.writing_document).length,
+                        row,
+                        () => state.save(),
+                      )
+                  : undefined
+              }
+              disabled={!ready}
+              document={draft.writing_document ?? documentFromText(draft.body)}
+              preset={draft.cover_preset}
+              icon={entryIcon(draft.writing_document, draft.page_icon)}
+              onApply={(style) =>
+                patch({
+                  writing_document: {
+                    ...style.document,
+                    content: (
+                      draft.writing_document ?? documentFromText(draft.body)
+                    ).content,
+                  },
+                  cover_preset: style.preset,
+                  page_icon: style.icon,
+                })
+              }
+            />
           )}
-          {preview && (
-            <article className="entry-preview">
-              <div className="editor-title-row">
-                <h2>{entryTitle(draft.title, draft.entry_date)}</h2>
-                <WritingMusic
-                  value={persistentMusicEnabled ? draft.music : undefined}
-                />
-              </div>
-              <RichRead
-                privateMedia
-                document={draft.writing_document}
-                fallback={draft.body || 'Your words will appear here.'}
-              />
-            </article>
-          )}
-          <div className="editor-canvas" hidden={preview}>
+          <div className="editor-canvas">
             <div className="editor-title-row">
               <label className="sr-only" htmlFor="entry-title">
                 Entry title
@@ -531,9 +458,9 @@ function EntryForm({
               />
               <WritingMusic
                 value={persistentMusicEnabled ? draft.music : undefined}
-                disabled={!ready || preview}
+                disabled={!ready}
                 onChange={
-                  persistentMusicEnabled && !preview
+                  persistentMusicEnabled
                     ? (music) =>
                         patch({
                           music:
@@ -593,11 +520,9 @@ function EntryForm({
             <VoiceNotes
               notes={draft.voice_notes ?? []}
               disabled={!ready}
-              onChange={
-                preview ? undefined : (voice_notes) => patch({ voice_notes })
-              }
+              onChange={(voice_notes) => patch({ voice_notes })}
               onUpload={
-                !preview && client
+                client
                   ? async (blob) => {
                       const confirmed = row ?? (await state.save())
                       if (!confirmed)

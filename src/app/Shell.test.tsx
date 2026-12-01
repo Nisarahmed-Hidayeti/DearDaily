@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { it, expect, vi, beforeEach } from 'vitest'
+import { it, expect, vi, beforeEach, describe } from 'vitest'
 import Shell, { sidebarPreferenceKey } from './Shell'
 const auth = vi.hoisted(() => ({
   session: null as null | { user: { id: string } },
@@ -51,23 +51,42 @@ it('automatically minimizes navigation for writing without saving an implicit pr
   await userEvent.click(primaryLink('My Journal'))
   expect(primaryLink('My Journal')).toHaveAttribute('aria-current', 'page')
 })
-it('remembers an explicit layout and preserves focus, selection and writing on pointer toggle', async () => {
-  const view = workspace()
-  const input = screen.getByLabelText('Synthetic writing') as HTMLInputElement
-  input.focus()
-  input.setSelectionRange(5, 9)
-  await userEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
-  expect(input).toHaveFocus()
-  expect(input.selectionStart).toBe(5)
-  expect(input.selectionEnd).toBe(9)
-  expect(input).toHaveValue('Keep my cursor here')
-  expect(localStorage.getItem(sidebarPreferenceKey)).toBe('expanded')
-  view.unmount()
-  workspace()
-  expect(document.querySelector('.studio-shell')).toHaveAttribute(
-    'data-collapsed',
-    'false',
-  )
+describe.each(['guest', 'account'])('%s writing sidebar', (mode) => {
+  it('collapses on entry and allows temporary expansion without changing navigation preferences', async () => {
+    if (mode === 'account') auth.session = { user: { id: 'synthetic-writer' } }
+    localStorage.setItem(sidebarPreferenceKey, 'expanded')
+    workspace('/')
+    await userEvent.click(primaryLink('Write'))
+    expect(document.querySelector('.studio-shell')).toHaveAttribute(
+      'data-collapsed',
+      'true',
+    )
+    const input = screen.getByLabelText('Synthetic writing') as HTMLInputElement
+    input.focus()
+    input.setSelectionRange(5, 9)
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Expand sidebar' }),
+    )
+    expect(input).toHaveFocus()
+    expect(input.selectionStart).toBe(5)
+    expect(input.selectionEnd).toBe(9)
+    expect(input).toHaveValue('Keep my cursor here')
+    expect(document.querySelector('.studio-shell')).toHaveAttribute(
+      'data-collapsed',
+      'false',
+    )
+    await userEvent.click(primaryLink('Home'))
+    expect(document.querySelector('.studio-shell')).toHaveAttribute(
+      'data-collapsed',
+      'false',
+    )
+    await userEvent.click(primaryLink('Write'))
+    expect(document.querySelector('.studio-shell')).toHaveAttribute(
+      'data-collapsed',
+      'true',
+    )
+    expect(localStorage.getItem(sidebarPreferenceKey)).toBe('expanded')
+  })
 })
 it('moves settings/profile into the account disclosure and closes it with Escape', async () => {
   workspace('/app')

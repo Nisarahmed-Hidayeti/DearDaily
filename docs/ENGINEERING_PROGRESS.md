@@ -352,3 +352,9 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 
 - Reduced the workspace dot color mix from 24% to 22% for a slightly softer pattern outside the editor.
 - Follow-up lowered workspace dot contrast from 22% to 20%. The writing page uses its existing 7% override.
+
+### Continuous writing and sidebar
+
+- Removed the separate Write preview in guest and account editors. Public publication confirmation and the guest public export review remain available.
+- Write opens with collapsed desktop navigation for both modes. Expand it for the current visit without changing the saved layout for other routes.
+- Workspace dots use a 15% mix. The writing page keeps its 7% mix and Appearance still controls whether the pattern is shown.

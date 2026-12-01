@@ -84,13 +84,11 @@ describe('DearDaily prototype', () => {
       'Two little words',
     )
     expect(screen.getByText('3 words')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Preview' }))
-    expect(
-      screen.getByRole('heading', { name: 'My quiet day' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Two little words', { selector: 'article p' }),
-    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
+    expect(screen.getByLabelText('Entry title')).toHaveValue('My quiet day')
+    expect(screen.getByLabelText('Journal body')).toHaveValue(
+      'Two little words',
+    )
   })
   it('updates mood and tags and supports removing a tag', async () => {
     page('/app/write')
