@@ -102,7 +102,7 @@ it('dismisses the slash menu before Escape exits immersive focus', async () => {
   expect(document.querySelector('.writer-focus')).toBeNull()
 })
 
-it('retains the live editor and selection through Preview/Edit and saves without opening details', async () => {
+it('retains the live editor and selection while saving without opening details', async () => {
   render(
     <MemoryRouter>
       <CloudEditor />
@@ -117,13 +117,7 @@ it('retains the live editor and selection through Preview/Edit and saves without
   await user.click(body)
   await user.paste('Synthetic selection remains')
   const offset = document.getSelection()?.anchorOffset
-  await user.click(screen.getByRole('button', { name: 'Preview' }))
-  expect(body.isConnected).toBe(true)
-  expect(screen.queryByRole('textbox', { name: 'Journal body' })).toBeNull()
-  await user.click(screen.getByRole('button', { name: 'Edit' }))
-  await waitFor(() => expect(body).toHaveFocus())
-  expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(body)
-  expect(document.getSelection()?.anchorOffset).toBe(offset)
+  expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
   expect(
     screen.getByRole('button', { name: 'Share & details' }),
   ).toHaveAttribute('aria-expanded', 'false')
@@ -132,6 +126,8 @@ it('retains the live editor and selection through Preview/Edit and saves without
     screen.getByRole('button', { name: 'Share & details' }),
   ).toHaveAttribute('aria-expanded', 'false')
   expect(body).toHaveFocus()
+  expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(body)
+  expect(document.getSelection()?.anchorOffset).toBe(offset)
   expect(screen.queryByLabelText('Journal date')).toBeNull()
   expect(screen.getByText('Page options')).toBeInTheDocument()
 }, 10000)

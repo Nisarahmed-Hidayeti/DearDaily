@@ -108,10 +108,10 @@ describe('real editor presentation', () => {
       screen.getByLabelText('Journal body'),
       '<script>bad()</script>',
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Preview' }))
-    expect(document.querySelector('.entry-preview')).toHaveTextContent(
+    expect(screen.getByLabelText('Journal body')).toHaveValue(
       '<script>bad()</script>',
     )
-    expect(document.querySelector('.entry-preview script')).toBeNull()
+    expect(document.querySelector('.editor-canvas script')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
   })
 })

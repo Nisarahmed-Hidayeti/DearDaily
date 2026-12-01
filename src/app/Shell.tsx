@@ -42,7 +42,13 @@ export default function Shell() {
     pathname.startsWith('/app/write/') ||
     pathname === '/dev/editor-workshop'
   const [preference, setPreference] = useState(savedSidebar)
-  const collapsed = preference ? preference === 'collapsed' : writing
+  const [wasWriting, setWasWriting] = useState(writing)
+  const [expandedWhileWriting, setExpandedWhileWriting] = useState(false)
+  if (wasWriting !== writing) {
+    setWasWriting(writing)
+    setExpandedWhileWriting(false)
+  }
+  const collapsed = writing ? !expandedWhileWriting : preference === 'collapsed'
   const [previewTheme, setPreviewTheme] = useState<ThemeId>()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -54,6 +60,10 @@ export default function Shell() {
       (pathname.startsWith('/explore/') &&
         !pathname.startsWith('/explore/samples')))
   function toggleSidebar() {
+    if (writing) {
+      setExpandedWhileWriting(collapsed)
+      return
+    }
     const next = collapsed ? 'expanded' : 'collapsed'
     setPreference(next)
     try {
