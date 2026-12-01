@@ -314,3 +314,7 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - Home and My Journal show cards and ignore the retired List preference. The gallery keeps private filters, pagination and pin controls. The guest journal displays all entries saved on this device.
 - Darker Midnight Purple is the default for visitors and newly created account settings. Both settings creation paths supply the theme explicitly. The six presets and existing saved preferences remain available. No database migration is needed.
 - Roll back by reverting this release through a PR. The previous layout preference remains available to the earlier application.
+
+### Journal Home at the root
+
+- The homepage opens the existing journal dashboard for guests and signed-in users. The old marketing screen was removed. Home navigation points to the root and existing /app bookmarks redirect there on the same origin. Guest Home links to sign-in, the guide, Privacy and Terms. No migration or account changes are needed.

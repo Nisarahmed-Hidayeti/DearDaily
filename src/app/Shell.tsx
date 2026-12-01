@@ -21,7 +21,7 @@ import { journalEnabled } from '../features/journal/journalApi'
 import type { ThemeId } from '../features/theme/themes'
 import './workspace.css'
 const navigation = [
-  { to: '/app', label: 'Home', icon: House },
+  { to: '/', label: 'Home', icon: House },
   { to: '/app/journal', label: 'My Journal', icon: BookOpen },
   { to: '/app/write', label: 'Write', icon: PenLine },
   { to: '/explore', label: 'Explore', icon: Compass },
@@ -207,6 +207,8 @@ export default function Shell() {
           <SearchButton />
         </header>
         {!writing &&
+          pathname !== '/' &&
+          pathname !== '/app' &&
           !pathname.startsWith('/dev/') &&
           !publicPage &&
           !session &&

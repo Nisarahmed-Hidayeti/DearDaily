@@ -396,7 +396,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
           {message && mode === 'reset-password' && (
             <Link to="/account">Return to account</Link>
           )}
-          <Link to="/app">Explore the sample dashboard</Link>
+          <Link to="/">Return to journal Home</Link>
         </nav>
         <p className="auth-footnote">
           <LockKeyhole size={14} />{' '}
