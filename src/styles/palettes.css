@@ -2,10 +2,10 @@
 :root:not([data-theme]),
 [data-theme='midnight-purple'] {
   color-scheme: dark;
-  --bg: #070810;
-  --elevated: #0e101c;
-  --surface: #161524;
-  --sidebar: #0a0b15;
+  --bg: #0d0918;
+  --elevated: #151024;
+  --surface: #211631;
+  --sidebar: #120d20;
   --accent: #b888f8;
   --emphasis: #cda8ff;
   --text: #f6f3ff;
@@ -32,10 +32,10 @@
 }
 [data-theme='forest-green'] {
   color-scheme: dark;
-  --bg: #09120f;
-  --elevated: #101f19;
-  --surface: #192c22;
-  --sidebar: #0d1913;
+  --bg: #0b1a12;
+  --elevated: #10251a;
+  --surface: #1a3122;
+  --sidebar: #0e2116;
   --accent: #8ccba5;
   --emphasis: #b5e4c3;
   --text: #f0f7ee;
@@ -62,14 +62,14 @@
 }
 [data-theme='paper-white'] {
   color-scheme: light;
-  --bg: #faf8f3;
-  --elevated: #fffefb;
-  --surface: #eeeae2;
-  --sidebar: #f1eee7;
+  --bg: #faf9f6;
+  --elevated: #ffffff;
+  --surface: #eeece8;
+  --sidebar: #f2f0ec;
   --accent: #70532c;
   --emphasis: #694b27;
   --text: #29261f;
-  --muted: #686155;
+  --muted: #60584b;
   --border: #d8d0c2;
   --border-strong: #938674;
   --button-start: #715536;
@@ -93,9 +93,9 @@
 [data-theme='obsidian-black'] {
   color-scheme: dark;
   --bg: #050505;
-  --elevated: #111111;
-  --surface: #1c1c1c;
-  --sidebar: #0b0b0b;
+  --elevated: #131313;
+  --surface: #202020;
+  --sidebar: #0d0d0d;
   --accent: #c4c4c4;
   --emphasis: #e2e2e2;
   --text: #f5f5f5;
@@ -131,18 +131,19 @@
   --art-surface: color-mix(in srgb, var(--bg) 92%, transparent);
   --shadow: color-mix(in srgb, var(--text) 7%, transparent);
   --backdrop: #000b;
+  --paper-dot: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 [data-theme='warm-sepia'] {
   color-scheme: light;
-  --bg: #f5eddd;
-  --elevated: #fffefb;
-  --surface: #e9dfcb;
-  --sidebar: #eee3d0;
+  --bg: #f3e6cf;
+  --elevated: #fff4dd;
+  --surface: #e8d8bb;
+  --sidebar: #eddfc5;
   --accent: #805331;
   --emphasis: #694b27;
   --text: #29261f;
-  --muted: #686155;
+  --muted: #60584b;
   --border: #d8d0c2;
   --border-strong: #938674;
   --button-start: #715536;
@@ -166,10 +167,10 @@
 
 [data-theme='deep-ocean'] {
   color-scheme: dark;
-  --bg: #081820;
-  --elevated: #10232d;
-  --surface: #172f3a;
-  --sidebar: #0c1c25;
+  --bg: #081c2b;
+  --elevated: #102737;
+  --surface: #173344;
+  --sidebar: #0c2231;
   --accent: #80c9dd;
   --emphasis: #acddeb;
   --text: #eaf4f7;

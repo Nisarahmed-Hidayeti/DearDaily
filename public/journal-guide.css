@@ -1,4 +1,4 @@
-:root { color-scheme: dark; color: #f1f0ee; background: #070810; font: 100%/1.65 system-ui, sans-serif; }
+:root { color-scheme: dark; color: #f1f0ee; background: #0d0918; font: 100%/1.65 system-ui, sans-serif; }
 body { margin: 0; }
 header, main, footer { max-width: 44rem; margin-inline: auto; padding: 1.25rem clamp(1rem, 5vw, 3rem); }
 nav { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }

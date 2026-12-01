@@ -334,3 +334,7 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 
 - Added a static About page for guest writing, local storage, release availability, publication boundaries and support. Expanded the existing journaling guide with another original example and a short exercise. Added canonical, sharing and structured metadata for both resources.
 - The sitemap and guest Home link to the resources. The legacy About URL redirects to the official domain. Crawler rules and account protections are unchanged. Research, launch copy, index verification and privacy-conscious measurement are in [DISCOVERABILITY.md](DISCOVERABILITY.md). No database migration or metered hosting changes. Revert the PR to roll back.
+
+### Palette differentiation and paper texture
+
+- Refined all six palettes across the workspace background, sidebar and raised surfaces. Midnight Purple remains the default and theme IDs are unchanged. The optional paper texture uses slightly larger theme-colored dots and respects forced-colors mode. No migration. Revert the PR to restore the earlier colors and dot pattern.
