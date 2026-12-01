@@ -28,7 +28,7 @@ it.each([false, true])(
           entry_date: '2026-12-01',
           status: 'saved',
           tags: [],
-          mood: null,
+          mood: 'Calm',
           writing_document: null,
         },
       ],
