@@ -75,12 +75,12 @@ export const themeAccents = {
   'deep-ocean': '#80c9dd',
 }
 export const themeBackgrounds = {
-  'midnight-purple': '#070810',
-  'forest-green': '#09120f',
-  'paper-white': '#faf8f3',
+  'midnight-purple': '#0d0918',
+  'forest-green': '#0b1a12',
+  'paper-white': '#faf9f6',
   'obsidian-black': '#050505',
-  'warm-sepia': '#f5eddd',
-  'deep-ocean': '#081820',
+  'warm-sepia': '#f3e6cf',
+  'deep-ocean': '#081c2b',
 }
 export function appearanceTokens(
   input: Appearance,

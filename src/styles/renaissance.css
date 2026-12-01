@@ -478,7 +478,16 @@
   line-height: var(--reading-leading, 1.8);
 }
 [data-writing-texture='paper'] .studio-main {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M1 1h1M5 5h1' stroke='%23888888' opacity='.06'/%3E%3C/svg%3E");
+  background-image:
+    radial-gradient(circle, var(--paper-dot) 0.75px, transparent 1.1px),
+    radial-gradient(circle, var(--paper-dot) 0.75px, transparent 1.1px);
+  background-position: 0 0, 4px 4px;
+  background-size: 8px 8px;
+}
+@media (forced-colors: active) {
+  [data-writing-texture='paper'] .studio-main {
+    background-image: none;
+  }
 }
 @media (max-width: 700px) {
   .appearance-editor-grid {
