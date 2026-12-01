@@ -1,5 +1,5 @@
 import type { Appearance } from '../appearance/appearance'
-import { studioPolishEnabled, writingFonts } from '../rich-editor/studioPolish'
+import { WriterPageOptions } from './WriterPageOptions'
 import { VoiceNotes } from '../audio/VoiceNotes'
 import { AudioReservationEstimate } from '../settings/StorageUsage'
 import { voiceNotesEnabled } from '../audio/audio'
@@ -322,48 +322,16 @@ function EntryForm({
             >
               Share & details
             </button>
-            <details className="writer-page-options">
-              <summary>Page options</summary>
-              <div className="writer-preferences">
-                <label>
-                  Writing font
-                  <select
-                    value={font}
-                    disabled={appearanceStatus === 'saving'}
-                    onChange={(e) => {
-                      const font = e.target.value as Appearance['font']
-                      setFont(font)
-                      void savePagePreference({ font })
-                    }}
-                  >
-                    {(studioPolishEnabled
-                      ? writingFonts
-                      : writingFonts.slice(0, 2)
-                    ).map(([id, label]) => (
-                      <option key={id} value={id}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Page width
-                  <select
-                    value={width}
-                    disabled={appearanceStatus === 'saving'}
-                    onChange={(e) => {
-                      const width = e.target.value as Appearance['width']
-                      setWidth(width)
-                      void savePagePreference({ width })
-                    }}
-                  >
-                    <option value="narrow">Narrow</option>
-                    <option value="standard">Standard</option>
-                    <option value="wide">Wide</option>
-                  </select>
-                </label>
-              </div>
-            </details>
+            <WriterPageOptions
+              font={font}
+              width={width}
+              saving={appearanceStatus === 'saving'}
+              onChange={(choice) => {
+                if (choice.font) setFont(choice.font)
+                if (choice.width) setWidth(choice.width)
+                void savePagePreference(choice)
+              }}
+            />
             <button
               className="focus-exit"
               onMouseDown={(e) => e.preventDefault()}

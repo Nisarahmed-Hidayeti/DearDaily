@@ -3,11 +3,14 @@ import { Eye, LockKeyhole, Feather, X } from 'lucide-react'
 import { formatLocalDate } from '../../lib/dates'
 import { PageHeading, Modal, LoadingState } from '../../components/Shared'
 import { downloadPublicStory } from './publicExport'
-import { entryTitle, exportMarkdown, localDay, newDraft } from './journalApi'
+import { entryTitle, exportMarkdown, newDraft } from './journalApi'
 import type { Draft } from './journalApi'
 import { getDeviceDraft, saveDeviceDraft } from './localDrafts'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { authConfig } from '../../lib/supabase/client'
+import { useAppearance } from '../appearance/AppearanceProvider'
+import { WriterPageOptions } from './WriterPageOptions'
+import { EntryDetails } from './EntryDetails'
 import { MoodPicker } from './MoodPicker'
 import { journalCategories } from './entryMetadata'
 import { richEditorEnabled } from '../rich-editor/config'
@@ -50,6 +53,13 @@ export default function Editor() {
   const { title, body, mood, tags } = draft
   const [tag, setTag] = useState('')
   const [preview, setPreview] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const {
+    appearance,
+    save: saveAppearance,
+    status: appearanceStatus,
+  } = useAppearance()
+  const [appearanceError, setAppearanceError] = useState(false)
   const [reviewPublic, setReviewPublic] = useState(false)
   const [publishGate, setPublishGate] = useState(false)
   const signupAvailable =
@@ -64,7 +74,7 @@ export default function Editor() {
   )
   const hasDraftContent = hasMeaningfulDraft(draft)
   useEffect(() => {
-    if (!hasDraftContent) return
+    if (!hasDraftContent && !routeId) return
     const timer = window.setTimeout(() => {
       if (saveDeviceDraft(draft, id)) {
         setSaveStatus('saved')
@@ -76,9 +86,9 @@ export default function Editor() {
   useEffect(
     () => () => {
       const current = latestDraft.current
-      if (hasMeaningfulDraft(current)) saveDeviceDraft(current, id)
+      if (hasMeaningfulDraft(current) || routeId) saveDeviceDraft(current, id)
     },
-    [id],
+    [id, routeId],
   )
   const changeDraft = (updates: Partial<typeof draft>) => {
     const next = { ...latestDraft.current, ...updates }
@@ -87,44 +97,195 @@ export default function Editor() {
     setDraft(next)
   }
   const count = body.trim() ? body.trim().split(/\s+/).length : 0
+  function saveNow() {
+    if (!hasDraftContent && !routeId) return
+    const saved = saveDeviceDraft(latestDraft.current, id)
+    setSaveStatus(saved ? 'saved' : 'unavailable')
+    if (saved && !routeId) navigate(`/app/write/${id}`, { replace: true })
+  }
   function addTag() {
     const value = tag.trim().replace(/^#/, '')
     if (value && !tags.includes(value)) changeDraft({ tags: [...tags, value] })
     setTag('')
   }
-  return (
-    <div className="page editor-page">
-      <PageHeading
-        eyebrow="Your journal / A blank canvas"
-        title="Make room for your thoughts."
-      >
+  const details = (
+    <>
+      <section className="panel">
+        <label htmlFor="tags">Tags</label>
+        <form
+          className="tag-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            addTag()
+          }}
+        >
+          <input
+            id="tags"
+            placeholder="Add a little context"
+            value={tag}
+            maxLength={30}
+            onChange={(e) => setTag(e.target.value)}
+          />
+          <button aria-label="Add tag" type="submit">
+            +
+          </button>
+        </form>
+        <div className="tag-list">
+          {tags.map((item) => (
+            <span className="tag" key={item}>
+              #{item}
+              <button
+                aria-label={`Remove ${item} tag`}
+                onClick={() =>
+                  changeDraft({ tags: tags.filter((t) => t !== item) })
+                }
+              >
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+        </div>
+        <label htmlFor="category">Journal category</label>
+        <select
+          id="category"
+          value={draft.category}
+          onChange={(e) => changeDraft({ category: e.target.value })}
+        >
+          {journalCategories.map((category) => (
+            <option key={category}>{category}</option>
+          ))}
+        </select>
+        <MoodPicker
+          value={mood}
+          onChange={(value) => changeDraft({ mood: value })}
+        />
+      </section>
+      <div className="save-panel">
+        <p className="tiny muted">
+          Sign in to sync this page to your account or publish it.
+        </p>
         <button
           className="button secondary"
-          aria-pressed={preview}
-          onClick={() => setPreview(!preview)}
+          onClick={() => exportMarkdown(draft)}
         >
-          <Eye size={16} />
-          {preview ? 'Keep writing' : 'Preview'}
+          Export private copy
         </button>
-      </PageHeading>
-      <p className="draft-notice">
+        <button
+          className="button secondary"
+          disabled={!body.trim()}
+          onClick={() => setReviewPublic(true)}
+        >
+          Review public export
+        </button>
+        {!richEditorEnabled && (
+          <button
+            className="button"
+            disabled={!hasDraftContent && !routeId}
+            onClick={saveNow}
+          >
+            Save now
+          </button>
+        )}
+        <button
+          className="button secondary"
+          disabled={!body.trim()}
+          onClick={() => setPublishGate(true)}
+        >
+          Publish
+        </button>
+      </div>
+    </>
+  )
+  return (
+    <div
+      data-font={appearance.font}
+      data-width={appearance.width}
+      className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${detailsOpen ? 'details-open' : ''}`}
+    >
+      {richEditorEnabled ? (
+        <header className="writer-topbar">
+          <Link to="/app/journal" className="writer-breadcrumb">
+            Journal <span>/</span> <span>Private page</span>
+          </Link>
+          <div className="row">
+            <button
+              className="quiet"
+              disabled={!hasDraftContent && !routeId}
+              onClick={saveNow}
+            >
+              Save now
+            </button>
+            <button
+              className="quiet"
+              aria-pressed={preview}
+              onClick={() => setPreview(!preview)}
+            >
+              {preview ? 'Edit' : 'Preview'}
+            </button>
+            <button
+              className="quiet"
+              aria-expanded={detailsOpen}
+              onClick={() => setDetailsOpen(!detailsOpen)}
+            >
+              Share &amp; details
+            </button>
+            <WriterPageOptions
+              font={appearance.font}
+              width={appearance.width}
+              saving={appearanceStatus === 'saving'}
+              onChange={async (choice) => {
+                setAppearanceError(
+                  !(await saveAppearance(
+                    { ...appearance, ...choice },
+                    appearance,
+                  )),
+                )
+              }}
+            />
+          </div>
+        </header>
+      ) : (
+        <PageHeading
+          eyebrow="Your journal / A blank canvas"
+          title="Make room for your thoughts."
+        >
+          <button
+            className="button secondary"
+            aria-pressed={preview}
+            onClick={() => setPreview(!preview)}
+          >
+            <Eye size={16} />
+            {preview ? 'Keep writing' : 'Preview'}
+          </button>
+        </PageHeading>
+      )}
+      <p className="draft-notice" role="status">
         <LockKeyhole size={14} />
-        <span>Private writing · Saved on this device as you type.</span>
-        <span className="device-save-status" aria-live="polite">
+        <span>Private on this device</span>
+        <span className="device-save-status">
           {saveStatus === 'editing'
             ? 'Saving…'
             : saveStatus === 'saved'
-              ? 'Saved'
+              ? hasDraftContent || routeId
+                ? 'Saved'
+                : 'Saves as you type'
               : 'Could not save here'}
         </span>
       </p>
+      {appearanceError && (
+        <p role="alert">
+          Could not save your writing preference on this device.
+        </p>
+      )}
       <div className="editor-layout">
         <section className="writing-paper">
-          <div className="row spread paper-meta">
-            <span>{formatLocalDate(new Date())}</span>
-            <Feather size={20} />
-          </div>
-          {richEditorEnabled && (
+          {!richEditorEnabled && (
+            <div className="row spread paper-meta">
+              <span>{formatLocalDate(new Date())}</span>
+              <Feather size={20} />
+            </div>
+          )}
+          {richEditorEnabled && !preview && (
             <PageAppearance
               showCover
               document={draft.writing_document ?? documentFromText(body)}
@@ -143,16 +304,16 @@ export default function Editor() {
               }
             />
           )}
-          {preview ? (
+          {preview && richEditorEnabled && hasAppearance && (
+            <PageCover
+              priority
+              document={draft.writing_document}
+              preset={draft.cover_preset}
+            />
+          )}
+          {preview && (
             <article className="entry-preview">
-              {richEditorEnabled && hasAppearance && (
-                <PageCover
-                  priority
-                  document={draft.writing_document}
-                  preset={draft.cover_preset}
-                />
-              )}
-              <h2>{entryTitle(title, localDay())}</h2>
+              <h2>{entryTitle(title, draft.entry_date)}</h2>
               {richEditorEnabled && draft.writing_document ? (
                 <RichRead
                   document={draft.writing_document}
@@ -162,160 +323,63 @@ export default function Editor() {
                 <p>{body || 'Your words will appear here.'}</p>
               )}
             </article>
-          ) : (
-            <>
-              <label className="sr-only" htmlFor="entry-title">
-                Entry title
-              </label>
-              <input
-                id="entry-title"
-                className="title-input"
-                placeholder={entryTitle('', draft.entry_date)}
-                value={title === entryTitle('', draft.entry_date) ? '' : title}
-                onChange={(e) => changeDraft({ title: e.target.value })}
-              />
-              <label className="sr-only" htmlFor="entry-body">
-                Journal body
-              </label>
-              {richEditorEnabled ? (
-                <Suspense
-                  fallback={
-                    <LoadingState>Preparing your writing space…</LoadingState>
-                  }
-                >
-                  <RichWriter
-                    value={draft.writing_document ?? documentFromText(body)}
-                    onChange={(document) =>
-                      changeDraft({
-                        writing_document: document,
-                        body: documentText(document),
-                      })
-                    }
-                  />
-                </Suspense>
-              ) : (
-                <textarea
-                  id="entry-body"
-                  placeholder="What’s on your mind today? Take your time. This space is yours."
-                  value={body}
-                  onChange={(e) => changeDraft({ body: e.target.value })}
-                />
-              )}
-            </>
           )}
+          <div className="editor-canvas" hidden={preview}>
+            <label className="sr-only" htmlFor="entry-title">
+              Entry title
+            </label>
+            <input
+              id="entry-title"
+              className="title-input"
+              maxLength={200}
+              placeholder={entryTitle('', draft.entry_date)}
+              value={title === entryTitle('', draft.entry_date) ? '' : title}
+              onChange={(e) => changeDraft({ title: e.target.value })}
+            />
+            <label className="sr-only" htmlFor="entry-body">
+              Journal body
+            </label>
+            {richEditorEnabled ? (
+              <Suspense
+                fallback={
+                  <LoadingState>Preparing your writing space…</LoadingState>
+                }
+              >
+                <RichWriter
+                  value={draft.writing_document ?? documentFromText(body)}
+                  onChange={(document) =>
+                    changeDraft({
+                      writing_document: document,
+                      body: documentText(document),
+                    })
+                  }
+                />
+              </Suspense>
+            ) : (
+              <textarea
+                id="entry-body"
+                placeholder="What’s on your mind today? Take your time. This space is yours."
+                value={body}
+                onChange={(e) => changeDraft({ body: e.target.value })}
+              />
+            )}
+          </div>
           <div className="paper-footer">
-            <span>Let the words come as they are.</span>
             <output aria-live="polite">
               {count} {count === 1 ? 'word' : 'words'}
             </output>
           </div>
         </section>
-        <aside className="entry-settings">
-          <section className="panel">
-            <p className="guest-private-note">
-              <LockKeyhole size={16} />
-              Private on this device
-            </p>
-            <p className="tiny muted">
-              This page stays in this browser. Sign in to sync it or publish a
-              public story.
-            </p>
-            <MoodPicker
-              value={mood}
-              onChange={(value) => changeDraft({ mood: value })}
-            />
-            <label htmlFor="tags">Tags</label>
-            <form
-              className="tag-form"
-              onSubmit={(e) => {
-                e.preventDefault()
-                addTag()
-              }}
-            >
-              <input
-                id="tags"
-                placeholder="Add a little context"
-                value={tag}
-                maxLength={30}
-                onChange={(e) => setTag(e.target.value)}
-              />
-              <button aria-label="Add tag" type="submit">
-                +
-              </button>
-            </form>
-            <div className="tag-list">
-              {tags.map((item) => (
-                <span className="tag" key={item}>
-                  #{item}
-                  <button
-                    aria-label={`Remove ${item} tag`}
-                    onClick={() =>
-                      changeDraft({ tags: tags.filter((t) => t !== item) })
-                    }
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              ))}
-            </div>
-            <label htmlFor="category">Journal category</label>
-            <select
-              id="category"
-              value={draft.category}
-              onChange={(e) => changeDraft({ category: e.target.value })}
-            >
-              {journalCategories.map((category) => (
-                <option key={category}>{category}</option>
-              ))}
-            </select>
-          </section>
-          <div className="save-panel">
-            <p>Your words stay in this browser until you choose to publish.</p>
-            <span className="tiny muted">
-              This draft saves automatically on this device. Sign in to publish
-              it.
-            </span>
-            <button
-              className="button secondary"
-              onClick={() =>
-                exportMarkdown({
-                  title,
-                  body,
-                  mood,
-                  tags,
-                  category: 'Personal',
-                  entry_date: localDay(),
-                  status: 'draft',
-                })
-              }
-            >
-              Export private copy
-            </button>
-            <button
-              className="button secondary"
-              disabled={!body.trim()}
-              onClick={() => setReviewPublic(true)}
-            >
-              Review public export
-            </button>
-            <button
-              className="button"
-              onClick={() => {
-                saveDeviceDraft(draft, id)
-                setSaveStatus('saved')
-              }}
-            >
-              Save now
-            </button>
-            <button
-              className="button secondary"
-              disabled={!body.trim()}
-              onClick={() => setPublishGate(true)}
-            >
-              Publish
-            </button>
-          </div>
-        </aside>
+        {richEditorEnabled ? (
+          <EntryDetails
+            open={detailsOpen}
+            onClose={() => setDetailsOpen(false)}
+          >
+            {details}
+          </EntryDetails>
+        ) : (
+          <aside className="entry-settings">{details}</aside>
+        )}
       </div>
       {reviewPublic && (
         <Modal
@@ -327,7 +391,7 @@ export default function Editor() {
             online. Review every word below; only the title and text are
             included. Keep your private export separate.
           </p>
-          <h3>{entryTitle(title, localDay())}</h3>
+          <h3>{entryTitle(title, draft.entry_date)}</h3>
           <p
             style={{
               whiteSpace: 'pre-wrap',
@@ -340,7 +404,7 @@ export default function Editor() {
           <button
             className="button"
             onClick={() => {
-              downloadPublicStory(entryTitle(title, localDay()), body)
+              downloadPublicStory(entryTitle(title, draft.entry_date), body)
               setReviewPublic(false)
             }}
           >

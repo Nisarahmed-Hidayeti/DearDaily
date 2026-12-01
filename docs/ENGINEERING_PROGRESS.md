@@ -338,3 +338,8 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 ### Palette differentiation and paper texture
 
 - Refined all six palettes across the workspace background, sidebar and raised surfaces. Midnight Purple remains the default and theme IDs are unchanged. The optional paper texture uses slightly larger theme-colored dots and respects forced-colors mode. No migration. Revert the PR to restore the earlier colors and dot pattern.
+
+## Guest editor layout
+
+- Implemented the signed-in document layout, page options, preview and responsive Share & details panel for guest writing. Guest entries and appearance preferences use browser storage. Publishing still requires an account.
+- Added regression coverage for opening the panel, editing and saving an existing guest entry, previewing it and reaching the sign-in gate. Browser checks passed for preview, local reload, the sign-in gate and the mobile details sheet at 390 px. Hosted verification follows deployment.

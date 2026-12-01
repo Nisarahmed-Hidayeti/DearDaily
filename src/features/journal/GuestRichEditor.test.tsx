@@ -1,0 +1,72 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { expect, it, vi } from 'vitest'
+import DemoEditor from './DemoEditor'
+import { newDraft } from './journalApi'
+import { saveDeviceDraft } from './localDrafts'
+
+vi.mock('../rich-editor/config', () => ({
+  richEditorEnabled: true,
+  richPublicFields: '',
+}))
+
+it('uses the document canvas and opens sharing controls on demand in guest mode', async () => {
+  localStorage.clear()
+  saveDeviceDraft({ ...newDraft(), body: 'Guest editor test.' }, 'guest-test')
+  const user = userEvent.setup()
+  const { container } = render(
+    <MemoryRouter initialEntries={['/app/write/guest-test']}>
+      <Routes>
+        <Route path="/app/write/:id" element={<DemoEditor />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+
+  expect(
+    container.querySelector('.notion-editor .writing-paper'),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByRole('complementary', { name: 'Share & details' }),
+  ).not.toBeInTheDocument()
+  await screen.findByRole(
+    'textbox',
+    { name: 'Journal body' },
+    { timeout: 5000 },
+  )
+  await user.type(screen.getByLabelText('Entry title'), 'New title')
+  await user.click(screen.getByRole('button', { name: 'Preview' }))
+  expect(
+    screen.getByText('Guest editor test.', { selector: 'article p' }),
+  ).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Edit' }))
+
+  const sharing = screen.getByRole('button', { name: 'Share & details' })
+  await user.click(sharing)
+  const details = screen.getByRole('complementary', { name: 'Share & details' })
+  await user.selectOptions(
+    within(details).getByLabelText('Journal category'),
+    'Travel',
+  )
+  await user.click(
+    within(details).getByRole('button', { name: 'Publish' }),
+  )
+  expect(
+    screen.getByRole('dialog', { name: 'Sign in to publish' }),
+  ).toBeVisible()
+  await user.keyboard('{Escape}')
+  await user.click(
+    within(details).getByRole('button', { name: 'Close details' }),
+  )
+  expect(sharing).toHaveAttribute('aria-expanded', 'false')
+  await user.click(screen.getByRole('button', { name: 'Save now' }))
+  expect(
+    JSON.parse(localStorage.getItem('deardaily.device-drafts.v1') ?? '[]'),
+  ).toEqual([
+    expect.objectContaining({
+      body: 'Guest editor test.',
+      category: 'Travel',
+      title: 'New title',
+    }),
+  ])
+})
