@@ -1,35 +1,9 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Search } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { communityEnabled } from '../community/communityApi'
 import { journalEnabled } from '../journal/journalApi'
 import './search.css'
-
-const OpenSearch = createContext<(() => void) | undefined>(undefined)
-
-export function SearchButton() {
-  const open = useContext(OpenSearch)
-  if (!open) return null
-  return (
-    <button
-      type="button"
-      className="global-search-trigger"
-      aria-label="Search DearDaily"
-      aria-keyshortcuts="Control+K Meta+K"
-      onClick={open}
-    >
-      <Search size={19} aria-hidden="true" />
-      <span>Search</span>
-    </button>
-  )
-}
 
 export function SearchProvider({ children }: { children: ReactNode }) {
   const { client, session } = useAuth()
@@ -79,16 +53,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', shortcut)
   }, [enabled, scope])
   return (
-    <OpenSearch.Provider
-      value={
-        enabled
-          ? () => {
-              setFailed(undefined)
-              setRequested(scope)
-            }
-          : undefined
-      }
-    >
+    <>
       {children}
       {enabled &&
         open &&
@@ -108,6 +73,6 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           Search did not open. Reload the page and try again.
         </p>
       )}
-    </OpenSearch.Provider>
+    </>
   )
 }

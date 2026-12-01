@@ -325,3 +325,7 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 ### Journal Home at the root
 
 - The homepage opens the existing journal dashboard for guests and signed-in users. The old marketing screen was removed. Home navigation points to the root and existing /app bookmarks redirect there on the same origin. Guest Home links to sign-in, the guide, Privacy and Terms. No migration or account changes are needed.
+
+### Search controls in context
+
+- Removed the duplicate global search button from desktop and mobile navigation. Explore and My Journal retain their page search controls. Ctrl+K and Cmd+K still open global search where supported. No database changes. Revert this PR to restore the button.
