@@ -12,19 +12,29 @@ import {
   listDeviceDrafts,
   type DeviceDraft,
 } from '../journal/localDrafts'
+import { PageCover } from '../rich-editor/PageCover'
+import { entryIcon } from '../rich-editor/emojis'
 import { HomeSanctuary } from './HomeSanctuary'
 
 const CloudDashboard = lazy(() => import('./CloudDashboard'))
 
-function DeviceJournal({ drafts }: { drafts: DeviceDraft[] }) {
+function DeviceJournal({
+  drafts,
+  library = false,
+}: {
+  drafts: DeviceDraft[]
+  library?: boolean
+}) {
   return (
     <section className="home-memories" aria-labelledby="device-pages-title">
       <div className="home-memories-heading">
         <div>
           <p className="eyebrow">YOUR PRIVATE PAGES</p>
-          <h2 id="device-pages-title">Recent memories</h2>
+          <h2 id="device-pages-title">
+            {library ? 'Your pages' : 'Recent memories'}
+          </h2>
         </div>
-        {!!drafts.length && (
+        {!library && !!drafts.length && (
           <Link to="/app/journal" className="home-secondary-link">
             View your journal <ArrowRight size={15} />
           </Link>
@@ -44,27 +54,33 @@ function DeviceJournal({ drafts }: { drafts: DeviceDraft[] }) {
           </Link>
         </div>
       ) : (
-        <div className="home-memory-list">
-          {drafts.slice(0, 3).map((draft) => (
+        <div className="journal-gallery">
+          {(library ? drafts : drafts.slice(0, 3)).map((draft) => (
             <Link
               to={`/app/write/${draft.id}`}
-              className="home-memory"
+              className="entry-row"
               key={draft.id}
             >
-              <time dateTime={draft.entry_date}>
-                {new Date(`${draft.entry_date}T12:00:00`).toLocaleDateString(
-                  undefined,
-                  { month: 'short', day: 'numeric' },
+              <div className="library-cover" aria-hidden="true">
+                {draft.writing_document?.page ||
+                (draft.cover_preset && draft.cover_preset !== 'none') ? (
+                  <PageCover
+                    size="thumbnail"
+                    privateMedia
+                    document={draft.writing_document}
+                    preset={draft.cover_preset}
+                  />
+                ) : (
+                  <span>
+                    {entryIcon(draft.writing_document, draft.page_icon) || '✧'}
+                  </span>
                 )}
+              </div>
+              <time className="tiny muted" dateTime={draft.entry_date}>
+                {draft.entry_date}
               </time>
-              <span>
-                <strong>{entryTitle(draft.title, draft.entry_date)}</strong>
-                <small>
-                  {draft.body.trim().slice(0, 150) ||
-                    'An open page, ready when you are.'}
-                </small>
-              </span>
-              <ArrowRight size={16} aria-hidden="true" />
+              <h3>{entryTitle(draft.title, draft.entry_date)}</h3>
+              <p>{draft.body.trim().slice(0, 150)}</p>
             </Link>
           ))}
         </div>
@@ -124,7 +140,7 @@ function DeviceJournalPage() {
     <div className="page journal-library">
       <PageHeading eyebrow="YOUR JOURNAL · ON THIS DEVICE" title="My Journal" />
       <p className="page-subtitle">Private pages saved in this browser.</p>
-      <DeviceJournal drafts={drafts} />
+      <DeviceJournal drafts={drafts} library />
     </div>
   )
 }

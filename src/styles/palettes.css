@@ -1,10 +1,10 @@
 /* Color values live here. data-theme also scopes the miniature Settings previews. */
 [data-theme='midnight-purple'] {
   color-scheme: dark;
-  --bg: #090a12;
-  --elevated: #111321;
-  --surface: #191827;
-  --sidebar: #0d0e18;
+  --bg: #070810;
+  --elevated: #0e101c;
+  --surface: #161524;
+  --sidebar: #0a0b15;
   --accent: #b888f8;
   --emphasis: #cda8ff;
   --text: #f6f3ff;

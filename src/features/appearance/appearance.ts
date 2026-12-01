@@ -75,7 +75,7 @@ export const themeAccents = {
   'deep-ocean': '#80c9dd',
 }
 export const themeBackgrounds = {
-  'midnight-purple': '#090a12',
+  'midnight-purple': '#070810',
   'forest-green': '#09120f',
   'paper-white': '#faf8f3',
   'obsidian-black': '#050505',

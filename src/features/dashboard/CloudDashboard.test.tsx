@@ -1,0 +1,52 @@
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { expect, it, vi } from 'vitest'
+import CloudDashboard from './CloudDashboard'
+import { readJournalOverview, readJournalPage } from '../journal/journalApi'
+
+vi.mock('../auth/AuthProvider', () => {
+  const auth = { client: {}, session: { user: { id: 'fixture' } } }
+  return { useAuth: () => auth }
+})
+vi.mock('../journal/journalApi', async (original) => ({
+  ...(await original<typeof import('../journal/journalApi')>()),
+  readJournalPage: vi.fn(),
+  readJournalOverview: vi.fn(),
+}))
+
+it.each([false, true])(
+  'uses Gallery with a saved List preference (library: %s)',
+  async (library) => {
+    localStorage.setItem('deardaily.library-view', 'list')
+    vi.mocked(readJournalOverview).mockRejectedValue(new Error('Unavailable'))
+    vi.mocked(readJournalPage).mockResolvedValue({
+      rows: [
+        {
+          id: 'fixture',
+          title: 'Synthetic entry',
+          body: 'A test page.',
+          entry_date: '2026-12-01',
+          status: 'saved',
+          tags: [],
+          mood: null,
+          writing_document: null,
+        },
+      ],
+      next: null,
+    })
+    render(
+      <MemoryRouter>
+        <CloudDashboard library={library} />
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('link', { name: /Synthetic entry/ })
+    expect(card.closest('.journal-gallery')).not.toBeNull()
+    expect(card.querySelector('.library-cover')).not.toBeNull()
+    expect(
+      screen.queryByRole('group', { name: 'Journal view' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Pin Synthetic entry' }),
+    ).toBeInTheDocument()
+  },
+)

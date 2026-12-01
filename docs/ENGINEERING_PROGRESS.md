@@ -307,3 +307,10 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 ### Legacy public navigation
 
 - Public Explore, story, profile, guide, privacy and terms URLs on the Netlify hostname redirect to the same paths on deardaily.blog. The legacy homepage links to the official site and remains available for outstanding authentication emails that may return to the configured Site URL. App, account, auth, and Android callback paths stay on the original origin so browser drafts and PKCE state remain recoverable. Full legacy redirection still requires the hosted auth and recovery checks above.
+
+### Unified Explore, journal galleries, and Midnight Purple default
+
+- Explore uses a single public discovery view with the category and sort controls. Public profile results appear only for matching nonempty queries. Profile lookup failures leave story results available. Journal results remain separate.
+- Home and My Journal show cards and ignore the retired List preference. The gallery keeps private filters, pagination and pin controls. The guest journal displays all entries saved on this device.
+- Darker Midnight Purple is the default for visitors and newly created account settings. Both settings creation paths supply the theme explicitly. The six presets and existing saved preferences remain available. No database migration is needed.
+- Roll back by reverting this release through a PR. The previous layout preference remains available to the earlier application.

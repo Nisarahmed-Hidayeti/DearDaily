@@ -20,12 +20,12 @@ function primaryLink(label: string) {
 }
 
 describe('theme preferences', () => {
-  it('defaults to Obsidian Black without persisting an untouched preference', () => {
+  it('defaults to Midnight Purple without persisting an untouched preference', () => {
     renderApp()
-    expect(screen.getByRole('radio', { name: 'Obsidian Black' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Midnight Purple' })).toBeChecked()
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
-      'obsidian-black',
+      'midnight-purple',
     )
     expect(localStorage.length).toBe(0)
   })
@@ -34,7 +34,7 @@ describe('theme preferences', () => {
     'selects and restores $name across a fresh app mount',
     async (preset) => {
       const view = renderApp()
-      if (preset.id === 'obsidian-black') {
+      if (preset.id === 'midnight-purple') {
         await userEvent.click(
           screen.getByRole('radio', { name: 'Forest Green' }),
         )
@@ -131,7 +131,7 @@ describe('theme preferences', () => {
   it('ignores an invalid stored value', () => {
     localStorage.setItem(themeStorageKey, 'not-a-theme')
     renderApp()
-    expect(screen.getByRole('radio', { name: 'Obsidian Black' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Midnight Purple' })).toBeChecked()
   })
 
   it('works when reading or writing browser storage is blocked', async () => {

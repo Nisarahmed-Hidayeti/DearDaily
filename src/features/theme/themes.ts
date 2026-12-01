@@ -38,7 +38,7 @@ const allThemes = [
 ] as const
 export const themes = allThemes
 export type ThemeId = (typeof allThemes)[number]['id']
-export const defaultTheme: ThemeId = 'obsidian-black'
+export const defaultTheme: ThemeId = 'midnight-purple'
 export function isThemeId(value: unknown): value is ThemeId {
   return allThemes.some((theme) => theme.id === value)
 }
