@@ -1,5 +1,4 @@
 import { WritingMusic } from '../music/WritingMusic'
-import { persistentMusicEnabled } from '../music/music'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Eye, LockKeyhole, Feather, X } from 'lucide-react'
 import { formatLocalDate } from '../../lib/dates'
@@ -318,7 +317,7 @@ export default function Editor() {
             <article className="entry-preview">
               <div className="editor-title-row">
                 <h2>{entryTitle(title, draft.entry_date)}</h2>
-                {persistentMusicEnabled && <WritingMusic value={draft.music} />}
+                <WritingMusic value={draft.music} />
               </div>
               {richEditorEnabled && draft.writing_document ? (
                 <RichRead
@@ -343,7 +342,7 @@ export default function Editor() {
                 value={title === entryTitle('', draft.entry_date) ? '' : title}
                 onChange={(e) => changeDraft({ title: e.target.value })}
               />
-              {richEditorEnabled && persistentMusicEnabled && !preview && (
+              {richEditorEnabled && !preview && (
                 <WritingMusic
                   value={draft.music}
                   onChange={(music) => changeDraft({ music })}

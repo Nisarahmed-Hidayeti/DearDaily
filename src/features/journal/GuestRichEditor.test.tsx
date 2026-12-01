@@ -11,10 +11,6 @@ vi.mock('../rich-editor/config', () => ({
   richPublicFields: '',
 }))
 
-vi.mock('../music/music', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../music/music')>()),
-  persistentMusicEnabled: true,
-}))
 vi.mock('../music/youtube', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../music/youtube')>()),
   youtubeMusicEnabled: true,
