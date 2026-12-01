@@ -1,5 +1,5 @@
 /* Color values live here. data-theme also scopes the miniature Settings previews. */
-:where(:root:not([data-theme])),
+:root:not([data-theme]),
 [data-theme='midnight-purple'] {
   color-scheme: dark;
   --bg: #070810;
