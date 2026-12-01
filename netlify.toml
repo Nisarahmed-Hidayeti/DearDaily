@@ -72,3 +72,8 @@ VITE_ENABLE_LIVE_RHYTHM = "true"
   for = "/explore/samples/*"
   [headers.values]
     X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/"
+  [headers.values]
+    Link = '<https://deardaily.blog/>; rel="canonical"'

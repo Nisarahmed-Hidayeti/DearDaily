@@ -18,7 +18,7 @@ it('removes a published story canonical and title when the story becomes unavail
   expect(document.title).toBe('Synthetic public story')
   expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute(
     'href',
-    'https://deardailyy.netlify.app/explore/published/example',
+    'https://deardaily.blog/explore/published/example',
   )
   view.rerender(
     <Metadata

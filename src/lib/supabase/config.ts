@@ -4,6 +4,7 @@ export const approvedOrigins = [
   'http://localhost:4173',
   'http://127.0.0.1:4173',
   'https://deardailyy.netlify.app',
+  'https://deardaily.blog',
 ] as const
 
 export interface AuthConfig {
