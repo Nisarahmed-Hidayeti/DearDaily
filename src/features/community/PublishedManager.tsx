@@ -8,6 +8,7 @@ import {
   storyFields,
   listOwnStoryIds,
   myProfile,
+  restoreAllStoryBylines,
   restoreStoryByline,
 } from './communityApi'
 import type { CommunityStory } from './communityApi'
@@ -20,6 +21,7 @@ export default function PublishedManager() {
   const [restoreSelected, setRestoreSelected] = useState<CommunityStory | null>(
     null,
   )
+  const [restoreAllSelected, setRestoreAllSelected] = useState(false)
   const [busy, setBusy] = useState(false)
   const [canRestoreByline, setCanRestoreByline] = useState(false)
   useEffect(() => {
@@ -79,6 +81,14 @@ export default function PublishedManager() {
         editor before publishing again.
       </p>
       <p role="status">{message}</p>
+      {canRestoreByline && rows.some((story) => !story.public_username) && (
+        <button
+          className="button secondary"
+          onClick={() => setRestoreAllSelected(true)}
+        >
+          Restore bylines to all anonymous stories
+        </button>
+      )}
       {!message && !rows.length && (
         <p className="panel">
           No public stories yet. Your private entries remain yours.
@@ -165,6 +175,55 @@ export default function PublishedManager() {
             }}
           >
             Confirm byline
+          </button>
+        </Modal>
+      )}
+      {restoreAllSelected && (
+        <Modal
+          title="Restore your name on anonymous stories?"
+          onClose={() => {
+            if (!busy) setRestoreAllSelected(false)
+          }}
+        >
+          <p>
+            This will show your current public profile name on every anonymous
+            story you have published. Story text and private journal entries
+            will not change. Readers may have already seen or copied these
+            stories.
+          </p>
+          <button
+            className="button"
+            disabled={busy}
+            onClick={async () => {
+              if (!client) return
+              setBusy(true)
+              try {
+                const { username, restored } =
+                  await restoreAllStoryBylines(client)
+                setRows((current) =>
+                  current.map((story) =>
+                    story.public_username
+                      ? story
+                      : { ...story, public_username: username },
+                  ),
+                )
+                setMessage(
+                  restored === 1
+                    ? 'Your name now appears on 1 public story.'
+                    : `Your name now appears on ${restored} public stories.`,
+                )
+                setRestoreAllSelected(false)
+                window.dispatchEvent(new Event('deardaily:public-stories'))
+              } catch {
+                setMessage(
+                  'Bylines not confirmed. Reload to check your stories.',
+                )
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Restore all bylines
           </button>
         </Modal>
       )}

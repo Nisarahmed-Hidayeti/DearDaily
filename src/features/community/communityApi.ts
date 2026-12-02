@@ -183,6 +183,27 @@ export async function restoreStoryByline(
   return data
 }
 
+/** Explicitly restore the current owner's byline across anonymous public copies. */
+export async function restoreAllStoryBylines(
+  client: SupabaseClient,
+): Promise<{ username: string; restored: number }> {
+  const { data, error } = await client.rpc(
+    'restore_my_anonymous_story_bylines',
+  )
+  if (
+    error ||
+    !data ||
+    typeof data !== 'object' ||
+    typeof data.username !== 'string' ||
+    !data.username ||
+    typeof data.restored !== 'number' ||
+    !Number.isSafeInteger(data.restored) ||
+    data.restored < 0
+  )
+    throw new Error('Byline restoration was not confirmed')
+  return { username: data.username, restored: data.restored }
+}
+
 export async function storyPage(
   client: SupabaseClient,
   options: {

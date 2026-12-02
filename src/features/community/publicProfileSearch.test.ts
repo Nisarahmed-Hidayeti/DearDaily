@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { restoreStoryByline, searchPublicProfiles } from './communityApi'
+import {
+  restoreAllStoryBylines,
+  restoreStoryByline,
+  searchPublicProfiles,
+} from './communityApi'
 
 describe('public profile search', () => {
   it('only queries public profile fields and filters explicitly visible writers', async () => {
@@ -79,6 +83,30 @@ describe('owner-confirmed byline recovery', () => {
     }
     await expect(
       restoreStoryByline(client as never, 'story-id'),
+    ).rejects.toThrow('Byline restoration was not confirmed')
+  })
+
+  it('requests owner-scoped restoration for all legacy anonymous public copies', async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: { username: 'alice_writer', restored: 4 },
+      error: null,
+    })
+    const client = { rpc }
+
+    await expect(restoreAllStoryBylines(client as never)).resolves.toEqual({
+      username: 'alice_writer',
+      restored: 4,
+    })
+    expect(rpc).toHaveBeenCalledWith('restore_my_anonymous_story_bylines')
+  })
+
+  it('does not report bulk restoration without a complete server result', async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: { username: 'alice_writer', restored: null },
+      error: null,
+    })
+    await expect(
+      restoreAllStoryBylines({ rpc } as never),
     ).rejects.toThrow('Byline restoration was not confirmed')
   })
 })
