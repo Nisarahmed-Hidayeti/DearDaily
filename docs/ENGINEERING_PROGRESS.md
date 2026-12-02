@@ -375,5 +375,5 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - Removed the redundant “Back to Explore” link from public profiles. Published stories now expand by default unless the profile has explicitly saved the collapsed preference.
 - Reduced the workspace paper-dot mix from 12% to 10%; phone-sized writing pages use 5%. Existing appearance controls and themes remain in effect. No database or infrastructure changes.
 - Regression coverage verifies the default-open state, the saved collapsed preference, and removal of the Explore link. Typecheck, lint, build, and the full test suite pass locally (86 files, 355 tests).
-- **Release status:** local implementation only; PR, preview, merge, and deardaily.blog verification pending.
+- **Release verification:** PR [#135](https://github.com/Nisarahmed-Hidayeti/DearDaily/pull/135) merged as `3ae9a22e857c551d4b03eb09ccbf5761cf579bd0`; Netlify deploy preview passed. On 2026-12-02, `https://deardaily.blog/u/ahmedhidayeti` returned HTTP 200 and browser inspection confirmed the Explore link is absent and Published stories is expanded. The production CSS served the 10% workspace, 7% desktop-writing, and 5% phone-writing dot mixes. No production content was changed.
 - **Rollback:** revert this scoped change through the normal PR workflow.
