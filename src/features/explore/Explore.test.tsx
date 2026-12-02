@@ -68,11 +68,11 @@ it('shows people only for a matching search and keeps the story filters', async 
   expect(screen.getByLabelText('Sort public stories')).toBeInTheDocument()
   expect(screen.getByLabelText('Sort public stories')).toHaveValue('random')
   expect(searchPublicProfiles).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Work' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Personal' }))
   await waitFor(() =>
     expect(discoveryCandidates).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ category: 'Work', search: '' }),
+      expect.objectContaining({ category: 'Personal', search: '' }),
     ),
   )
 
