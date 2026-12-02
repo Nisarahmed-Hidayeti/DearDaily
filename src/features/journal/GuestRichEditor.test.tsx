@@ -31,6 +31,13 @@ it('uses the document canvas and opens sharing controls on demand in guest mode'
   expect(
     container.querySelector('.notion-editor .writing-paper'),
   ).toBeInTheDocument()
+  expect(container.querySelector('.editor-page')).toHaveClass('writer-focus')
+  await user.click(screen.getByRole('button', { name: /exit focus/i }))
+  expect(container.querySelector('.editor-page')).not.toHaveClass(
+    'writer-focus',
+  )
+  await user.click(screen.getByRole('button', { name: 'Enter focus mode' }))
+  expect(container.querySelector('.editor-page')).toHaveClass('writer-focus')
   expect(
     screen.queryByRole('complementary', { name: 'Share & details' }),
   ).not.toBeInTheDocument()

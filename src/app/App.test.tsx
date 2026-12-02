@@ -92,6 +92,10 @@ describe('DearDaily prototype', () => {
   })
   it('updates mood and tags and supports removing a tag', async () => {
     page('/app/write')
+    await userEvent.click(screen.getByRole('button', { name: /exit focus/i }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Share & details' }),
+    )
     await userEvent.click(screen.getByRole('button', { name: /Happy/ }))
     expect(screen.getByRole('button', { name: /Happy/ })).toHaveAttribute(
       'aria-pressed',
@@ -106,9 +110,17 @@ describe('DearDaily prototype', () => {
   })
   it('saves privately on the device and does not publish an empty entry', async () => {
     page('/app/write')
+    await userEvent.click(screen.getByRole('button', { name: /exit focus/i }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Share & details' }),
+    )
     expect(screen.getByText(/Sign in to sync this page/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Publish/ })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Save now' })).toBeDisabled()
+    expect(
+      within(document.querySelector('.writer-topbar')!).getByRole('button', {
+        name: 'Save now',
+      }),
+    ).toBeDisabled()
   })
   it('shows filters and opens sample stories', async () => {
     page('/explore')
