@@ -13,6 +13,7 @@ import {
   readingTime,
   saveProfile,
   removePublicProfile,
+  discoveryCandidates,
   storyPage,
 } from './communityApi'
 import { StoryCard } from './StoryCard'
@@ -256,6 +257,72 @@ describe('public surfaces', () => {
     expect(chain.eq).toHaveBeenCalledWith('public_category', 'Growth')
     expect(result.stories).toHaveLength(12)
     expect(result.more).toBe(true)
+  })
+  it('uses a stable compound cursor for chronological story pages', async () => {
+    const chain = {
+      select: vi.fn(),
+      order: vi.fn(),
+      ilike: vi.fn(),
+      eq: vi.fn(),
+      or: vi.fn(),
+      range: vi.fn().mockResolvedValue({ data: [], error: null }),
+    }
+    for (const key of ['select', 'order', 'ilike', 'eq', 'or'] as const)
+      chain[key].mockReturnValue(chain)
+    const from = vi.fn().mockReturnValue(chain)
+    await storyPage({ from } as unknown as SupabaseClient, {
+      oldest: true,
+      after: {
+        id: 'entry-2',
+        published_at: '2026-11-30T09:00:00.000Z',
+      },
+    })
+    expect(chain.or).toHaveBeenCalledWith(
+      'published_at.gt.2026-11-30T09:00:00.000Z,and(published_at.eq.2026-11-30T09:00:00.000Z,id.gt.entry-2)',
+    )
+    expect(chain.range).toHaveBeenCalledWith(0, 12)
+  })
+  it('samples public metadata in fresh, non-overlapping chronological bands', async () => {
+    const chain = {
+      select: vi.fn(),
+      order: vi.fn(),
+      eq: vi.fn(),
+      ilike: vi.fn(),
+      range: vi.fn(async (start: number, end: number) => ({
+        data: Array.from(
+          { length: Math.max(0, end - start + 1) },
+          (_, offset) => ({
+            id: `story-${start + offset}`,
+            title: `Story ${start + offset}`,
+            published_at: '2026-12-01T12:00:00.000Z',
+            public_username: 'writer',
+            public_category: 'Personal',
+            public_tags: ['art'],
+          }),
+        ),
+        count: 200,
+        error: null,
+      })),
+    }
+    for (const key of ['select', 'order', 'eq', 'ilike'] as const)
+      chain[key].mockReturnValue(chain)
+    const from = vi.fn().mockReturnValue(chain)
+    const result = await discoveryCandidates(
+      { from } as unknown as SupabaseClient,
+      { batch: 1 },
+    )
+    expect(chain.select).toHaveBeenCalledWith(
+      'id,title,published_at,public_username,public_category,public_tags',
+      { count: 'exact' },
+    )
+    expect(chain.range.mock.calls.map(([start, end]) => [start, end])).toEqual([
+      [0, 0],
+      [40, 66],
+      [107, 133],
+      [174, 199],
+    ])
+    expect(result.candidates).toHaveLength(80)
+    expect(result.hasMore).toBe(false)
   })
 })
 

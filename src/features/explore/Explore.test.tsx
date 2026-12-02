@@ -1,8 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import Explore from './Explore'
-import { searchPublicProfiles, storyPage } from '../community/communityApi'
+import {
+  discoveryCandidates,
+  searchPublicProfiles,
+  storiesByIds,
+  storyPage,
+} from '../community/communityApi'
 
 vi.mock('../auth/AuthProvider', () => {
   const auth = { client: {}, session: null }
@@ -12,14 +18,27 @@ vi.mock('../journal/journalApi', async (original) => ({
   ...(await original<typeof import('../journal/journalApi')>()),
   journalEnabled: true,
 }))
+
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+  vi.clearAllMocks()
+})
 vi.mock('../community/communityApi', async (original) => ({
   ...(await original<typeof import('../community/communityApi')>()),
   communityEnabled: true,
+  discoveryCandidates: vi.fn(),
   storyPage: vi.fn(),
+  storiesByIds: vi.fn(),
   searchPublicProfiles: vi.fn(),
 }))
 
 it('shows people only for a matching search and keeps the story filters', async () => {
+  vi.mocked(discoveryCandidates).mockResolvedValue({
+    candidates: [],
+    hasMore: false,
+  })
+  vi.mocked(storiesByIds).mockResolvedValue([])
   vi.mocked(storyPage).mockResolvedValue({ stories: [], more: false, count: 0 })
   vi.mocked(searchPublicProfiles)
     .mockResolvedValueOnce([
@@ -46,15 +65,14 @@ it('shows people only for a matching search and keeps the story filters', async 
     'aria-pressed',
     'true',
   )
-  expect(
-    screen.getByLabelText('Sort public stories by date'),
-  ).toBeInTheDocument()
+  expect(screen.getByLabelText('Sort public stories')).toBeInTheDocument()
+  expect(screen.getByLabelText('Sort public stories')).toHaveValue('random')
   expect(searchPublicProfiles).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Work' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Personal' }))
   await waitFor(() =>
-    expect(storyPage).toHaveBeenCalledWith(
+    expect(discoveryCandidates).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ category: 'Work' }),
+      expect.objectContaining({ category: 'Personal', search: '' }),
     ),
   )
 
@@ -68,7 +86,7 @@ it('shows people only for a matching search and keeps the story filters', async 
     '/u/samplewriter',
   )
   await waitFor(() =>
-    expect(storyPage).toHaveBeenCalledWith(
+    expect(discoveryCandidates).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ search: 'sample' }),
     ),
@@ -87,4 +105,62 @@ it('shows people only for a matching search and keeps the story filters', async 
   expect(
     screen.queryByRole('heading', { name: 'People' }),
   ).not.toBeInTheDocument()
+})
+
+it('uses chronological cursor sorting when Latest or Oldest is selected', async () => {
+  vi.mocked(storyPage)
+    .mockResolvedValueOnce({
+      stories: [
+        {
+          id: 'first',
+          title: 'First story',
+          body: 'Text',
+          published_at: '2026-12-01T12:00:00.000Z',
+          public_username: null,
+          public_category: 'Personal',
+          public_tags: [],
+        },
+      ],
+      more: true,
+      count: 2,
+    })
+    .mockResolvedValueOnce({ stories: [], more: false, count: 2 })
+    .mockResolvedValueOnce({ stories: [], more: false, count: 0 })
+  vi.mocked(discoveryCandidates).mockResolvedValue({
+    candidates: [],
+    hasMore: false,
+  })
+  vi.mocked(storiesByIds).mockResolvedValue([])
+  render(
+    <MemoryRouter>
+      <Explore />
+    </MemoryRouter>,
+  )
+  const sort = screen.getByLabelText('Sort public stories')
+  fireEvent.change(sort, { target: { value: 'latest' } })
+  await waitFor(() =>
+    expect(storyPage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ oldest: false, after: undefined }),
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  await waitFor(() =>
+    expect(storyPage).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        after: {
+          id: 'first',
+          published_at: '2026-12-01T12:00:00.000Z',
+        },
+      }),
+    ),
+  )
+  fireEvent.change(sort, { target: { value: 'oldest' } })
+  await waitFor(() =>
+    expect(storyPage).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ oldest: true, after: undefined }),
+    ),
+  )
 })

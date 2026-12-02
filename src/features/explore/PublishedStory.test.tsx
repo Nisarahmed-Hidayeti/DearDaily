@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import { PublishedStory } from './Explore'
 import { readStories } from '../journal/journalApi'
-import { storyPage } from '../community/communityApi'
+import { discoveryCandidates } from '../community/communityApi'
 
 const auth = vi.hoisted(() => ({ client: {}, session: null }))
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => auth }))
@@ -14,7 +14,7 @@ vi.mock('../journal/journalApi', async (original) => ({
 vi.mock('../community/communityApi', async (original) => ({
   ...(await original<typeof import('../community/communityApi')>()),
   communityEnabled: true,
-  storyPage: vi.fn(),
+  discoveryCandidates: vi.fn(),
 }))
 vi.mock('../community/PublicAuthor', () => ({ PublicAuthor: () => null }))
 vi.mock('../community/ReportStory', () => ({ default: () => null }))
@@ -30,7 +30,7 @@ it('keeps the story readable after related requests fail and rechecks visibility
   vi.mocked(readStories)
     .mockResolvedValueOnce([story])
     .mockResolvedValueOnce([])
-  vi.mocked(storyPage).mockRejectedValueOnce(new Error('offline'))
+  vi.mocked(discoveryCandidates).mockRejectedValueOnce(new Error('offline'))
   render(
     <MemoryRouter initialEntries={['/explore/fixture']}>
       <Routes>
@@ -39,7 +39,7 @@ it('keeps the story readable after related requests fail and rechecks visibility
     </MemoryRouter>,
   )
   await screen.findByRole('heading', { name: 'Public fixture' })
-  await waitFor(() => expect(storyPage).toHaveBeenCalledOnce())
+  await waitFor(() => expect(discoveryCandidates).toHaveBeenCalledOnce())
   expect(screen.queryByRole('alert')).toBeNull()
   expect(readStories).toHaveBeenCalledOnce()
 
