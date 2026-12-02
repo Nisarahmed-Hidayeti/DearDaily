@@ -87,7 +87,7 @@ describe('public identity validation', () => {
   })
 })
 describe('public surfaces', () => {
-  it('starts a public profile with its published stories closed', () => {
+  it('opens published stories by default and omits the back-to-explore link', () => {
     render(
       <MemoryRouter>
         <PublicProfileSurface
@@ -98,6 +98,34 @@ describe('public surfaces', () => {
             avatar: 'leaf',
             visible: true,
             joined_month: null,
+          }}
+          stories={[story]}
+          photos={null}
+          page={0}
+          more={false}
+          onPageChange={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+    expect(
+      document.querySelector('.profile-stories-disclosure'),
+    ).toHaveAttribute('open')
+    expect(
+      screen.queryByRole('link', { name: 'Back to Explore' }),
+    ).not.toBeInTheDocument()
+  })
+  it('keeps published stories collapsed when that profile preference is saved', () => {
+    render(
+      <MemoryRouter>
+        <PublicProfileSurface
+          profile={{
+            username: 'writer_a',
+            display_name: 'Writer',
+            bio: '',
+            avatar: 'leaf',
+            visible: true,
+            joined_month: null,
+            stories_collapsed: true,
           }}
           stories={[story]}
           photos={null}
@@ -265,7 +293,9 @@ describe('profile writes preserve hidden ownership', () => {
     const eq = vi.fn().mockResolvedValue({ error: null })
     const update = vi.fn().mockReturnValue({ eq })
     const client = {
-      from: vi.fn().mockReturnValue({ update, select: ownStoryPreferences().select }),
+      from: vi
+        .fn()
+        .mockReturnValue({ update, select: ownStoryPreferences().select }),
       rpc: vi.fn().mockResolvedValue({ data: profile, error: null }),
     } as unknown as SupabaseClient
     expect(await saveProfile(client, profile, 'previous_name')).toEqual(profile)

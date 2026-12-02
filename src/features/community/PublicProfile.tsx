@@ -11,7 +11,7 @@ import { photographicCovers } from '../rich-editor/covers'
 import { Camera, ImagePlus } from 'lucide-react'
 import { profileImagesEnabled } from '../profile-images/api'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { LoadingState, PageHeading } from '../../components/Shared'
 import {
@@ -242,11 +242,6 @@ export function PublicProfileSurface({
     <div
       className={`public-profile${preview ? ' profile-surface-preview' : ''}`}
     >
-      {!preview && (
-        <Link to="/explore" className="text-link">
-          Back to Explore
-        </Link>
-      )}
       <div className="public-profile-banner">
         {photos?.banner ? (
           <ProfileImage
@@ -321,7 +316,10 @@ export function PublicProfileSurface({
       </section>
       <div className="profile-writing-layout">
         <div>
-          <details className="profile-stories-disclosure">
+          <details
+            className="profile-stories-disclosure"
+            open={!profile.stories_collapsed}
+          >
             <summary>Published stories · {storyCount}</summary>
             <div className="story-grid" ref={grid}>
               {stories.map((story) => (
