@@ -31,6 +31,12 @@ select throws_ok($$select * from deardaily_private.public_story_attribution_inte
 select lives_ok($$delete from public.public_profiles where username='writer_one'$$,'deleting a profile preserves previously approved byline intent');
 select lives_ok($$insert into public.public_profiles(username,display_name,visible) values('writer_one','Writer One',true)$$,'recreated profile can restore its same approved identity');
 select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000003'),'writer_one','recreated profile restores the story explicitly attributed by its owner');
+select lives_ok($$update public.public_profiles set username='writer_one_new' where username='writer_one'$$,'username can be changed');
+select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000003'),null::text,'changing a handle detaches the former identity');
+update public.public_profiles set visible=false where username='writer_one_new';
+update public.public_profiles set visible=true where username='writer_one_new';
+select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000003'),null::text,'old handle intent is not silently applied to a changed identity');
+select is(public.restore_my_public_story_byline('54000000-0000-0000-0000-000000000003'::uuid),'writer_one_new','owner can explicitly approve the current handle after changing it');
 select set_config('request.jwt.claims','{"sub":"44000000-0000-0000-0000-000000000002","role":"authenticated"}',true);
 select lives_ok($$insert into public.public_profiles(username,display_name,visible) values('writer_two','Writer Two',true)$$,'second owner creates visible profile');
 select throws_ok($$select public.restore_my_public_story_byline('54000000-0000-0000-0000-000000000002'::uuid)$$,'22023',null,'another account cannot restore a story byline');
