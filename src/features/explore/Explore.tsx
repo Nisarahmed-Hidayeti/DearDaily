@@ -6,7 +6,7 @@ import { PublicAuthor } from '../community/PublicAuthor'
 import { PageCover } from '../rich-editor/PageCover'
 import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowRight, Search, X, SlidersHorizontal } from 'lucide-react'
 import { LoadingState } from '../../components/Shared'
@@ -18,14 +18,35 @@ import DemoExplore from './DemoExplore'
 import {
   categories,
   communityEnabled,
+  discoveryCandidates,
+  listOwnStoryIds,
   readingTime,
   searchPublicProfiles,
+  storiesByIds,
   storyPage,
 } from '../community/communityApi'
 import { StoryCard } from '../community/StoryCard'
 import ReportStory from '../community/ReportStory'
-import type { CommunityStory } from '../community/communityApi'
+import type {
+  CommunityStory,
+  StoryDiscoveryCandidate,
+} from '../community/communityApi'
 import type { PublicProfile } from '../community/communityApi'
+import {
+  discoveryCandidateLimit,
+  discoveryPageSize,
+  discoverySnapshotKey,
+  newDiscoverySeed,
+  rankDiscoveryBatch,
+  rankMoreByAuthor,
+  rankSearchStories,
+  readDiscoverySnapshot,
+  readViewedStoryIds,
+  rememberViewedStory,
+  writeDiscoverySnapshot,
+} from './discovery'
+import type { DiscoverySnapshot } from './discovery'
+import type { StoryCursor } from '../community/communityApi'
 export { StoryDetail } from './DemoExplore'
 export default function Explore() {
   usePublicMetadata({
@@ -36,7 +57,8 @@ export default function Explore() {
   return journalEnabled ? <PublicStories /> : <DemoExplore />
 }
 function PublicStories() {
-  const { client } = useAuth()
+  const { client, session } = useAuth()
+  const [visitId] = useState(newDiscoverySeed)
   const [rows, setRows] = useState<PublicStory[]>([])
   const [people, setPeople] = useState<{
     query: string
@@ -46,15 +68,26 @@ function PublicStories() {
   const [retry, setRetry] = useState(0)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
-  const [oldest, setOldest] = useState(false)
+  const [sort, setSort] = useState<'random' | 'latest' | 'oldest'>('random')
   const [page, setPage] = useState(0)
   const [more, setMore] = useState(false)
   const [focused, setFocused] = useState(false)
   const [recent, setRecent] = useState(readRecentSearches)
+  const cursors = useRef(new Map<string, Map<number, StoryCursor>>())
+  const discoverySnapshots = useRef(new Map<string, DiscoverySnapshot>())
+  const pageCache = useRef(
+    new Map<string, { rows: CommunityStory[]; more: boolean }>(),
+  )
+  const pendingScrollRestore = useRef<number | null>(null)
   const query = search.trim()
   const matches = people?.query === query ? people.profiles : []
+  const userId = session?.user.id ?? null
+  const snapshotKey = `${discoverySnapshotKey(userId, category, query)}.${visitId}`
+  const viewKey = `${snapshotKey}.${sort}`
   function changeSearch(value: string) {
     if (value.trim() !== query) setPeople(undefined)
+    pendingScrollRestore.current = null
+    setRows([])
     setPage(0)
     setSearch(value)
     if (value !== search || page !== 0) setStatus('loading')
@@ -83,11 +116,181 @@ function PublicStories() {
     const timer = window.setTimeout(() => {
       const load = async () => {
         if (communityEnabled) {
+          const cacheKey = `${viewKey}.${page}`
+          const cached = pageCache.current.get(cacheKey)
+          if (cached) {
+            if (active) {
+              setRows(cached.rows)
+              setMore(cached.more)
+              setStatus('ready')
+            }
+            return
+          }
+
+          if (sort === 'random') {
+            const key = `${snapshotKey}.random`
+            let snapshot =
+              discoverySnapshots.current.get(key) ?? readDiscoverySnapshot(key)
+            let ownIds: string[] = []
+            let ownIdsLoaded = false
+            if (!snapshot) {
+              const batch = await discoveryCandidates(client, {
+                category,
+                search: query,
+                batch: 0,
+              })
+              if (userId && !query) {
+                try {
+                  ownIds = await listOwnStoryIds(client, userId)
+                } catch {
+                  // Public discovery still works when the ownership lookup is unavailable.
+                }
+                ownIdsLoaded = true
+              }
+              const ordered = query
+                ? rankSearchStories(batch.candidates, query)
+                : null
+              const groups = !query
+                ? rankDiscoveryBatch(batch.candidates, {
+                    seed: newDiscoverySeed(),
+                    viewedIds: readViewedStoryIds(userId),
+                    ownIds,
+                  })
+                : null
+              const initialIds = query
+                ? (ordered ?? []).map((story) => story.id)
+                : (groups?.unseen.map((story) => story.id) ?? [])
+              const deferredSeenIds =
+                groups?.seen.map((story) => story.id) ?? []
+              const deferredOwnIds = groups?.own.map((story) => story.id) ?? []
+              const initialSnapshot = {
+                ids: [
+                  ...initialIds,
+                  ...(batch.hasMore
+                    ? []
+                    : [...deferredSeenIds, ...deferredOwnIds]),
+                ],
+                createdAt: Date.now(),
+                hasMore: batch.hasMore,
+                nextBatch: 1,
+                deferredSeenIds: batch.hasMore ? deferredSeenIds : [],
+                deferredOwnIds: batch.hasMore ? deferredOwnIds : [],
+              }
+              writeDiscoverySnapshot(
+                key,
+                initialSnapshot.ids,
+                initialSnapshot.hasMore,
+                initialSnapshot.nextBatch,
+                initialSnapshot.deferredSeenIds,
+                initialSnapshot.deferredOwnIds,
+              )
+              snapshot = readDiscoverySnapshot(key)
+              if (!snapshot) snapshot = initialSnapshot
+              discoverySnapshots.current.set(key, snapshot)
+            }
+            const needed = (page + 1) * discoveryPageSize
+            while (snapshot.ids.length < needed && snapshot.hasMore) {
+              if (userId && !query && !ownIdsLoaded) {
+                try {
+                  ownIds = await listOwnStoryIds(client, userId)
+                } catch {
+                  // Public discovery still works when the ownership lookup is unavailable.
+                }
+                ownIdsLoaded = true
+              }
+              const batch = await discoveryCandidates(client, {
+                category,
+                search: query,
+                batch: snapshot.nextBatch,
+              })
+              const alreadyRanked = new Set<string>([
+                ...snapshot.ids,
+                ...snapshot.deferredSeenIds,
+                ...snapshot.deferredOwnIds,
+              ])
+              const fresh: StoryDiscoveryCandidate[] = batch.candidates.filter(
+                (candidate) => !alreadyRanked.has(candidate.id),
+              )
+              const groups = query
+                ? null
+                : rankDiscoveryBatch(fresh, {
+                    seed: `${visitId}:${snapshot.nextBatch}`,
+                    viewedIds: readViewedStoryIds(userId),
+                    ownIds,
+                  })
+              const nextRanked: StoryDiscoveryCandidate[] = query
+                ? rankSearchStories(fresh, query)
+                : (groups?.unseen ?? [])
+              const deferredSeenIds: string[] = [
+                ...snapshot.deferredSeenIds,
+                ...(groups?.seen.map((candidate) => candidate.id) ?? []),
+              ]
+              const deferredOwnIds: string[] = [
+                ...snapshot.deferredOwnIds,
+                ...(groups?.own.map((candidate) => candidate.id) ?? []),
+              ]
+              const isLastBatch = !batch.hasMore
+              snapshot = {
+                ids: [
+                  ...snapshot.ids,
+                  ...nextRanked.map((candidate) => candidate.id),
+                  ...(isLastBatch
+                    ? [...deferredSeenIds, ...deferredOwnIds]
+                    : []),
+                ].slice(0, discoveryCandidateLimit),
+                createdAt: snapshot.createdAt,
+                hasMore: batch.hasMore,
+                nextBatch: snapshot.nextBatch + 1,
+                deferredSeenIds: isLastBatch ? [] : deferredSeenIds,
+                deferredOwnIds: isLastBatch ? [] : deferredOwnIds,
+              }
+              discoverySnapshots.current.set(key, snapshot)
+              writeDiscoverySnapshot(
+                key,
+                snapshot.ids,
+                snapshot.hasMore,
+                snapshot.nextBatch,
+                snapshot.deferredSeenIds,
+                snapshot.deferredOwnIds,
+              )
+              if (!fresh.length && !batch.hasMore) break
+            }
+            const ids = snapshot.ids
+            const pageIds = ids.slice(
+              page * discoveryPageSize,
+              (page + 1) * discoveryPageSize,
+            )
+            const pageRows = await storiesByIds(client, pageIds)
+            const pageMore =
+              ids.length > (page + 1) * discoveryPageSize || snapshot.hasMore
+            pageCache.current.set(cacheKey, { rows: pageRows, more: pageMore })
+            if (active) {
+              setRows(pageRows)
+              setMore(pageMore)
+              setStatus('ready')
+            }
+            return
+          }
+
+          const cursor = cursors.current.get(viewKey)?.get(page)
           const result = await storyPage(client, {
-            search,
+            search: query,
             category,
-            oldest,
-            page,
+            oldest: sort === 'oldest',
+            after: cursor,
+          })
+          if (result.stories.length) {
+            const last = result.stories[result.stories.length - 1]
+            const cursorPages = cursors.current.get(viewKey) ?? new Map()
+            cursorPages.set(page + 1, {
+              id: last.id,
+              published_at: last.published_at,
+            })
+            cursors.current.set(viewKey, cursorPages)
+          }
+          pageCache.current.set(cacheKey, {
+            rows: result.stories,
+            more: result.more,
           })
           if (active) {
             setRows(result.stories)
@@ -98,9 +301,7 @@ function PublicStories() {
         }
         const stories = await readStories(client)
         const filtered = stories.filter((story) =>
-          story.title
-            .toLocaleLowerCase()
-            .includes(search.trim().toLocaleLowerCase()),
+          story.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
         )
         if (active) {
           setRows(filtered)
@@ -109,14 +310,39 @@ function PublicStories() {
         }
       }
       void load().catch(() => {
-        if (active) setStatus('error')
+        if (active) {
+          setRows([])
+          setStatus('error')
+        }
       })
     }, 250)
     return () => {
       active = false
       window.clearTimeout(timer)
     }
-  }, [client, retry, search, category, oldest, page])
+  }, [
+    client,
+    retry,
+    query,
+    category,
+    sort,
+    page,
+    viewKey,
+    snapshotKey,
+    userId,
+    visitId,
+  ])
+  useEffect(() => {
+    if (status !== 'ready' || pendingScrollRestore.current === null) return
+    const top = pendingScrollRestore.current
+    pendingScrollRestore.current = null
+    requestAnimationFrame(() => window.scrollTo({ top, behavior: 'auto' }))
+  }, [status, rows])
+  function changePage(next: number) {
+    pendingScrollRestore.current = window.scrollY
+    setStatus('loading')
+    setPage(next)
+  }
   if (!client)
     return (
       <div className="page">
@@ -200,7 +426,7 @@ function PublicStories() {
       {communityEnabled && (
         <form
           className="explore-controls"
-          aria-label="Explore topics and sort stories"
+          aria-label="Explore topics and story order"
           onSubmit={(e) => e.preventDefault()}
         >
           <div
@@ -213,6 +439,8 @@ function PublicStories() {
               className={!category ? 'is-active' : ''}
               aria-pressed={!category}
               onClick={() => {
+                setRows([])
+                pendingScrollRestore.current = null
                 setCategory('')
                 setPage(0)
                 setStatus('loading')
@@ -227,6 +455,8 @@ function PublicStories() {
                 className={category === item ? 'is-active' : ''}
                 aria-pressed={category === item}
                 onClick={() => {
+                  setRows([])
+                  pendingScrollRestore.current = null
                   setCategory(category === item ? '' : item)
                   setPage(0)
                   setStatus('loading')
@@ -238,17 +468,20 @@ function PublicStories() {
           </div>
           <label>
             <SlidersHorizontal size={15} aria-hidden="true" />
-            <span className="sr-only">Sort public stories by date</span>
+            <span className="sr-only">Sort public stories</span>
             <select
-              value={oldest ? 'oldest' : 'newest'}
+              value={sort}
               onChange={(e) => {
-                setOldest(e.target.value === 'oldest')
+                setRows([])
+                pendingScrollRestore.current = null
+                setSort(e.target.value as 'random' | 'latest' | 'oldest')
                 setPage(0)
                 setStatus('loading')
               }}
             >
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
+              <option value="random">Random</option>
+              <option value="latest">Latest</option>
+              <option value="oldest">Oldest</option>
             </select>
           </label>
         </form>
@@ -311,10 +544,7 @@ function PublicStories() {
           <button
             className="button secondary"
             disabled={!page || status === 'loading'}
-            onClick={() => {
-              setStatus('loading')
-              setPage((p) => p - 1)
-            }}
+            onClick={() => changePage(page - 1)}
           >
             Previous
           </button>
@@ -322,10 +552,7 @@ function PublicStories() {
           <button
             className="button secondary"
             disabled={!more || status === 'loading'}
-            onClick={() => {
-              setStatus('loading')
-              setPage((p) => p + 1)
-            }}
+            onClick={() => changePage(page + 1)}
           >
             Next
           </button>
@@ -359,7 +586,7 @@ function writeRecentSearches(searches: string[]) {
 }
 export function PublishedStory() {
   const { id } = useParams()
-  const { client } = useAuth()
+  const { client, session } = useAuth()
   const [story, setStory] = useState<CommunityStory | null>(null)
   const [status, setStatus] = useState('loading')
   const [related, setRelated] = useState<CommunityStory[]>([])
@@ -384,14 +611,23 @@ export function PublishedStory() {
         } else if (relatedAuthor !== author) {
           setRelated([])
           try {
-            const result = await storyPage(client, {
+            const candidates = await discoveryCandidates(client, {
               username: author,
-              page: 0,
             })
+            const relatedCandidates = rankMoreByAuthor(
+              candidates.candidates,
+              current,
+              3,
+            )
+            const result = await storiesByIds(
+              client,
+              relatedCandidates.map((candidate) => candidate.id),
+            )
             if (!active) return
-            setRelated(result.stories.filter((s) => s.id !== id).slice(0, 3))
+            setRelated(result)
             relatedAuthor = author
           } catch {
+            setRelated([])
             // Related stories are optional and can be retried on focus.
           }
         }
@@ -411,6 +647,10 @@ export function PublishedStory() {
     }
   }, [client, id])
   const published = status === 'ready' && story?.id === id ? story : null
+  const publishedId = published?.id
+  useEffect(() => {
+    if (publishedId) rememberViewedStory(publishedId, session?.user.id)
+  }, [publishedId, session?.user.id])
   usePublicMetadata({
     title: published
       ? `${published.title} | DearDaily`

@@ -40,6 +40,10 @@ export interface StoryMetadata {
   share_voice_notes?: boolean
 }
 export type CommunityStory = PublicStory & Partial<StoryMetadata>
+export interface StoryCursor {
+  id: string
+  published_at: string
+}
 export const profileFields =
   'username,display_name,bio,avatar,visible,joined_month' +
   (appearanceEnabled ? ',cover_id' : '') +
@@ -173,6 +177,7 @@ export async function storyPage(
     oldest?: boolean
     page?: number
     username?: string
+    after?: StoryCursor
   } = {},
 ) {
   let query = client
@@ -193,7 +198,13 @@ export async function storyPage(
     )
   if (options.category) query = query.eq('public_category', options.category)
   if (options.username) query = query.eq('public_username', options.username)
-  const offset = (options.page ?? 0) * 12
+  if (options.after) {
+    const comparison = options.oldest ? 'gt' : 'lt'
+    query = query.or(
+      `published_at.${comparison}.${options.after.published_at},and(published_at.eq.${options.after.published_at},id.${comparison}.${options.after.id})`,
+    )
+  }
+  const offset = options.after ? 0 : (options.page ?? 0) * 12
   const { data, error, count } = await query.range(offset, offset + 12)
   if (error) throw new Error('Stories unavailable')
   return {
@@ -201,6 +212,101 @@ export async function storyPage(
     more: (data?.length ?? 0) > 12,
     count: count ?? 0,
   }
+}
+
+/** A small, public-only candidate set for on-device discovery ranking. */
+export interface StoryDiscoveryCandidate {
+  id: string
+  title: string
+  published_at: string
+  public_username?: string | null
+  public_category?: string
+  public_tags?: string[]
+}
+const discoveryFields =
+  'id,title,published_at,public_username,public_category,public_tags'
+const discoveryBatchSize = 40
+
+export async function discoveryCandidates(
+  client: SupabaseClient,
+  options: {
+    category?: string
+    search?: string
+    username?: string
+    batch?: number
+  } = {},
+): Promise<{ candidates: StoryDiscoveryCandidate[]; hasMore: boolean }> {
+  const makeQuery = () => {
+    let query = client
+      .from('public_stories')
+      .select<string, StoryDiscoveryCandidate>(discoveryFields, {
+        count: 'exact',
+      })
+      .order('published_at', { ascending: false })
+      .order('id', { ascending: false })
+    if (options.category) query = query.eq('public_category', options.category)
+    if (options.username) query = query.eq('public_username', options.username)
+    if (options.search?.trim())
+      query = query.ilike(
+        'title',
+        `%${options.search.trim().replace(/[\\%_]/g, '\\$&')}%`,
+      )
+    return query
+  }
+  const first = await makeQuery().range(0, 0)
+  if (first.error) throw new Error('Stories unavailable')
+  const count = first.count ?? first.data?.length ?? 0
+  if (count <= discoveryBatchSize * 3) {
+    const all = await makeQuery().range(0, Math.max(0, count - 1))
+    if (all.error) throw new Error('Stories unavailable')
+    return {
+      candidates: (all.data ?? []).slice(0, count),
+      hasMore: false,
+    }
+  }
+
+  const batch = Math.max(0, Math.floor(options.batch ?? 0))
+  const segmentSize = Math.ceil(count / 3)
+  const offsets = [0, segmentSize, segmentSize * 2].map(
+    (start) => start + batch * discoveryBatchSize,
+  )
+  const segments = await Promise.all(
+    offsets.map((start, index) => {
+      const end = Math.min(count, segmentSize * (index + 1))
+      if (start >= end) return Promise.resolve({ data: [], error: null })
+      return makeQuery().range(
+        start,
+        Math.min(start + discoveryBatchSize, end) - 1,
+      )
+    }),
+  )
+  if (segments.some((segment) => segment.error))
+    throw new Error('Stories unavailable')
+  const unique = new Map<string, StoryDiscoveryCandidate>()
+  for (const segment of segments)
+    for (const row of segment.data ?? []) unique.set(row.id, row)
+  return {
+    candidates: [...unique.values()],
+    hasMore: (batch + 1) * discoveryBatchSize < segmentSize,
+  }
+}
+
+/** Fetch only a requested page of full, already-public stories. */
+export async function storiesByIds(
+  client: SupabaseClient,
+  ids: string[],
+): Promise<CommunityStory[]> {
+  if (!ids.length) return []
+  const { data, error } = await client
+    .from('public_stories')
+    .select<string, CommunityStory>(storyFields)
+    .in('id', ids)
+  if (error) throw new Error('Stories unavailable')
+  const byId = new Map((data ?? []).map((story) => [story.id, story]))
+  return ids.flatMap((id) => {
+    const story = byId.get(id)
+    return story ? [story] : []
+  })
 }
 
 /** Search only explicitly visible public profiles through the existing RLS view. */
