@@ -8,12 +8,15 @@ import { availableMoods, journalCategories } from './entryMetadata'
 describe('device-only writing experience', () => {
   beforeEach(() => localStorage.clear())
 
-  it('shares the supported mood and category options and describes guest privacy clearly', () => {
+  it('shares the supported mood and category options and describes guest privacy clearly', async () => {
+    const user = userEvent.setup()
     render(
       <MemoryRouter>
         <DemoEditor />
       </MemoryRouter>,
     )
+    await user.click(screen.getByRole('button', { name: /exit focus/i }))
+    await user.click(screen.getByRole('button', { name: 'Share & details' }))
 
     const moodGroup = screen.getByRole('group', {
       name: 'How are you feeling?',
@@ -41,6 +44,9 @@ describe('device-only writing experience', () => {
       </MemoryRouter>,
     )
 
+    await user.click(screen.getByRole('button', { name: /exit focus/i }))
+    await user.click(screen.getByRole('button', { name: 'Share & details' }))
+
     await user.type(screen.getByLabelText('Entry title'), 'A quiet day')
     await user.type(
       screen.getByLabelText('Journal body'),
@@ -51,7 +57,11 @@ describe('device-only writing experience', () => {
       screen.getByLabelText('Journal category'),
       'Travel',
     )
-    await user.click(screen.getByRole('button', { name: 'Save now' }))
+    await user.click(
+      within(document.querySelector('.writer-topbar')!).getByRole('button', {
+        name: 'Save now',
+      }),
+    )
 
     const drafts = JSON.parse(
       localStorage.getItem('deardaily.device-drafts.v1') ?? '[]',

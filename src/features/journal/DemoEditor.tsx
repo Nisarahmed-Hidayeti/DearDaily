@@ -2,7 +2,7 @@ import { WritingMusic } from '../music/WritingMusic'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { LockKeyhole, Feather, X } from 'lucide-react'
 import { formatLocalDate } from '../../lib/dates'
-import { PageHeading, Modal, LoadingState } from '../../components/Shared'
+import { Modal, LoadingState } from '../../components/Shared'
 import { downloadPublicStory } from './publicExport'
 import { entryTitle, exportMarkdown, newDraft } from './journalApi'
 import type { Draft } from './journalApi'
@@ -18,6 +18,9 @@ import { richEditorEnabled } from '../rich-editor/config'
 import { PageAppearance } from '../rich-editor/PageAppearance'
 import { documentFromText, documentText } from '../rich-editor/document'
 import { entryIcon } from '../rich-editor/emojis'
+import { useWritingFocus } from '../rich-editor/useWritingFocus'
+import '../rich-editor/write-experience.css'
+import { JournalTitle } from './JournalTitle'
 const RichWriter = lazy(() =>
   import('../rich-editor/RichWriter').then((module) => ({
     default: module.RichWriter,
@@ -53,6 +56,7 @@ export default function Editor() {
   const { title, body, mood, tags } = draft
   const [tag, setTag] = useState('')
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const { focus, setFocus } = useWritingFocus()
   const {
     appearance,
     save: saveAppearance,
@@ -194,50 +198,59 @@ export default function Editor() {
     <div
       data-font={appearance.font}
       data-width={appearance.width}
-      className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${detailsOpen ? 'details-open' : ''}`}
+      className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${focus ? 'writer-focus' : ''} ${detailsOpen ? 'details-open' : ''}`}
     >
-      {richEditorEnabled ? (
-        <header className="writer-topbar">
-          <Link to="/app/journal" className="writer-breadcrumb">
-            Journal <span>/</span> <span>Private page</span>
-          </Link>
-          <div className="row">
+      <header className="writer-topbar">
+        <div className="row writer-topbar-actions">
+          <button
+            className="quiet"
+            disabled={!hasDraftContent && !routeId}
+            onClick={saveNow}
+          >
+            Save now
+          </button>
+          <button
+            className="quiet"
+            aria-label="Share & details"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen(!detailsOpen)}
+          >
+            Details
+          </button>
+          <WriterPageOptions
+            font={appearance.font}
+            width={appearance.width}
+            saving={appearanceStatus === 'saving'}
+            onChange={async (choice) => {
+              setAppearanceError(
+                !(await saveAppearance(
+                  { ...appearance, ...choice },
+                  appearance,
+                )),
+              )
+            }}
+          />
+          {!focus && (
             <button
-              className="quiet"
-              disabled={!hasDraftContent && !routeId}
-              onClick={saveNow}
+              className="quiet focus-toggle"
+              aria-label="Enter focus mode"
+              onClick={() => setFocus(true)}
             >
-              Save now
+              Focus
             </button>
-
-            <button
-              className="quiet"
-              aria-expanded={detailsOpen}
-              onClick={() => setDetailsOpen(!detailsOpen)}
-            >
-              Share &amp; details
-            </button>
-            <WriterPageOptions
-              font={appearance.font}
-              width={appearance.width}
-              saving={appearanceStatus === 'saving'}
-              onChange={async (choice) => {
-                setAppearanceError(
-                  !(await saveAppearance(
-                    { ...appearance, ...choice },
-                    appearance,
-                  )),
-                )
-              }}
-            />
-          </div>
-        </header>
-      ) : (
-        <PageHeading
-          eyebrow="Your journal / A blank canvas"
-          title="Make room for your thoughts."
-        />
-      )}
+          )}
+          <button
+            className="focus-exit"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setFocus(false)}
+          >
+            Exit focus <kbd>Esc</kbd>
+          </button>
+        </div>
+        <Link to="/app/journal" className="writer-breadcrumb">
+          Journal <span>/</span> <span>Private page</span>
+        </Link>
+      </header>
       <p className="draft-notice" role="status">
         <LockKeyhole size={14} />
         <span>Private on this device</span>
@@ -288,20 +301,17 @@ export default function Editor() {
               <label className="sr-only" htmlFor="entry-title">
                 Entry title
               </label>
-              <input
-                id="entry-title"
-                className="title-input"
-                maxLength={200}
+              <JournalTitle
                 placeholder={entryTitle('', draft.entry_date)}
                 value={title === entryTitle('', draft.entry_date) ? '' : title}
-                onChange={(e) => changeDraft({ title: e.target.value })}
+                onChange={(title) => changeDraft({ title })}
               />
-              {richEditorEnabled && (
-                <WritingMusic
-                  value={draft.music}
-                  onChange={(music) => changeDraft({ music })}
-                />
-              )}
+            </div>
+            <div className="editor-music-row">
+              <WritingMusic
+                value={draft.music}
+                onChange={(music) => changeDraft({ music })}
+              />
             </div>
             <label className="sr-only" htmlFor="entry-body">
               Journal body
@@ -337,16 +347,9 @@ export default function Editor() {
             </output>
           </div>
         </section>
-        {richEditorEnabled ? (
-          <EntryDetails
-            open={detailsOpen}
-            onClose={() => setDetailsOpen(false)}
-          >
-            {details}
-          </EntryDetails>
-        ) : (
-          <aside className="entry-settings">{details}</aside>
-        )}
+        <EntryDetails open={detailsOpen} onClose={() => setDetailsOpen(false)}>
+          {details}
+        </EntryDetails>
       </div>
       {reviewPublic && (
         <Modal

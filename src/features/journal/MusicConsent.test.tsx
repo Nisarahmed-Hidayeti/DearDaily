@@ -54,6 +54,8 @@ it('exposes music consent in Share & details without publishing automatically', 
       <CloudEditor />
     </MemoryRouter>,
   )
+  await userEvent.click(screen.getByRole('button', { name: /exit focus/i }))
+  await userEvent.click(screen.getByRole('button', { name: 'Share & details' }))
   const choice = screen.getByRole('checkbox', { name: 'Include this music' })
   expect(choice).not.toBeChecked()
   await userEvent.click(choice)
