@@ -76,7 +76,10 @@ export function YouTubeMusic({
       </button>
       {playerOpen &&
         createPortal(
-          <aside className="story-player-dock" aria-label="YouTube playback">
+          <aside
+            className={`story-player-dock ${publicCopy ? '' : 'editor-music-dock'}`}
+            aria-label="YouTube playback"
+          >
             <button
               type="button"
               className="quiet story-player-close"

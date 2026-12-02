@@ -16,6 +16,7 @@ import { BubbleMenu } from '@tiptap/react/menus'
 import { documentText, safeWritingLink, validateDocument } from './document'
 import type { WritingDocument } from './document'
 import './writer.css'
+import './write-experience.css'
 
 function matchesPersistedContent(
   editor: import('@tiptap/core').Editor,

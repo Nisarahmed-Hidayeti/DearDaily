@@ -1,0 +1,506 @@
+/* Shared writing surface for guest and account editors. */
+.editor-page {
+  --writing-width: 760px;
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: 20px clamp(18px, 4vw, 56px) max(36px, env(safe-area-inset-bottom));
+}
+
+.editor-page[data-width='narrow'] {
+  --writing-width: 620px;
+}
+
+.editor-page[data-width='wide'] {
+  --writing-width: 900px;
+}
+
+.editor-page .writer-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  margin: 0 auto;
+  width: min(100%, 980px);
+}
+
+.editor-page .writer-topbar-actions {
+  order: 1;
+  gap: 5px;
+  min-width: 0;
+}
+
+.editor-page .writer-breadcrumb {
+  order: 2;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-inline-start: auto;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.035em;
+}
+
+.editor-page .writer-topbar .quiet,
+.editor-page .writer-page-options > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.editor-page .writer-topbar .quiet:hover,
+.editor-page .writer-page-options > summary:hover {
+  border-color: var(--border-strong, var(--accent));
+  background: var(--surface-hover, var(--surface));
+}
+
+.editor-page .writer-page-options {
+  margin: 0;
+  color: var(--muted);
+  text-align: left;
+  font-size: 12px;
+}
+
+.editor-page .writer-topbar .writer-preferences {
+  top: calc(100% + 8px);
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--elevated);
+  border-color: var(--border);
+  box-shadow: 0 18px 48px var(--shadow, #0004);
+}
+
+.editor-page .focus-exit {
+  display: none;
+}
+
+.editor-page.writer-focus > .writer-topbar {
+  justify-content: flex-end;
+}
+
+.editor-page.writer-focus > .writer-topbar .writer-breadcrumb,
+.editor-page.writer-focus
+  > .writer-topbar
+  .writer-topbar-actions
+  > :not(.focus-exit) {
+  display: none;
+}
+
+.editor-page.writer-focus > .writer-topbar .writer-topbar-actions {
+  justify-content: flex-end;
+}
+
+.editor-page.writer-focus .focus-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.editor-page .focus-exit kbd {
+  padding: 2px 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font: inherit;
+  font-size: 10px;
+}
+
+.editor-page .draft-notice {
+  width: min(100%, var(--writing-width));
+  margin: 12px auto 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.editor-page.notion-editor .draft-notice {
+  min-height: 18px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.editor-page .editor-layout {
+  display: block;
+  min-width: 0;
+}
+
+.editor-page .writing-paper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: min(100%, 980px);
+  min-height: 0;
+  margin: 0 auto;
+  padding: clamp(18px, 3.8vw, 42px) 0 20px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.editor-page .writing-paper > .writer-cover {
+  width: 100%;
+  max-width: 980px;
+  height: clamp(150px, 24vw, 260px);
+  margin: 0 auto 26px;
+  border-radius: 12px;
+}
+
+.editor-page .editor-canvas,
+.editor-page .paper-footer,
+.editor-page .writing-paper > .voice-notes {
+  width: min(100%, var(--writing-width));
+  margin-inline: auto;
+}
+
+.editor-page .editor-canvas {
+  min-width: 0;
+}
+
+.editor-page .editor-title-row {
+  display: block;
+  min-width: 0;
+}
+
+.editor-page .editor-canvas .title-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 1.1em;
+  margin: 0;
+  padding: 0 0 8px;
+  overflow: hidden;
+  resize: none;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: 400 clamp(38px, 5.4vw, 58px)/1.1 var(--serif);
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+  field-sizing: content;
+}
+
+.editor-page.notion-editor .editor-canvas .title-input {
+  font: 400 clamp(38px, 5.4vw, 58px)/1.1 var(--serif);
+}
+
+.editor-page .title-input::placeholder {
+  color: var(--muted);
+  opacity: 0.82;
+}
+
+.editor-page .title-input:focus-visible {
+  outline: 0;
+}
+
+.editor-page .editor-music-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 38px;
+  margin: 0 0 12px;
+}
+
+.editor-page .editor-music-row .editor-youtube {
+  position: relative;
+  margin: 0;
+}
+
+.editor-page .editor-music-row .writing-music-options {
+  position: absolute;
+  inset: calc(100% + 8px) 0 auto auto;
+  z-index: 30;
+  width: min(320px, calc(100vw - 32px));
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--elevated);
+  box-shadow: 0 16px 42px var(--shadow, #0004);
+}
+
+.editor-page .rich-writer {
+  width: 100%;
+  min-width: 0;
+}
+
+.editor-page .rich-writer .tiptap {
+  min-height: 48dvh;
+  padding: 0;
+  color: var(--text);
+  font-size: clamp(17px, 1.3vw, 19px);
+  line-height: 1.78;
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.editor-page .writing-paper textarea:not(.title-input) {
+  width: 100%;
+  min-height: 48dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.78;
+  resize: vertical;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.editor-page .paper-footer {
+  justify-content: flex-end;
+  padding-top: 10px;
+  border: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.editor-page.writer-focus .paper-footer,
+.editor-page.writer-focus .writer-customize,
+.editor-page.writer-focus .writer-format-options,
+.editor-page.writer-focus .writer-file-options {
+  display: none;
+}
+
+.editor-page .entry-settings:not([hidden]) {
+  position: fixed;
+  inset: calc(env(safe-area-inset-top) + 72px)
+    max(20px, env(safe-area-inset-right)) auto auto;
+  z-index: 45;
+  width: min(360px, calc(100vw - 40px));
+  max-height: calc(100dvh - 92px - env(safe-area-inset-top));
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--elevated);
+  box-shadow: 0 20px 56px var(--shadow, #0005);
+  overscroll-behavior: contain;
+}
+
+.editor-page .editor-details-header {
+  margin-bottom: 12px;
+}
+
+.editor-page .editor-details-header h2 {
+  font: 400 24px/1.2 var(--serif);
+}
+
+.editor-music-dock {
+  left: 50%;
+  right: auto;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: min(420px, calc(100vw - 32px));
+  transform: translateX(-50%);
+}
+
+.editor-music-dock .youtube-player {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--elevated);
+  box-shadow: 0 14px 40px var(--shadow, #0005);
+}
+
+.editor-page .writer-bubble {
+  max-width: min(420px, calc(100vw - 24px));
+  border-color: color-mix(in srgb, var(--border) 70%, var(--accent));
+  border-radius: 12px;
+  background: var(--elevated);
+  backdrop-filter: blur(14px);
+}
+
+@media (max-width: 767px) {
+  .editor-page {
+    padding: calc(8px + env(safe-area-inset-top))
+      max(14px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+  }
+
+  .editor-page .writer-topbar {
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  .editor-page .writer-topbar-actions {
+    order: 1;
+    width: 100%;
+    gap: 5px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+  }
+
+  .editor-page .writer-topbar-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .editor-page .writer-topbar .quiet,
+  .editor-page .writer-page-options > summary {
+    min-height: 38px;
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+
+  .editor-page .writer-breadcrumb {
+    order: 2;
+    margin-inline-start: auto;
+    font-size: 10px;
+  }
+
+  .editor-page .writer-preferences {
+    position: fixed !important;
+    inset: calc(env(safe-area-inset-top) + 58px) 12px auto !important;
+    width: auto !important;
+    max-height: min(55dvh, 420px);
+    overflow: auto;
+  }
+
+  .editor-page.writer-focus > .writer-topbar {
+    min-height: 36px;
+  }
+
+  .editor-page.writer-focus > .writer-topbar .writer-topbar-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .editor-page.writer-focus .focus-exit {
+    min-height: 34px;
+    font-size: 11px;
+  }
+
+  .editor-page .draft-notice {
+    margin-block: 8px 0;
+    font-size: 10px;
+  }
+
+  .editor-page .writing-paper {
+    padding: 20px 0 8px;
+  }
+
+  .editor-page .writing-paper > .writer-cover {
+    height: clamp(112px, 34vw, 158px);
+    margin-bottom: 22px;
+    border-radius: 10px;
+  }
+
+  .editor-page .editor-canvas .title-input,
+  .editor-page.notion-editor .editor-canvas .title-input {
+    padding-bottom: 6px;
+    font-size: clamp(34px, 9.2vw, 46px);
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+  }
+
+  .editor-page .editor-music-row {
+    min-height: 36px;
+    margin-bottom: 6px;
+  }
+
+  .editor-page .rich-writer .tiptap,
+  .editor-page .writing-paper textarea:not(.title-input) {
+    min-height: 44dvh;
+    font-size: 17px;
+    line-height: 1.72;
+  }
+
+  .editor-page .writer-bubble {
+    width: max-content;
+    max-width: calc(100vw - 20px);
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .editor-page .writer-bubble::-webkit-scrollbar {
+    display: none;
+  }
+
+  .editor-page .writer-bubble > button,
+  .editor-page .writer-format-more > summary,
+  .editor-page .writer-color-picker {
+    flex: 0 0 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .editor-page .writer-bubble .writer-font-select {
+    flex: 0 0 82px;
+  }
+
+  .editor-page .entry-settings:not([hidden]) {
+    inset: calc(env(safe-area-inset-top) + 12px)
+      max(12px, env(safe-area-inset-right)) auto
+      max(12px, env(safe-area-inset-left));
+    width: auto;
+    max-height: calc(
+      100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+    border-radius: 18px;
+    padding: 18px;
+  }
+
+  .editor-music-dock {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: calc(
+      100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)
+    );
+  }
+}
+
+@media (max-width: 359px) {
+  .editor-page {
+    padding-inline: 12px;
+  }
+
+  .editor-page .writer-topbar-actions {
+    gap: 3px;
+  }
+
+  .editor-page .writer-topbar .quiet,
+  .editor-page .writer-page-options > summary {
+    padding-inline: 8px;
+  }
+
+  .editor-page .editor-canvas .title-input,
+  .editor-page.notion-editor .editor-canvas .title-input {
+    font-size: 33px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .editor-page .writer-topbar .quiet,
+  .editor-page .writer-page-options > summary,
+  .editor-page .focus-exit {
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease;
+  }
+}

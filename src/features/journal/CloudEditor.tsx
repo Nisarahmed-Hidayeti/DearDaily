@@ -28,9 +28,11 @@ import { communityEnabled, myProfile } from '../community/communityApi'
 import type { PublicProfile } from '../community/communityApi'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { LockKeyhole, X } from 'lucide-react'
-import { Modal, PageHeading } from '../../components/Shared'
+import { Modal } from '../../components/Shared'
 import { useJournalEntry } from './useJournalEntry'
 import { draftOf, entryTitle } from './journalApi'
+import { JournalTitle } from './JournalTitle'
+import '../rich-editor/write-experience.css'
 import { richEditorEnabled } from '../rich-editor/config'
 const RichWriter = lazy(() =>
   import('../rich-editor/RichWriter').then((module) => ({
@@ -267,54 +269,54 @@ function EntryForm({
       data-font={font}
       data-width={width}
     >
-      {richEditorEnabled ? (
-        <header className="writer-topbar">
-          <Link to="/app/journal" className="writer-breadcrumb">
-            Journal <span>/</span> <span>Private page</span>
-          </Link>
-          <div className="row">
-            <button
-              className="quiet"
-              disabled={!ready || busy}
-              onClick={() => void state.save(true)}
-            >
-              {busy ? 'Saving…' : 'Save now'}
-            </button>
-
-            <button
-              className="quiet"
-              aria-expanded={detailsOpen}
-              onClick={toggleDetails}
-            >
-              Share & details
-            </button>
-            <WriterPageOptions
-              font={font}
-              width={width}
-              saving={appearanceStatus === 'saving'}
-              onChange={(choice) => {
-                if (choice.font) setFont(choice.font)
-                if (choice.width) setWidth(choice.width)
-                void savePagePreference(choice)
-              }}
-            />
-            <button
-              className="focus-exit"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setFocus(false)}
-            >
-              Exit Focus Mode <kbd>Esc</kbd>
-            </button>
-          </div>
-        </header>
-      ) : (
-        <>
-          <PageHeading
-            eyebrow="Your private journal"
-            title="Make room for your thoughts."
+      <header className="writer-topbar">
+        <div className="row writer-topbar-actions">
+          <button
+            className="quiet"
+            disabled={!ready || busy}
+            onClick={() => void state.save(true)}
+          >
+            {busy ? 'Saving…' : 'Save now'}
+          </button>
+          <button
+            className="quiet"
+            aria-label="Share & details"
+            aria-expanded={detailsOpen}
+            onClick={toggleDetails}
+          >
+            Details
+          </button>
+          <WriterPageOptions
+            font={font}
+            width={width}
+            saving={appearanceStatus === 'saving'}
+            onChange={(choice) => {
+              if (choice.font) setFont(choice.font)
+              if (choice.width) setWidth(choice.width)
+              void savePagePreference(choice)
+            }}
           />
-        </>
-      )}
+          {!focus && (
+            <button
+              className="quiet focus-toggle"
+              aria-label="Enter focus mode"
+              onClick={() => setFocus(true)}
+            >
+              Focus
+            </button>
+          )}
+          <button
+            className="focus-exit"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setFocus(false)}
+          >
+            Exit focus <kbd>Esc</kbd>
+          </button>
+        </div>
+        <Link to="/app/journal" className="writer-breadcrumb">
+          Journal <span>/</span> <span>Private page</span>
+        </Link>
+      </header>
       <p
         className="draft-notice"
         data-save-state={
@@ -443,19 +445,18 @@ function EntryForm({
               <label className="sr-only" htmlFor="entry-title">
                 Entry title
               </label>
-              <input
-                id="entry-title"
-                className="title-input"
+              <JournalTitle
                 placeholder={entryTitle('', draft.entry_date)}
                 value={
                   draft.title === entryTitle('', draft.entry_date)
                     ? ''
                     : draft.title
                 }
-                maxLength={200}
                 disabled={!ready}
-                onChange={(e) => patch({ title: e.target.value })}
+                onChange={(title) => patch({ title })}
               />
+            </div>
+            <div className="editor-music-row">
               <WritingMusic
                 value={persistentMusicEnabled ? draft.music : undefined}
                 disabled={!ready}
@@ -541,10 +542,7 @@ function EntryForm({
             </output>
           </div>
         </section>
-        <EntryDetails
-          open={!richEditorEnabled || detailsOpen}
-          onClose={() => setDetailsOpen(false)}
-        >
+        <EntryDetails open={detailsOpen} onClose={() => setDetailsOpen(false)}>
           {richEditorEnabled && (
             <button
               className="button mobile-details-save"

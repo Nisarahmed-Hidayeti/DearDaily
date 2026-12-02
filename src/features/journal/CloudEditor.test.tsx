@@ -59,6 +59,10 @@ describe('real editor presentation', () => {
   })
   it('saves privately and requires confirmation for publishing and unpublishing', async () => {
     editor()
+    await userEvent.click(screen.getByRole('button', { name: /exit focus/i }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Share & details' }),
+    )
     expect(screen.getByRole('button', { name: 'Publish story' })).toBeDisabled()
     await userEvent.type(screen.getByLabelText('Entry title'), 'My first page')
     await userEvent.type(screen.getByLabelText('Journal body'), 'Private words')
@@ -73,6 +77,9 @@ describe('real editor presentation', () => {
       'Publish this snapshot with only',
     )
     await userEvent.click(screen.getByRole('button', { name: 'Publish now' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Share & details' }),
+    )
     await screen.findByRole('button', { name: 'Unpublish story' })
     expect(publishStory).toHaveBeenCalledWith(
       {},
