@@ -169,6 +169,20 @@ export async function removePublicProfile(
   if (error || (await myProfile(client)))
     throw new Error('Profile removal not confirmed. Reload before retrying.')
 }
+
+/** Explicitly restore the current owner's byline on one existing public story. */
+export async function restoreStoryByline(
+  client: SupabaseClient,
+  storyId: string,
+): Promise<string> {
+  const { data, error } = await client.rpc('restore_my_public_story_byline', {
+    story: storyId,
+  })
+  if (error || typeof data !== 'string' || !data)
+    throw new Error('Byline restoration was not confirmed')
+  return data
+}
+
 export async function storyPage(
   client: SupabaseClient,
   options: {
