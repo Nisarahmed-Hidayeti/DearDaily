@@ -369,3 +369,11 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - **Automated verification:** `npm run typecheck`, `npm run lint`, `npm run build`, and `npm test` pass (86 files, 354 tests). Explore and text/cover card regressions are covered.
 - **Release verification:** PR #133 merged as `810571d7bc8c9ed41fc6172ce79c657a01fb9035`. Netlify's PR preview check passed. On 2026-12-01, `https://deardaily.blog/explore` returned HTTP 200; browser verification showed the new single feed, topic filters, real public stories, and mobile navigation. The delivered HTML referenced `/assets/index-BEx_b2Dr.js`.
 - **Rollback:** revert PR #133 through a normal PR. No database or infrastructure changes.
+
+## Public profile and mobile texture follow-up (2026-12-02)
+
+- Removed the redundant “Back to Explore” link from public profiles. Published stories now expand by default unless the profile has explicitly saved the collapsed preference.
+- Reduced the workspace paper-dot mix from 12% to 10%; phone-sized writing pages use 5%. Existing appearance controls and themes remain in effect. No database or infrastructure changes.
+- Regression coverage verifies the default-open state, the saved collapsed preference, and removal of the Explore link. Typecheck, lint, build, and the full test suite pass locally (86 files, 355 tests).
+- **Release status:** local implementation only; PR, preview, merge, and deardaily.blog verification pending.
+- **Rollback:** revert this scoped change through the normal PR workflow.

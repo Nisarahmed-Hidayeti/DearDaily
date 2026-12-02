@@ -489,6 +489,13 @@
 [data-writing-texture='paper'] .studio-shell[data-writing='true'] .studio-main {
   --paper-dot: color-mix(in srgb, var(--muted) 7%, transparent);
 }
+@media (max-width: 700px) {
+  [data-writing-texture='paper']
+    .studio-shell[data-writing='true']
+    .studio-main {
+    --paper-dot: color-mix(in srgb, var(--muted) 5%, transparent);
+  }
+}
 @media (forced-colors: active) {
   [data-writing-texture='paper'] .studio-main {
     background-image: none;
