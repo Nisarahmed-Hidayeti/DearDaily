@@ -46,7 +46,7 @@ select set_config('request.jwt.claims','{"sub":"44000000-0000-0000-0000-00000000
 select lives_ok($$insert into public.public_profiles(username,display_name,visible) values('writer_two','Writer Two',true)$$,'second owner creates visible profile');
 select throws_ok($$select public.restore_my_public_story_byline('54000000-0000-0000-0000-000000000002'::uuid)$$,'22023',null,'another account cannot restore a story byline');
 select is((public.restore_my_anonymous_story_bylines()->>'restored')::int,0,'bulk action cannot change another account’s stories');
-select set local role anon;
+set local role anon;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
 select throws_ok($$select public.restore_my_public_story_byline('54000000-0000-0000-0000-000000000003'::uuid)$$,'42501',null,'signed-out visitors cannot restore a byline');
 select throws_ok($$select public.restore_my_anonymous_story_bylines()$$,'42501',null,'signed-out visitors cannot restore bylines');
