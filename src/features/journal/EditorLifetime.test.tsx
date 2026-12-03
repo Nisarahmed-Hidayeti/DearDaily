@@ -50,8 +50,7 @@ it(
     expect(
       screen.getByRole('dialog', { name: 'Make this page yours' }),
     ).toBeVisible()
-    await userEvent.keyboard('{Control>}s{/Control}')
-    await waitFor(() => expect(saveEntry).toHaveBeenCalled())
+    await waitFor(() => expect(saveEntry).toHaveBeenCalled(), { timeout: 2500 })
     const savedId = vi.mocked(saveEntry).mock.calls.at(-1)![2]
     await act(async () => navigate('/app/write/' + savedId))
     expect(
@@ -72,8 +71,9 @@ it(
       screen.getByLabelText('Entry title'),
       'A genuinely new page',
     )
-    await userEvent.keyboard('{Control>}s{/Control}')
-    await waitFor(() => expect(saveEntry).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(saveEntry).toHaveBeenCalledTimes(2), {
+      timeout: 2500,
+    })
     expect(vi.mocked(saveEntry).mock.calls[1][2]).not.toBe(savedId)
     expect(vi.mocked(saveEntry).mock.calls[1][4]).toBeNull()
   },

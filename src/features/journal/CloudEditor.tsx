@@ -8,7 +8,7 @@ import { uploadEntryPhoto } from './entryPhotoUpload'
 import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
 import { entryIcon } from '../rich-editor/emojis'
-import { EntryDetails } from './EntryDetails'
+import { EntryDetails, DetailsTrigger } from './EntryDetails'
 import {
   proposedPublicationPlan,
   defaultPublicationPlan,
@@ -103,21 +103,6 @@ function EntryForm({
     deleteDeviceDraft(importedDeviceDraft.current)
     importedDeviceDraft.current = null
   }, [row])
-  useEffect(() => {
-    const shortcut = (event: KeyboardEvent) => {
-      if (
-        (event.ctrlKey || event.metaKey) &&
-        !event.altKey &&
-        event.key.toLowerCase() === 's'
-      ) {
-        event.preventDefault()
-        if (!event.repeat && !event.isComposing && ready && !busy && dirty)
-          void state.save()
-      }
-    }
-    window.addEventListener('keydown', shortcut)
-    return () => window.removeEventListener('keydown', shortcut)
-  }, [state, ready, busy, dirty])
   const { appearance } = useAppearance()
   const font = appearance.font
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -244,6 +229,9 @@ function EntryForm({
   } catch {
     invalidPublicTags = true
   }
+  const detailsTrigger = (
+    <DetailsTrigger open={detailsOpen} onToggle={toggleDetails} />
+  )
   return (
     <div
       className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${detailsOpen ? 'details-open' : ''}`}
@@ -255,16 +243,6 @@ function EntryForm({
         <Link to="/app/journal" className="writer-breadcrumb">
           Journal <span>/</span> <span>Private page</span>
         </Link>
-        <div className="row writer-topbar-actions">
-          <button
-            className="quiet"
-            aria-label="Details & share"
-            aria-expanded={detailsOpen}
-            onClick={toggleDetails}
-          >
-            Details &amp; share
-          </button>
-        </div>
       </header>
       {!online && dirty && (
         <p className="draft-notice" role="status">
@@ -392,6 +370,7 @@ function EntryForm({
                 }
               >
                 <RichWriter
+                  footerAction={detailsTrigger}
                   onUpload={
                     mediaEnabled && client
                       ? (file) =>
@@ -423,6 +402,9 @@ function EntryForm({
                 disabled={!ready}
                 onChange={(e) => patch({ body: e.target.value })}
               />
+            )}
+            {!richEditorEnabled && (
+              <div className="writer-bottom-controls">{detailsTrigger}</div>
             )}
           </div>
           {voiceNotesEnabled && (

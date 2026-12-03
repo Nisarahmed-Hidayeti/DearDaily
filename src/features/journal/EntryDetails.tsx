@@ -112,3 +112,41 @@ function DetailsPages({
     </>
   )
 }
+
+export function DetailsTrigger({
+  open,
+  onToggle,
+}: {
+  open: boolean
+  onToggle: () => void
+}) {
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.isComposing ||
+        event.key.toLowerCase() !== 's'
+      )
+        return
+      event.preventDefault()
+      if (!event.repeat && !open && !document.querySelector('dialog[open]'))
+        onToggle()
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [open, onToggle])
+
+  return (
+    <button
+      type="button"
+      className="quiet writer-details-trigger"
+      aria-expanded={open}
+      aria-keyshortcuts="Control+s Meta+s"
+      onClick={onToggle}
+    >
+      Details &amp; share
+    </button>
+  )
+}
