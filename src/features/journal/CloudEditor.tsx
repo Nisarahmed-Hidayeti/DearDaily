@@ -8,7 +8,11 @@ import { uploadEntryPhoto } from './entryPhotoUpload'
 import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
 import { entryIcon } from '../rich-editor/emojis'
-import { EntryDetails, DetailsTrigger } from './EntryDetails'
+import {
+  EntryDetails,
+  DetailsTrigger,
+  useSuppressSavePage,
+} from './EntryDetails'
 import {
   proposedPublicationPlan,
   defaultPublicationPlan,
@@ -103,6 +107,7 @@ function EntryForm({
     deleteDeviceDraft(importedDeviceDraft.current)
     importedDeviceDraft.current = null
   }, [row])
+  useSuppressSavePage()
   const { appearance } = useAppearance()
   const font = appearance.font
   const [detailsOpen, setDetailsOpen] = useState(false)

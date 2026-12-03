@@ -435,3 +435,11 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 
 - Details & share sits beside Import / export in the guest and account editors. The footer scrolls with the writing, and Ctrl/Cmd+S opens the existing share panel.
 - Local Chromium verified long-entry footer alignment, import/export disclosure and share panel access at 320, 390, 430 and 1280 px across four palettes. Typecheck, lint and 17 focused editor tests passed.
+
+### Launch stability gate
+
+- Password reset feedback PR #148 merged as `d3e6718`. The live JavaScript contains the new specific feedback. End-to-end email delivery and password change still need a disposable hosted account.
+- Write no longer opens sharing on Ctrl/Cmd+S. The shortcut suppresses the browser Save Page action and leaves background saving in charge. Authentication selects Turnstile's compact widget when the rendered form has less than 300 px available.
+- The first cloud-save handoff writes replacement recovery data before retiring the prior checkpoint. A versioned checkpoint and the new URL are used only after the write is confirmed. The quota regression uses synthetic text.
+- Public registration remains closed. PR #139 requires a verified production backup and isolated restore, then a hosted migration check and disposable consent tests. Do not infer legacy byline consent.
+- Open release gates include existing cloud entry offline relaunch, historical status migration without invalidating recovery, hosted privacy and media lifecycle, deletion fulfillment, media accounting, Android physical-device acceptance, and story-specific HTTP status and social metadata. See PRODUCTION_RELEASE_STATUS.md for the owner backup and Android handoff.

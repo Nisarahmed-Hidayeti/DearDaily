@@ -42,14 +42,14 @@ function editor() {
   )
 }
 describe('real editor presentation', () => {
-  it('Ctrl+S opens Details & share and writing still saves automatically', async () => {
+  it('keeps sharing closed on Ctrl+S while writing saves automatically', async () => {
     editor()
     await userEvent.type(screen.getByLabelText('Entry title'), 'Shortcut page')
     await userEvent.type(screen.getByLabelText('Journal body'), 'Latest words')
     await userEvent.keyboard('{Control>}s{/Control}')
     expect(
       screen.getByRole('button', { name: 'Details & share' }),
-    ).toHaveAttribute('aria-expanded', 'true')
+    ).toHaveAttribute('aria-expanded', 'false')
     await waitFor(
       () =>
         expect(saveEntry).toHaveBeenCalledWith(

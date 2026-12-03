@@ -10,7 +10,11 @@ import { getDeviceDraft, saveDeviceDraft } from './localDrafts'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { authConfig } from '../../lib/supabase/client'
 import { useAppearance } from '../appearance/AppearanceProvider'
-import { EntryDetails, DetailsTrigger } from './EntryDetails'
+import {
+  EntryDetails,
+  DetailsTrigger,
+  useSuppressSavePage,
+} from './EntryDetails'
 import { MoodPicker } from './MoodPicker'
 import { journalCategories } from './entryMetadata'
 import { richEditorEnabled } from '../rich-editor/config'
@@ -55,6 +59,7 @@ export default function Editor() {
   const { title, body, mood, tags } = draft
   const [tag, setTag] = useState('')
   const [detailsOpen, setDetailsOpen] = useState(false)
+  useSuppressSavePage()
   const { appearance } = useAppearance()
   const [reviewPublic, setReviewPublic] = useState(false)
   const [publishGate, setPublishGate] = useState(false)
