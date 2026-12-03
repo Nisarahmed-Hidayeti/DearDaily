@@ -1,6 +1,6 @@
 import { WritingMusic } from '../music/WritingMusic'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { LockKeyhole, Feather, X } from 'lucide-react'
+import { Feather, X } from 'lucide-react'
 import { formatLocalDate } from '../../lib/dates'
 import { Modal, LoadingState } from '../../components/Shared'
 import { downloadPublicStory } from './publicExport'
@@ -194,19 +194,17 @@ export default function Editor() {
           </button>
         </div>
       </header>
-      <p className="draft-notice" role="status">
-        <LockKeyhole size={14} />
-        <span>Private on this device</span>
-        <span className="device-save-status">
-          {saveStatus === 'editing'
-            ? 'Saving…'
-            : saveStatus === 'saved'
-              ? hasDraftContent || routeId
+      {(hasDraftContent || routeId) && (
+        <p className="draft-notice" role="status">
+          <span className="device-save-status">
+            {saveStatus === 'editing'
+              ? 'Saving…'
+              : saveStatus === 'saved'
                 ? 'Saved'
-                : 'Saves as you type'
-              : 'Could not save here'}
-        </span>
-      </p>
+                : 'Could not save here'}
+          </span>
+        </p>
+      )}
       <div className="editor-layout">
         <section className="writing-paper">
           {!richEditorEnabled && (

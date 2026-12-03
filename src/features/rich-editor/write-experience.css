@@ -526,3 +526,10 @@
       color 160ms ease;
   }
 }
+
+@media (min-width: 1101px) {
+  .editor-page .editor-title-row .story-youtube-toggle {
+    width: clamp(80px, 6vw, 104px);
+    font-size: 1.15rem;
+  }
+}
