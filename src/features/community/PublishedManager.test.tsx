@@ -7,7 +7,7 @@ import PublishedManager from './PublishedManager'
 const mocks = vi.hoisted(() => ({
   listOwnStoryIds: vi.fn(),
   myProfile: vi.fn(),
-  restoreAllStoryBylines: vi.fn(),
+  restoreStoryByline: vi.fn(),
   client: null as unknown,
   session: null as unknown,
 }))
@@ -22,7 +22,7 @@ vi.mock('./communityApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./communityApi')>()),
   listOwnStoryIds: mocks.listOwnStoryIds,
   myProfile: mocks.myProfile,
-  restoreAllStoryBylines: mocks.restoreAllStoryBylines,
+  restoreStoryByline: mocks.restoreStoryByline,
 }))
 
 const stories = [
@@ -62,10 +62,7 @@ function openManager(visible: boolean) {
     visible,
     joined_month: null,
   })
-  mocks.restoreAllStoryBylines.mockResolvedValue({
-    username: 'writer_test',
-    restored: 1,
-  })
+  mocks.restoreStoryByline.mockResolvedValue('writer_test')
   render(
     <MemoryRouter>
       <PublishedManager />
@@ -74,30 +71,26 @@ function openManager(visible: boolean) {
 }
 
 describe('published story byline recovery', () => {
-  it('requires confirmation before restoring every anonymous public story', async () => {
+  it('restores only the story explicitly confirmed by the owner', async () => {
     const user = userEvent.setup()
     openManager(true)
-
     await screen.findByText('Legacy anonymous story')
-    await user.click(
-      screen.getByRole('button', {
+    await user.click(screen.getByRole('button', { name: 'Restore byline' }))
+    expect(mocks.restoreStoryByline).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Confirm byline' }))
+    await waitFor(() =>
+      expect(mocks.restoreStoryByline).toHaveBeenCalledWith(
+        mocks.client,
+        'legacy-anonymous',
+      ),
+    )
+    expect(
+      screen.queryByRole('button', {
         name: 'Restore bylines to all anonymous stories',
       }),
-    )
+    ).not.toBeInTheDocument()
     expect(
-      screen.getByText(/current public profile name on every anonymous story/i),
-    ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Restore all bylines' }))
-
-    await waitFor(() =>
-      expect(mocks.restoreAllStoryBylines).toHaveBeenCalledOnce(),
-    )
-    expect(
-      await screen.findByText('Your name now appears on 1 public story.'),
-    ).toBeInTheDocument()
-    expect(screen.queryByText('Anonymous writer')).not.toBeInTheDocument()
-    expect(
-      screen.getByText('Legacy anonymous story').parentElement?.parentElement,
+      screen.getByText('Legacy anonymous story').parentElement,
     ).toHaveTextContent('@writer_test')
   })
 

@@ -97,7 +97,7 @@ begin
     raise exception 'Sign in required' using errcode='42501';
   end if;
   select username into current_username from public.public_profiles
-    where user_id=auth.uid() and visible;
+    where user_id=auth.uid() and visible for share;
   if current_username is null then
     raise exception 'Enable your public profile before restoring a byline' using errcode='42501';
   end if;
@@ -111,26 +111,3 @@ begin
 end; $$;
 revoke all on function public.restore_my_public_story_byline(uuid) from public,anon,authenticated;
 grant execute on function public.restore_my_public_story_byline(uuid) to authenticated;
-
--- Legacy stories may already have lost their former byline before this
--- migration existed. Restore all of the owner's anonymous public copies only
--- after an explicit owner action in Published Stories.
-create function public.restore_my_anonymous_story_bylines() returns jsonb
-language plpgsql security definer set search_path='' as $$
-declare current_username text; restored_count integer;
-begin
-  if auth.uid() is null then
-    raise exception 'Sign in required' using errcode='42501';
-  end if;
-  select username into current_username from public.public_profiles
-    where user_id=auth.uid() and visible for share;
-  if current_username is null then
-    raise exception 'Enable your public profile before restoring bylines' using errcode='42501';
-  end if;
-  update public.public_stories set public_username=current_username
-    where user_id=auth.uid() and public_username is null;
-  get diagnostics restored_count = row_count;
-  return jsonb_build_object('username',current_username,'restored',restored_count);
-end; $$;
-revoke all on function public.restore_my_anonymous_story_bylines() from public,anon,authenticated;
-grant execute on function public.restore_my_anonymous_story_bylines() to authenticated;
