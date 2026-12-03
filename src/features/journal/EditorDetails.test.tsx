@@ -76,7 +76,11 @@ function show() {
 }
 it('reviews editable public choices once without changing private metadata or historical dates', async () => {
   show()
-  await screen.findByText('Saved to your private account')
+  await screen.findByRole(
+    'textbox',
+    { name: 'Journal body' },
+    { timeout: 4000 },
+  )
   const editor = await screen.findByRole(
     'textbox',
     { name: 'Journal body' },
@@ -121,7 +125,11 @@ it('uses the journal category and tags directly in the public copy', async () =>
     writing_document: documentFromText(fixture.body),
   })
   show()
-  await screen.findByText('Saved to your private account')
+  await screen.findByRole(
+    'textbox',
+    { name: 'Journal body' },
+    { timeout: 4000 },
+  )
   await userEvent.click(screen.getByRole('button', { name: /Details & share/ }))
   expect(screen.queryByLabelText('Public category')).toBeNull()
   expect(screen.queryByLabelText('Public tags')).toBeNull()
@@ -171,7 +179,11 @@ it('opens a compact mobile sheet, respects available keyboard space and returns 
   })
   try {
     show()
-    await screen.findByText('Saved to your private account')
+    await screen.findByRole(
+      'textbox',
+      { name: 'Journal body' },
+      { timeout: 4000 },
+    )
     const editor = await screen.findByRole(
       'textbox',
       { name: 'Journal body' },
@@ -217,7 +229,11 @@ it('retains legacy explicit public choices privately without copying private tag
   }
   vi.mocked(readStories).mockResolvedValue([snapshot])
   show()
-  await screen.findByText('Saved to your private account')
+  await screen.findByRole(
+    'textbox',
+    { name: 'Journal body' },
+    { timeout: 4000 },
+  )
   await userEvent.click(screen.getByRole('button', { name: /Details & share/ }))
   await waitFor(() => expect(saveEntry).toHaveBeenCalled(), { timeout: 4000 })
   await userEvent.click(
@@ -236,7 +252,11 @@ it('retains legacy explicit public choices privately without copying private tag
 it('preserves legacy plaintext when adding and removing a page icon', async () => {
   vi.mocked(loadEntry).mockResolvedValue({ ...fixture, writing_document: null })
   show()
-  await screen.findByText('Saved to your private account')
+  await screen.findByRole(
+    'textbox',
+    { name: 'Journal body' },
+    { timeout: 4000 },
+  )
   const editor = await screen.findByRole(
     'textbox',
     { name: 'Journal body' },
@@ -261,7 +281,11 @@ it('preserves legacy plaintext when adding and removing a page icon', async () =
 it('keeps the writing page free of focus controls while preserving old preferences', async () => {
   localStorage.setItem('deardaily.writing-focus', 'true')
   show()
-  await screen.findByText('Saved to your private account')
+  await screen.findByRole(
+    'textbox',
+    { name: 'Journal body' },
+    { timeout: 4000 },
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
   expect(document.querySelector('.editor-page')).not.toHaveClass('writer-focus')
   expect(localStorage.getItem('deardaily.writing-focus')).toBe('true')

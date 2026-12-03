@@ -51,6 +51,7 @@ export default function Editor() {
     () => getDeviceDraft(routeId ?? id) ?? newDraft(),
   )
   const latestDraft = useRef(draft)
+  const persistedDraft = useRef(draft)
   const { title, body, mood, tags } = draft
   const [tag, setTag] = useState('')
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -59,31 +60,43 @@ export default function Editor() {
   const [publishGate, setPublishGate] = useState(false)
   const signupAvailable =
     authConfig?.allowSignup === true && !!authConfig.captchaSiteKey
-  const [saveStatus, setSaveStatus] = useState<
-    'editing' | 'saved' | 'unavailable'
-  >('saved')
+  const [storageUnavailable, setStorageUnavailable] = useState(false)
   const hasDraftContent = hasMeaningfulDraft(draft)
   useEffect(() => {
     if (!hasDraftContent && !routeId) return
     const timer = window.setTimeout(() => {
-      if (saveDeviceDraft(draft, id)) {
-        setSaveStatus('saved')
+      if (persistedDraft.current === draft || saveDeviceDraft(draft, id)) {
+        persistedDraft.current = draft
+        setStorageUnavailable(false)
         if (!routeId) navigate(`/app/write/${id}`, { replace: true })
-      } else setSaveStatus('unavailable')
+      } else setStorageUnavailable(true)
     }, 900)
     return () => window.clearTimeout(timer)
   }, [draft, hasDraftContent, id, navigate, routeId])
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const checkpoint = () => {
       const current = latestDraft.current
-      if (hasMeaningfulDraft(current) || routeId) saveDeviceDraft(current, id)
-    },
-    [id, routeId],
-  )
+      if (
+        persistedDraft.current !== current &&
+        (hasMeaningfulDraft(current) || routeId) &&
+        saveDeviceDraft(current, id)
+      )
+        persistedDraft.current = current
+    }
+    const whenHidden = () => {
+      if (document.visibilityState === 'hidden') checkpoint()
+    }
+    window.addEventListener('pagehide', checkpoint)
+    document.addEventListener('visibilitychange', whenHidden)
+    return () => {
+      window.removeEventListener('pagehide', checkpoint)
+      document.removeEventListener('visibilitychange', whenHidden)
+      checkpoint()
+    }
+  }, [id, routeId])
   const changeDraft = (updates: Partial<typeof draft>) => {
     const next = { ...latestDraft.current, ...updates }
     latestDraft.current = next
-    setSaveStatus('editing')
     setDraft(next)
   }
   const count = body.trim() ? body.trim().split(/\s+/).length : 0
@@ -194,15 +207,10 @@ export default function Editor() {
           </button>
         </div>
       </header>
-      {(hasDraftContent || routeId) && (
-        <p className="draft-notice" role="status">
-          <span className="device-save-status">
-            {saveStatus === 'editing'
-              ? 'Saving…'
-              : saveStatus === 'saved'
-                ? 'Saved'
-                : 'Could not save here'}
-          </span>
+      {storageUnavailable && (
+        <p className="draft-notice" role="alert">
+          This browser could not store your changes. Export your entry before
+          leaving.
         </p>
       )}
       <div className="editor-layout">

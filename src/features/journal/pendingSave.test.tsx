@@ -1,8 +1,12 @@
 import { act, renderHook } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { useJournalEntry } from './useJournalEntry'
 import { saveEntry, type JournalEntry } from './journalApi'
 const client = {}
+afterEach(() => {
+  localStorage.clear()
+  vi.restoreAllMocks()
+})
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({ client, session: { user: { id: 'synthetic' } } }),
 }))
@@ -69,5 +73,25 @@ it('keeps offline changes local and resumes cloud saving on reconnect', async ()
   })
   expect(saveEntry).toHaveBeenCalledOnce()
   expect(result.current.row?.title).toBe('Synthetic offline writing')
+  expect(result.current.row?.status).toBe('saved')
   expect(result.current.dirty).toBe(false)
+})
+
+it('restores a private local checkpoint when reopening before cloud sync', async () => {
+  vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+  const first = renderHook(() => useJournalEntry())
+  act(() =>
+    first.result.current.setDraft((draft) => ({
+      ...draft,
+      body: 'Synthetic writing before close',
+    })),
+  )
+  first.unmount()
+  const reopened = renderHook(() => useJournalEntry())
+  await act(async () => {})
+  expect(reopened.result.current.draft.body).toBe(
+    'Synthetic writing before close',
+  )
+  expect(reopened.result.current.recovery).toBeNull()
+  expect(reopened.result.current.published).toBe(false)
 })

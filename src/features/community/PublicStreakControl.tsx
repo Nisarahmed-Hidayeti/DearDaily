@@ -59,7 +59,7 @@ export default function PublicStreakControl({
           : `Shared snapshot: ${streak} ${streak === 1 ? 'day' : 'days'}.`}
       </p>
       {!saved && (
-        <p>Save your profile before sharing a streak.</p>
+        <p>Set up your public profile before sharing a streak.</p>
       )}
       <div className="account-actions">
         <button

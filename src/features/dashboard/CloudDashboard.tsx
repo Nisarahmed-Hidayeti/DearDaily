@@ -136,7 +136,7 @@ export default function CloudDashboard({
           {!!deviceDrafts.length && (
             <section className="panel recent device-drafts">
               <div className="row spread">
-                <h2>Saved on this device</h2>
+                <h2>Journal entries on this device</h2>
                 <span className="badge">Device only</span>
               </div>
               <div className="journal-gallery">
@@ -148,7 +148,7 @@ export default function CloudDashboard({
                   >
                     <div>
                       <span className="tiny muted">
-                        Saved {new Date(draft.updated_at).toLocaleString()}
+                        {new Date(draft.updated_at).toLocaleString()}
                       </span>
                       <h3>{entryTitle(draft.title, draft.entry_date)}</h3>
                       <p>
@@ -262,9 +262,7 @@ export default function CloudDashboard({
                       )}
                     </div>
                     <div>
-                      <span className="tiny muted">
-                        {r.entry_date} · {r.status}
-                      </span>
+                      <span className="tiny muted">{r.entry_date}</span>
                       <h3>
                         {entryIcon(r.writing_document, r.page_icon) && (
                           <span>
