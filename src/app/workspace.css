@@ -312,6 +312,21 @@
   .studio-mobile-header .logo {
     font-size: 21px;
   }
+  .studio-writing-breadcrumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 52vw;
+    color: var(--muted);
+    font-size: 10px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .studio-writing-breadcrumb:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 2px;
+  }
   .studio-mobile-tabs {
     position: fixed;
     z-index: 60;

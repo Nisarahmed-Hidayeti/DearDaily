@@ -629,7 +629,7 @@ function EntryForm({
           )}
           <div className="save-panel">
             <button
-              className="button secondary"
+              className="button secondary publication-action"
               disabled={
                 !row || busy || dirty || !draft.body.trim() || invalidPublicTags
               }

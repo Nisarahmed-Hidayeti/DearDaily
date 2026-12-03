@@ -409,3 +409,12 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - **Tests:** Updated guest, signed-in, details, appearance, and formatting regressions to assert the simplified UI and preserved autosave. `npm run typecheck`, `npm run lint`, `npm run build`, `npm test -- --maxWorkers=2` (88 files, 369 tests), and `git diff --check` pass locally.
 - **Scope:** No database, media, publication API, account, or production data changes. On 2026-12-03, `https://deardaily.blog/app/write` served `index-UzZMYCnP.css` and `index-DybCU-mq.js`; the delivered JavaScript includes “Details & share” and omits “Save now”, “Save entry”, “Page options”, and “Enter focus mode”. Static production delivery is verified. Rendered browser interactions, keyboard behavior, and viewport layout remain unverified because no browser executable is available in this checkout.
 - **Rollback:** Revert this scoped PR through the normal workflow; no data rollback is needed.
+
+## Mobile writing header and publish sheet (2026-12-03)
+
+- **Confirmed root cause:** A stale mobile CSS rule hid the first button in the Details & share sheet. After the prior toolbar cleanup removed the old Save button, Publish story became the first button and was hidden on phones.
+- **Implemented:** Removed the stale hide behavior and gave the real publish action a named class, visible sticky treatment, and a touch-sized target. Refined the sheet's width, spacing, header, and scroll height. Reduced the date-title size on mobile and placed “Journal / Private page” in the top-right of the same mobile header row as the DearDaily logo.
+- **Regression coverage:** The mobile details test asserts the publish action is present and enabled; the shell test verifies the top-header breadcrumb. Focused Shell and EditorDetails tests pass (14 tests). Typecheck, lint, build, and `git diff --check` pass.
+- **Full suite note:** Local full-suite runs each reported one unrelated failure in tests outside the changed features (EditorLifetime timeout, a legacy EditorDetails timeout, then WorkspaceSearch's JSDOM dialog-open behavior). The latter also fails when run alone; the WorkspaceSearch implementation and test were not changed. CI is the release gate for this issue.
+- **Release status:** Not yet released; PR and hosted verification pending.
+- **Scope / rollback:** No database, user content, account, publication, or infrastructure changes. Revert this scoped UI change through a normal PR; no data rollback is needed.

@@ -422,9 +422,13 @@
   .editor-page .editor-canvas .title-input,
   .editor-page.notion-editor .editor-canvas .title-input {
     padding-bottom: 6px;
-    font-size: clamp(25px, 8.4vw, 35px);
+    font-size: clamp(23px, 7.2vw, 30px);
     line-height: 1.08;
     letter-spacing: -0.04em;
+  }
+
+  .editor-page .writer-breadcrumb {
+    display: none;
   }
 
   .editor-page .editor-music-row {
@@ -510,7 +514,7 @@
 
   .editor-page .editor-canvas .title-input,
   .editor-page.notion-editor .editor-canvas .title-input {
-    font-size: 33px;
+    font-size: clamp(22px, 7.2vw, 27px);
   }
 }
 
