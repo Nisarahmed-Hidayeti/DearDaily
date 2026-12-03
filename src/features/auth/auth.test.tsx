@@ -143,18 +143,21 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
   })
   it('does not advertise closed registration from the sign-in page', async () => {
     form('sign-in')
-    await waitFor(() => expect(screen.getByLabelText('Email address')).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByLabelText('Email address')).toBeEnabled(),
+    )
     expect(screen.queryByRole('link', { name: 'Create an account' })).toBeNull()
   })
   it('keeps the account link when signup and CAPTCHA are enabled', async () => {
     flags.allowSignup = true
     flags.captchaSiteKey = 'synthetic-site-key'
     form('sign-in')
-    await waitFor(() => expect(screen.getByLabelText('Email address')).toBeEnabled())
-    expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute(
-      'href',
-      '/auth/sign-up',
+    await waitFor(() =>
+      expect(screen.getByLabelText('Email address')).toBeEnabled(),
     )
+    expect(
+      screen.getByRole('link', { name: 'Create an account' }),
+    ).toHaveAttribute('href', '/auth/sign-up')
   })
   it('submits credentials to the SDK and navigates on success', async () => {
     const mock = form('sign-in')
@@ -304,6 +307,38 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
     expect(screen.getByRole('status')).toHaveTextContent(
       'Your password was updated',
     )
+  })
+  it.each([
+    ['same_password', /different from your current password/],
+    ['weak_password', /stronger, unique password/],
+    ['session_expired', /recovery session expired/],
+  ])('gives actionable reset feedback for %s', async (code, message) => {
+    const mock = form('reset-password', mockClient(sessionA))
+    vi.mocked(mock.auth.updateUser).mockResolvedValueOnce({
+      data: { user: null },
+      error: { code, message: 'provider details must stay private' },
+    })
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Restoring your session…'),
+      ).not.toBeInTheDocument(),
+    )
+    mock.emit('PASSWORD_RECOVERY', sessionA)
+    await userEvent.type(
+      screen.getByLabelText('New password'),
+      'new-example-password',
+    )
+    await userEvent.type(
+      screen.getByLabelText('Confirm password'),
+      'new-example-password',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Update password' }),
+    )
+    expect(screen.getByText(message)).toBeVisible()
+    expect(
+      screen.queryByText('provider details must stay private'),
+    ).not.toBeInTheDocument()
   })
   it('does not unlock password changes for an invalid recovery code', async () => {
     const mock = form('reset-password')
