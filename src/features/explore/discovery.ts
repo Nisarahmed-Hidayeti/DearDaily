@@ -40,46 +40,48 @@ function diversify(
   stories: StoryDiscoveryCandidate[],
   seed: string,
 ): StoryDiscoveryCandidate[] {
-  const remaining = [...stories]
   const authorCounts = new Map<string, number>()
   const recentTopics: string[] = []
   const recentAgeBands: number[] = []
   const newestTime = Math.max(
-    ...remaining
+    ...stories
       .map((story) => Date.parse(story.published_at))
       .filter(Number.isFinite),
     0,
   )
+  // These inputs stay fixed while only the diversity penalties change.
+  const remaining = stories.map((story) => ({
+    story,
+    author: story.public_username?.toLocaleLowerCase() || 'anonymous',
+    topic: topicOf(story),
+    band: ageBand(story, newestTime),
+    random: randomValue(seed, story.id),
+  }))
   const ordered: StoryDiscoveryCandidate[] = []
 
   while (remaining.length) {
     let bestIndex = 0
     let bestScore = Number.NEGATIVE_INFINITY
     for (let index = 0; index < remaining.length; index += 1) {
-      const story = remaining[index]
-      const author = story.public_username?.toLocaleLowerCase() || 'anonymous'
-      const topic = topicOf(story)
-      const band = ageBand(story, newestTime)
+      const { author, topic, band, random } = remaining[index]
       const authorPenalty = (authorCounts.get(author) ?? 0) * 0.7
       const topicPenalty =
         recentTopics.filter((seen) => seen === topic).length * 0.24
       const agePenalty =
         recentAgeBands.filter((seen) => seen === band).length * 0.2
-      const score =
-        randomValue(seed, story.id) - authorPenalty - topicPenalty - agePenalty
+      const score = random - authorPenalty - topicPenalty - agePenalty
       if (score > bestScore) {
         bestIndex = index
         bestScore = score
       }
     }
     const [chosen] = remaining.splice(bestIndex, 1)
-    const author = chosen.public_username?.toLocaleLowerCase() || 'anonymous'
-    authorCounts.set(author, (authorCounts.get(author) ?? 0) + 1)
-    recentTopics.unshift(topicOf(chosen))
+    authorCounts.set(chosen.author, (authorCounts.get(chosen.author) ?? 0) + 1)
+    recentTopics.unshift(chosen.topic)
     recentTopics.length = Math.min(recentTopics.length, 4)
-    recentAgeBands.unshift(ageBand(chosen, newestTime))
+    recentAgeBands.unshift(chosen.band)
     recentAgeBands.length = Math.min(recentAgeBands.length, 3)
-    ordered.push(chosen)
+    ordered.push(chosen.story)
   }
   return ordered
 }
