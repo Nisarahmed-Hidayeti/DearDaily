@@ -161,9 +161,8 @@ describe('theme preferences', () => {
       screen.getByLabelText('Journal body'),
       'A private thought',
     )
-    await userEvent.click(screen.getByRole('button', { name: /exit focus/i }))
     await userEvent.click(
-      screen.getByRole('button', { name: 'Share & details' }),
+      screen.getByRole('button', { name: 'Details & share' }),
     )
     await userEvent.type(screen.getByLabelText('Tags'), 'private-tag{enter}')
     await userEvent.click(screen.getByRole('button', { name: /Happy/ }))
@@ -178,6 +177,6 @@ describe('theme preferences', () => {
       mood: 'Happy',
       tags: ['private-tag'],
     })
-    expect(localStorage.length).toBe(3)
+    expect(localStorage.length).toBe(2)
   })
 })

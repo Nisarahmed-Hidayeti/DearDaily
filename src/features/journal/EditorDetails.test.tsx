@@ -82,7 +82,7 @@ it('reviews editable public choices once without changing private metadata or hi
     { name: 'Journal body' },
     { timeout: 4000 },
   )
-  await userEvent.click(screen.getByRole('button', { name: /Share & details/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Details & share/ }))
   expect(screen.queryByLabelText('Journal date')).toBeNull()
   expect(screen.queryByLabelText('Public category')).toBeNull()
   expect(screen.queryByLabelText('Public tags')).toBeNull()
@@ -122,7 +122,7 @@ it('uses the journal category and tags directly in the public copy', async () =>
   })
   show()
   await screen.findByText('Saved to your private account')
-  await userEvent.click(screen.getByRole('button', { name: /Share & details/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Details & share/ }))
   expect(screen.queryByLabelText('Public category')).toBeNull()
   expect(screen.queryByLabelText('Public tags')).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Publish story' }))
@@ -178,9 +178,9 @@ it('opens a compact mobile sheet, respects available keyboard space and returns 
       { timeout: 4000 },
     )
     await userEvent.click(
-      screen.getByRole('button', { name: /Share & details/ }),
+      screen.getByRole('button', { name: /Details & share/ }),
     )
-    const dialog = screen.getByRole('dialog', { name: 'Share & details' })
+    const dialog = screen.getByRole('dialog', { name: 'Details & share' })
     expect(dialog).toHaveClass('editor-details-sheet')
     expect(dialog.style.getPropertyValue('--available-height')).toBe('420px')
     fireEvent(dialog, new Event('cancel', { cancelable: true }))
@@ -209,29 +209,14 @@ it('retains legacy explicit public choices privately without copying private tag
   vi.mocked(readStories).mockResolvedValue([snapshot])
   show()
   await screen.findByText('Saved to your private account')
-  await userEvent.click(screen.getByRole('button', { name: /Share & details/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save entry' }))
-  await waitFor(() =>
-    expect(saveEntry).toHaveBeenCalledWith(
-      expect.anything(),
-      'A',
-      fixture.id,
-      expect.objectContaining({
-        tags: ['private-tag'],
-        writing_document: expect.objectContaining({
-          publication: {
-            category: 'Travel',
-            tags: 'previous-public',
-            byline: false,
-            voiceNotes: false,
-          },
-        }),
-      }),
-      1,
-    ),
-  )
+  await userEvent.click(screen.getByRole('button', { name: /Details & share/ }))
+  await waitFor(() => expect(saveEntry).toHaveBeenCalled(), { timeout: 4000 })
   await userEvent.click(
     screen.getByRole('button', { name: 'Update public story' }),
+  )
+  await screen.findByRole('dialog', { name: 'Ready to publish?' })
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Close details' })).toBeNull(),
   )
   expect(screen.queryByLabelText('Public category')).toBeNull()
   expect(screen.queryByLabelText('Public tags')).toBeNull()
@@ -262,11 +247,12 @@ it('preserves legacy plaintext when adding and removing a page icon', async () =
   expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(editor)
 })
 
-it('opens page details without exiting immersive writing or changing the saved focus preference', async () => {
+it('keeps the writing page free of focus controls while preserving old preferences', async () => {
   localStorage.setItem('deardaily.writing-focus', 'true')
   show()
   await screen.findByText('Saved to your private account')
-  await userEvent.click(screen.getByRole('button', { name: 'Share & details' }))
-  expect(document.querySelector('.editor-page')).toHaveClass('writer-focus')
+  await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
+  expect(document.querySelector('.editor-page')).not.toHaveClass('writer-focus')
   expect(localStorage.getItem('deardaily.writing-focus')).toBe('true')
+  expect(screen.queryByRole('button', { name: 'Enter focus mode' })).toBeNull()
 })

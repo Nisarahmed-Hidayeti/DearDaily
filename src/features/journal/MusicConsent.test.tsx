@@ -48,14 +48,13 @@ vi.mock('./useJournalEntry', () => ({
     }
   },
 }))
-it('exposes music consent in Share & details without publishing automatically', async () => {
+it('exposes music consent in Details & share without publishing automatically', async () => {
   render(
     <MemoryRouter>
       <CloudEditor />
     </MemoryRouter>,
   )
-  await userEvent.click(screen.getByRole('button', { name: /exit focus/i }))
-  await userEvent.click(screen.getByRole('button', { name: 'Share & details' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
   const choice = screen.getByRole('checkbox', { name: 'Include this music' })
   expect(choice).not.toBeChecked()
   await userEvent.click(choice)

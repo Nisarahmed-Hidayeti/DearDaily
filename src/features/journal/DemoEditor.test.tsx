@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -15,8 +15,7 @@ describe('device-only writing experience', () => {
         <DemoEditor />
       </MemoryRouter>,
     )
-    await user.click(screen.getByRole('button', { name: /exit focus/i }))
-    await user.click(screen.getByRole('button', { name: 'Share & details' }))
+    await user.click(screen.getByRole('button', { name: 'Details & share' }))
 
     const moodGroup = screen.getByRole('group', {
       name: 'How are you feeling?',
@@ -44,8 +43,7 @@ describe('device-only writing experience', () => {
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: /exit focus/i }))
-    await user.click(screen.getByRole('button', { name: 'Share & details' }))
+    await user.click(screen.getByRole('button', { name: 'Details & share' }))
 
     await user.type(screen.getByLabelText('Entry title'), 'A quiet day')
     await user.type(
@@ -57,22 +55,18 @@ describe('device-only writing experience', () => {
       screen.getByLabelText('Journal category'),
       'Travel',
     )
-    await user.click(
-      within(document.querySelector('.writer-topbar')!).getByRole('button', {
-        name: 'Save now',
-      }),
-    )
-
-    const drafts = JSON.parse(
-      localStorage.getItem('deardaily.device-drafts.v1') ?? '[]',
-    )
-    expect(drafts).toHaveLength(1)
-    expect(drafts[0]).toMatchObject({
-      title: 'A quiet day',
-      body: 'A real private note.',
-      mood: 'Happy',
-      category: 'Travel',
-      status: 'draft',
+    await waitFor(() => {
+      const pages = JSON.parse(
+        localStorage.getItem('deardaily.device-drafts.v1') ?? '[]',
+      )
+      expect(pages).toHaveLength(1)
+      expect(pages[0]).toMatchObject({
+        title: 'A quiet day',
+        body: 'A real private note.',
+        mood: 'Happy',
+        category: 'Travel',
+        status: 'draft',
+      })
     })
   })
 })

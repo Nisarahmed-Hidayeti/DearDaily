@@ -55,20 +55,26 @@ describe('real editor presentation', () => {
         expect.objectContaining({ body: 'Latest words', status: 'saved' }),
         null,
       ),
+      { timeout: 4000 },
     )
   })
   it('saves privately and requires confirmation for publishing and unpublishing', async () => {
     editor()
-    await userEvent.click(screen.getByRole('button', { name: /exit focus/i }))
     await userEvent.click(
-      screen.getByRole('button', { name: 'Share & details' }),
+      screen.getByRole('button', { name: 'Details & share' }),
     )
     expect(screen.getByRole('button', { name: 'Publish story' })).toBeDisabled()
     await userEvent.type(screen.getByLabelText('Entry title'), 'My first page')
     await userEvent.type(screen.getByLabelText('Journal body'), 'Private words')
-    await userEvent.click(screen.getByRole('button', { name: 'Save entry' }))
     await waitFor(() =>
-      expect(screen.getByText('Saved to your private account')).toBeVisible(),
+      expect(saveEntry).toHaveBeenCalledWith(
+        expect.anything(),
+        'writer-a',
+        expect.any(String),
+        expect.objectContaining({ body: 'Private words' }),
+        null,
+      ),
+      { timeout: 4000 },
     )
     expect(publishStory).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Publish story' }))
@@ -78,7 +84,7 @@ describe('real editor presentation', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Publish now' }))
     await userEvent.click(
-      screen.getByRole('button', { name: 'Share & details' }),
+      screen.getByRole('button', { name: 'Details & share' }),
     )
     await screen.findByRole('button', { name: 'Unpublish story' })
     expect(publishStory).toHaveBeenCalledWith(

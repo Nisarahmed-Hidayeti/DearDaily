@@ -1,5 +1,3 @@
-import type { Appearance } from '../appearance/appearance'
-import { WriterPageOptions } from './WriterPageOptions'
 import { VoiceNotes } from '../audio/VoiceNotes'
 import { AudioReservationEstimate } from '../settings/StorageUsage'
 import { voiceNotesEnabled } from '../audio/audio'
@@ -20,7 +18,6 @@ import {
 import { mediaEnabled, documentAssetIds } from '../media/mediaApi'
 import { useAppearance } from '../appearance/AppearanceProvider'
 import { PageAppearance } from '../rich-editor/PageAppearance'
-import { useWritingFocus } from '../rich-editor/useWritingFocus'
 import { LoadingState } from '../../components/Shared'
 import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useAuth } from '../auth/AuthProvider'
@@ -121,25 +118,10 @@ function EntryForm({
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
   }, [state, ready, busy, dirty])
-  const { focus, setFocus } = useWritingFocus()
-  const {
-    appearance,
-    save: saveAppearance,
-    status: appearanceStatus,
-  } = useAppearance()
-  const [appearanceError, setAppearanceError] = useState('')
-  const savePagePreference = async (next: Partial<Appearance>) => {
-    setAppearanceError('')
-    if (!(await saveAppearance({ ...appearance, ...next }, appearance)))
-      setAppearanceError(
-        'Writing preference not synced. Your words are unchanged. Retry in Appearance settings.',
-      )
-  }
-  const [fontChoice, setFont] = useState<string | null>(null)
-  const font = fontChoice ?? appearance.font
+  const { appearance } = useAppearance()
+  const font = appearance.font
   const [detailsOpen, setDetailsOpen] = useState(false)
-  const [widthChoice, setWidth] = useState<string | null>(null)
-  const width = widthChoice ?? appearance.width
+  const width = appearance.width
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
     const update = () => setOnline(navigator.onLine)
@@ -264,58 +246,25 @@ function EntryForm({
   }
   return (
     <div
-      className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${focus ? 'writer-focus' : ''} ${detailsOpen ? 'details-open' : ''}`}
+      className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${detailsOpen ? 'details-open' : ''}`}
       data-unsaved-writing={dirty || busy}
       data-font={font}
       data-width={width}
     >
       <header className="writer-topbar">
-        <div className="row writer-topbar-actions">
-          <button
-            className="quiet"
-            disabled={!ready || busy}
-            onClick={() => void state.save(true)}
-          >
-            {busy ? 'Saving…' : 'Save now'}
-          </button>
-          <button
-            className="quiet"
-            aria-label="Share & details"
-            aria-expanded={detailsOpen}
-            onClick={toggleDetails}
-          >
-            Details
-          </button>
-          <WriterPageOptions
-            font={font}
-            width={width}
-            saving={appearanceStatus === 'saving'}
-            onChange={(choice) => {
-              if (choice.font) setFont(choice.font)
-              if (choice.width) setWidth(choice.width)
-              void savePagePreference(choice)
-            }}
-          />
-          {!focus && (
-            <button
-              className="quiet focus-toggle"
-              aria-label="Enter focus mode"
-              onClick={() => setFocus(true)}
-            >
-              Focus
-            </button>
-          )}
-          <button
-            className="focus-exit"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setFocus(false)}
-          >
-            Exit focus <kbd>Esc</kbd>
-          </button>
-        </div>
         <Link to="/app/journal" className="writer-breadcrumb">
           Journal <span>/</span> <span>Private page</span>
         </Link>
+        <div className="row writer-topbar-actions">
+          <button
+            className="quiet"
+            aria-label="Details & share"
+            aria-expanded={detailsOpen}
+            onClick={toggleDetails}
+          >
+            Details &amp; share
+          </button>
+        </div>
       </header>
       <p
         className="draft-notice"
@@ -376,7 +325,6 @@ function EntryForm({
           </button>
         </div>
       )}
-      {appearanceError && <p role="alert">{appearanceError}</p>}
       {error && (
         <div role="alert" className="auth-notice">
           <p>{error}</p>
@@ -455,8 +403,6 @@ function EntryForm({
                 disabled={!ready}
                 onChange={(title) => patch({ title })}
               />
-            </div>
-            <div className="editor-music-row">
               <WritingMusic
                 value={persistentMusicEnabled ? draft.music : undefined}
                 disabled={!ready}
@@ -543,15 +489,6 @@ function EntryForm({
           </div>
         </section>
         <EntryDetails open={detailsOpen} onClose={() => setDetailsOpen(false)}>
-          {richEditorEnabled && (
-            <button
-              className="button mobile-details-save"
-              disabled={!ready || busy}
-              onClick={() => void state.save(true)}
-            >
-              {busy ? 'Saving…' : 'Save details'}
-            </button>
-          )}
           <section className="panel">
             <label htmlFor="tags">Tags</label>
             <form
@@ -691,13 +628,6 @@ function EntryForm({
             </p>
           )}
           <div className="save-panel">
-            <button
-              className="button"
-              disabled={!ready || busy}
-              onClick={() => void state.save(true)}
-            >
-              Save entry
-            </button>
             <button
               className="button secondary"
               disabled={

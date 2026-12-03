@@ -44,6 +44,85 @@ it('mounts safely through StrictMode editor teardown and recreation', async () =
   expect(onChange).not.toHaveBeenCalled()
 })
 
+it('offers every writing font when selected text opens its formatting popover', async () => {
+  const originalElementFromPoint = Object.getOwnPropertyDescriptor(
+    Document.prototype,
+    'elementFromPoint',
+  )
+  const originalRect = Object.getOwnPropertyDescriptor(
+    Range.prototype,
+    'getBoundingClientRect',
+  )
+  const originalRects = Object.getOwnPropertyDescriptor(
+    Range.prototype,
+    'getClientRects',
+  )
+  Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => new DOMRect(8, 8, 1, 1),
+  })
+  Object.defineProperty(Document.prototype, 'elementFromPoint', {
+    configurable: true,
+    value: () => document.querySelector('.tiptap'),
+  })
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    configurable: true,
+    value: () => Object.assign([new DOMRect(8, 8, 1, 1)], { item: () => null }),
+  })
+  const onChange = vi.fn()
+  try {
+    render(
+      <RichWriter
+        value={documentFromText('Choose one font')}
+        onChange={onChange}
+      />,
+    )
+    const body = await screen.findByRole('textbox', { name: 'Journal body' })
+    await userEvent.click(body)
+    await userEvent.keyboard('{Control>}a{/Control}')
+    const font = await screen.findByRole('combobox', { name: 'Font family' })
+    expect(Array.from((font as HTMLSelectElement).options).map((x) => x.text)).toEqual([
+      'Default',
+      'Serif',
+      'Sans serif',
+      'Literary',
+      'Humanist',
+      'Monospace',
+    ])
+    await userEvent.selectOptions(font, 'Palatino Linotype')
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+    expect(onChange.mock.calls.at(-1)?.[0]).toMatchObject({
+      content: {
+        content: [
+          {
+            content: [
+              {
+                marks: [
+                  { type: 'textStyle', attrs: { fontFamily: 'Palatino Linotype' } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    })
+  } finally {
+    if (originalElementFromPoint)
+      Object.defineProperty(
+        Document.prototype,
+        'elementFromPoint',
+        originalElementFromPoint,
+      )
+    else Reflect.deleteProperty(Document.prototype, 'elementFromPoint')
+    if (originalRect)
+      Object.defineProperty(Range.prototype, 'getBoundingClientRect', originalRect)
+    else Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+    if (originalRects)
+      Object.defineProperty(Range.prototype, 'getClientRects', originalRects)
+    else Reflect.deleteProperty(Range.prototype, 'getClientRects')
+  }
+})
+
 it('retains the slash menu through caret scrolling and converts only the active block', async () => {
   const rect = {
     left: 30,
