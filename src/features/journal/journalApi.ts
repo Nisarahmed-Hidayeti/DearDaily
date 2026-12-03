@@ -89,7 +89,7 @@ export function newDraft(): Draft {
     tags: [],
     category: 'Personal',
     entry_date,
-    status: 'draft',
+    status: 'saved',
   }
 }
 export function draftOf(row: Draft): Draft {

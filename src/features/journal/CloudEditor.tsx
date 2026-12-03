@@ -24,7 +24,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { communityEnabled, myProfile } from '../community/communityApi'
 import type { PublicProfile } from '../community/communityApi'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { LockKeyhole, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Modal } from '../../components/Shared'
 import { useJournalEntry } from './useJournalEntry'
 import { draftOf, entryTitle } from './journalApi'
@@ -112,7 +112,7 @@ function EntryForm({
       ) {
         event.preventDefault()
         if (!event.repeat && !event.isComposing && ready && !busy && dirty)
-          void state.save(true)
+          void state.save()
       }
     }
     window.addEventListener('keydown', shortcut)
@@ -266,75 +266,37 @@ function EntryForm({
           </button>
         </div>
       </header>
-      <p
-        className="draft-notice"
-        data-save-state={
-          busy ? 'saving' : dirty ? 'unsaved' : row ? 'saved' : 'new'
-        }
-        role="status"
-        hidden={ready && !busy && !dirty && !row && !error && online}
-      >
-        {busy || !ready ? (
-          <span className="loading-orbit" aria-hidden="true" />
-        ) : (
-          <LockKeyhole size={14} />
-        )}
-        {!online
-          ? state.savedLocally
-            ? 'Offline · changes saved on this device'
-            : 'Offline · export unsaved writing before leaving'
-          : busy
-            ? 'Saving or confirming your action…'
-            : !ready
-              ? 'Loading your entry…'
-              : error
-                ? state.savedLocally
-                  ? 'Saved on this device · cloud save not confirmed'
-                  : 'Not confirmed — keep or export your words.'
-                : dirty
-                  ? 'Unsaved changes · autosave pending'
-                  : row
-                    ? 'Saved to your private account'
-                    : ''}
-      </p>
-      {ready && state.recovery && (
-        <div className="auth-notice" role="status">
-          <p>Unsynced writing was found on this device.</p>
-          {state.recovery.version === (row?.version ?? null) ? (
-            <button
-              className="button secondary"
-              onClick={state.restoreRecovery}
-            >
-              Restore unsynced writing
-            </button>
-          ) : (
+      {!online && dirty && (
+        <p className="draft-notice" role="status">
+          {state.savedLocally
+            ? 'Offline. Changes are on this device.'
+            : 'Offline. Export your changes before leaving.'}
+        </p>
+      )}
+      {ready &&
+        state.recovery &&
+        state.recovery.version !== (row?.version ?? null) && (
+          <div className="auth-notice" role="status">
             <p>
-              The cloud entry has changed. Copy the recovered text before
+              This entry changed elsewhere. Copy the recovered text before
               discarding it.
             </p>
-          )}
-          {state.recovery.version !== (row?.version ?? null) && (
             <textarea
               readOnly
               aria-label="Recovered writing"
               value={state.recovery.draft.body}
             />
-          )}
-          <button className="button secondary" onClick={state.discardRecovery}>
-            Discard recovery copy
-          </button>
-        </div>
-      )}
+            <button
+              className="button secondary"
+              onClick={state.discardRecovery}
+            >
+              Discard recovery copy
+            </button>
+          </div>
+        )}
       {error && (
         <div role="alert" className="auth-notice">
           <p>{error}</p>
-          <button
-            className="button secondary"
-            disabled={busy}
-            onClick={() => void state.save()}
-          >
-            Retry save
-          </button>
           {row || existingId ? (
             <button
               className="button secondary"
@@ -610,7 +572,7 @@ function EntryForm({
                 {(!row || dirty || !draft.body.trim()) && (
                   <p id="publish-explanation" className="tiny muted">
                     {!row
-                      ? 'Save your entry before publishing.'
+                      ? 'Your entry needs to sync before publishing.'
                       : dirty
                         ? 'Wait for your latest edits to save before publishing.'
                         : !draft.body.trim()

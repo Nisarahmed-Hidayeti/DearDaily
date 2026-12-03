@@ -61,7 +61,7 @@ export function MediaMaintenance() {
                 }
               }}
             >
-              {busy ? 'Cleaning…' : 'I saved my drafts · Clean up'}
+              {busy ? 'Cleaning…' : 'Clean up unused media'}
             </button>
             <button
               className="button secondary"

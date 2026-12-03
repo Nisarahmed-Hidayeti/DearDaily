@@ -67,7 +67,7 @@ export default function ProfileSettings() {
       setForm(p)
       setSavedProfile(p)
       setPrevious(p.username)
-      setMessage('Profile saved.')
+      setMessage('Profile updated.')
     } catch (e) {
       setMessage((e as Error).message)
     } finally {
@@ -104,7 +104,6 @@ export default function ProfileSettings() {
         onSubmit={(e) => {
           e.preventDefault()
           if (hasProfileChanges) setConfirm(true)
-          else void save()
         }}
       >
         <fieldset disabled={!ready || busy}>
@@ -248,9 +247,9 @@ export default function ProfileSettings() {
             className="button"
             type="submit"
             form="public-profile-details-form"
-            disabled={!ready || busy}
+            disabled={!ready || busy || !hasProfileChanges}
           >
-            Save changes
+            Review profile changes
           </button>
           {hasProfileChanges && (
             <button
@@ -305,7 +304,7 @@ export default function ProfileSettings() {
       )}
       {confirm && (
         <Modal
-          title="Save public profile?"
+          title="Apply profile changes?"
           onClose={() => {
             if (!busy) setConfirm(false)
           }}
@@ -320,7 +319,7 @@ export default function ProfileSettings() {
             disabled={busy}
             onClick={() => void save()}
           >
-            Save profile
+            Apply profile changes
           </button>
         </Modal>
       )}

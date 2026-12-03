@@ -1,5 +1,11 @@
 import type { StoryMetadata } from '../community/communityApi'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import {
   draftOf,
@@ -16,6 +22,7 @@ import {
 } from './journalApi'
 import type { Draft, JournalEntry } from './journalApi'
 
+import { documentAssetIds } from '../media/mediaApi'
 import { recoveryStorageKey, type Recovery } from './recoveryStorage'
 
 export function useJournalEntry(
@@ -52,6 +59,8 @@ export function useJournalEntry(
     !draft.body.trim() &&
     !draft.page_icon &&
     !draft.music &&
+    !draft.voice_notes?.length &&
+    !documentAssetIds(draft.writing_document).length &&
     draft.mood === 'Calm' &&
     draft.category === 'Personal' &&
     draft.tags.length === 0 &&
@@ -77,7 +86,7 @@ export function useJournalEntry(
     }
   })
   const [savedLocally, setSavedLocally] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!ready || recovery) return
     let stored = false
     try {
@@ -101,12 +110,19 @@ export function useJournalEntry(
       active = false
     }
   }, [ready, recovery, dirty, draft, row?.version, recoveryKey])
-  const restoreRecovery = () => {
-    if (!recovery || recovery.version !== (row?.version ?? null)) return
-    setDraft(recovery.draft)
-    setRecovery(null)
-    setError('')
-  }
+  useEffect(() => {
+    if (!ready || !recovery || recovery.version !== (row?.version ?? null))
+      return
+    let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      setDraft(recovery.draft)
+      setRecovery(null)
+    })
+    return () => {
+      active = false
+    }
+  }, [ready, recovery, row?.version])
   const discardRecovery = () => {
     try {
       localStorage.removeItem(recoveryKey)
@@ -152,103 +168,94 @@ export function useJournalEntry(
       if (loadInitially && generation === epoch.current) void reload()
     })
   }, [loadInitially, reload])
-  const save = useCallback(
-    (saved = false): Promise<JournalEntry | undefined> => {
-      if (lock.current) return pendingSave.current ?? Promise.resolve(undefined)
-      if (!client || !ready || recovery) return Promise.resolve(undefined)
-      const generation = epoch.current
-      const snapshot = {
-        ...draft,
-        status: saved ? ('saved' as const) : draft.status,
-      }
-      lock.current = true
-      setBusy(true)
-      setError('')
-      const request = (async () => {
-        try {
-          const result = await saveEntry(
-            client,
-            userId,
-            id,
-            snapshot,
-            row?.version ?? null,
+  const save = useCallback((): Promise<JournalEntry | undefined> => {
+    if (lock.current) return pendingSave.current ?? Promise.resolve(undefined)
+    if (!client || !ready || recovery) return Promise.resolve(undefined)
+    const generation = epoch.current
+    const snapshot = {
+      ...draft,
+      status: 'saved' as const,
+    }
+    lock.current = true
+    setBusy(true)
+    setError('')
+    const request = (async () => {
+      try {
+        const result = await saveEntry(
+          client,
+          userId,
+          id,
+          snapshot,
+          row?.version ?? null,
+        )
+        if (generation !== epoch.current) return
+        // Canonical URL survives reload without remounting and losing in-flight edits.
+        if (window.location.pathname === '/app/write') {
+          window.history.replaceState(
+            window.history.state,
+            '',
+            '/app/write/' + id,
           )
-          if (generation !== epoch.current) return
-          // Canonical URL survives reload without remounting and losing in-flight edits.
-          if (window.location.pathname === '/app/write') {
-            window.history.replaceState(
-              window.history.state,
-              '',
-              '/app/write/' + id,
+        }
+        if (!row && !loadInitially && !importingDeviceDraft) {
+          try {
+            localStorage.removeItem(recoveryKey)
+          } catch {
+            // Storage can be disabled.
+          }
+        }
+        retries.current = 0
+        setRetryDelay(0)
+        setRow(result)
+        setConfirmed(draftFingerprint(draftOf(result)))
+        // Canonical titles are merged only if the submitted title was not edited meanwhile.
+        setDraft((current) => ({
+          ...current,
+          title:
+            current.title === snapshot.title ? result.title : current.title,
+          status: 'saved',
+        }))
+        return result
+      } catch (cause) {
+        if (generation === epoch.current) {
+          if (
+            cause instanceof JournalSaveError &&
+            cause.kind === 'retryable' &&
+            retries.current < 3
+          ) {
+            setRetryDelay(2000 * 2 ** retries.current)
+            retries.current++
+          } else {
+            setRetryDelay(0)
+            setError(
+              cause instanceof JournalSaveError
+                ? cause.message
+                : 'Cloud save not confirmed. Keep or export your recovery copy.',
             )
           }
-          if (!row && !loadInitially && !importingDeviceDraft) {
-            try {
-              localStorage.removeItem(recoveryKey)
-            } catch {
-              // Storage can be disabled.
-            }
-          }
-          retries.current = 0
-          setRetryDelay(0)
-          setRow(result)
-          setConfirmed(draftFingerprint(draftOf(result)))
-          // Canonical titles are merged only if the submitted title was not edited meanwhile.
-          setDraft((current) => ({
-            ...current,
-            title:
-              current.title === snapshot.title ? result.title : current.title,
-            ...(saved ? { status: 'saved' as const } : {}),
-          }))
-          return result
-        } catch (cause) {
-          if (generation === epoch.current) {
-            if (
-              cause instanceof JournalSaveError &&
-              cause.kind === 'retryable' &&
-              retries.current < 3
-            ) {
-              setRetryDelay(2000 * 2 ** retries.current)
-              retries.current++
-            } else {
-              setRetryDelay(0)
-              setError(
-                cause instanceof JournalSaveError
-                  ? cause.message
-                  : 'Cloud save not confirmed. Keep or export your recovery copy.',
-              )
-            }
-          }
-        } finally {
-          lock.current = false
-          pendingSave.current = null
-          if (generation === epoch.current) setBusy(false)
         }
-      })()
-      pendingSave.current = request
-      return request
-    },
-    [
-      client,
-      ready,
-      draft,
-      userId,
-      id,
-      row,
-      loadInitially,
-      importingDeviceDraft,
-      recoveryKey,
-      recovery,
-    ],
-  )
+      } finally {
+        lock.current = false
+        pendingSave.current = null
+        if (generation === epoch.current) setBusy(false)
+      }
+    })()
+    pendingSave.current = request
+    return request
+  }, [
+    client,
+    ready,
+    draft,
+    userId,
+    id,
+    row,
+    loadInitially,
+    importingDeviceDraft,
+    recoveryKey,
+    recovery,
+  ])
   useEffect(() => {
     if (!ready || !dirty || busy || error || recovery || !navigator.onLine)
-      return
-    if (
-      !row &&
-      !draft.body.trim() &&
-      (!draft.title.trim() || draft.title === entryTitle('', draft.entry_date))
-    )
       return
     const timer = window.setTimeout(() => void save(), retryDelay || 1200)
     return () => window.clearTimeout(timer)
@@ -266,7 +273,7 @@ export function useJournalEntry(
     retryDelay,
   ])
   useEffect(() => {
-    if (!dirty && !busy) return
+    if (!dirty || savedLocally) return
     const before = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = ''
@@ -289,7 +296,7 @@ export function useJournalEntry(
       window.removeEventListener('beforeunload', before)
       document.removeEventListener('click', leave, true)
     }
-  }, [dirty, busy])
+  }, [dirty, savedLocally])
   async function action(
     kind: 'publish' | 'unpublish' | 'delete',
     metadata?: StoryMetadata,
@@ -336,15 +343,15 @@ export function useJournalEntry(
   }
   useEffect(() => {
     const retry = () => {
-      if (dirty && !recovery) void save()
+      if (!ready && loadInitially) void reload()
+      else if (dirty && !recovery) void save()
     }
     window.addEventListener('online', retry)
     return () => window.removeEventListener('online', retry)
-  }, [dirty, recovery, save])
+  }, [dirty, ready, loadInitially, reload, recovery, save])
   return {
     savedLocally,
     recovery,
-    restoreRecovery,
     discardRecovery,
     publicVoiceCount,
     id,

@@ -67,7 +67,6 @@ describe('DearDaily prototype', () => {
       screen.getByLabelText('Journal body'),
       'Saved in this browser only',
     )
-    await screen.findByText('Saved', {}, { timeout: 2000 })
     await userEvent.click(primaryLink('Home'))
     expect(
       await screen.findByRole('link', { name: /A real guest memory/ }),

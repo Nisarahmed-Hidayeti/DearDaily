@@ -1,8 +1,15 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import DemoEditor from './DemoEditor'
+import { listDeviceDrafts } from './localDrafts'
 import { availableMoods, journalCategories } from './entryMetadata'
 
 describe('device-only writing experience', () => {
@@ -66,8 +73,24 @@ describe('device-only writing experience', () => {
         body: 'A real private note.',
         mood: 'Happy',
         category: 'Travel',
-        status: 'draft',
+        status: 'saved',
       })
+    })
+  })
+
+  it('checkpoints a guest entry when the browser closes before the save timer', () => {
+    render(
+      <MemoryRouter>
+        <DemoEditor />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText('Journal body'), {
+      target: { value: 'Synthetic page before close' },
+    })
+    fireEvent(window, new Event('pagehide'))
+    expect(listDeviceDrafts()[0]).toMatchObject({
+      body: 'Synthetic page before close',
+      status: 'saved',
     })
   })
 })

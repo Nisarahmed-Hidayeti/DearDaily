@@ -17,15 +17,17 @@ function readAll(): DeviceDraft[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
     if (!Array.isArray(value)) return []
-    return value.filter(
-      (item): item is DeviceDraft =>
-        item &&
-        typeof item.id === 'string' &&
-        typeof item.updated_at === 'string' &&
-        typeof item.title === 'string' &&
-        typeof item.body === 'string' &&
-        typeof item.entry_date === 'string',
-    )
+    return value
+      .filter(
+        (item): item is DeviceDraft =>
+          item &&
+          typeof item.id === 'string' &&
+          typeof item.updated_at === 'string' &&
+          typeof item.title === 'string' &&
+          typeof item.body === 'string' &&
+          typeof item.entry_date === 'string',
+      )
+      .map((entry) => ({ ...entry, status: 'saved' }))
   } catch {
     return []
   }
