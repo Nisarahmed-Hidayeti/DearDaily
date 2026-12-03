@@ -47,6 +47,10 @@ export function useJournalEntry(
   const retries = useRef(0)
   const [publicVoiceCount, setPublicVoiceCount] = useState(0)
   const [published, setPublished] = useState(false)
+  const [publicationStatus, setPublicationStatus] = useState<
+    'loading' | 'ready' | 'error'
+  >(loadInitially ? 'loading' : 'ready')
+  const publicationRequest = useRef(0)
   const [publicMetadata, setPublicMetadata] = useState<StoryMetadata | null>(
     null,
   )
@@ -153,23 +157,38 @@ export function useJournalEntry(
       lifetime.current++
     }
   }, [])
+  const refreshPublication = useCallback(async () => {
+    if (!client) return
+    const generation = epoch.current
+    const request = ++publicationRequest.current
+    const current = () =>
+      generation === epoch.current && request === publicationRequest.current
+    setPublicationStatus('loading')
+    try {
+      const stories = await readStories(client, id)
+      if (!current()) return
+      const story = stories[0]
+      setPublished(!!story)
+      setPublicVoiceCount(story?.voice_notes?.length ?? 0)
+      setPublicMetadata((story as typeof story & StoryMetadata) ?? null)
+      setPublicationStatus('ready')
+    } catch {
+      if (current()) setPublicationStatus('error')
+    }
+  }, [client, id])
+
   const reload = useCallback(async () => {
     if (!client) return
     const generation = epoch.current
     setReady(false)
     setError('')
+    void refreshPublication()
     try {
       const entry = await loadEntry(client, userId, id)
-      const stories = await readStories(client, id)
       if (generation !== epoch.current) return
       setDraft(draftOf(entry))
       setConfirmed(draftFingerprint(draftOf(entry)))
       setRow(entry)
-      setPublished(stories.length > 0)
-      setPublicVoiceCount(stories[0]?.voice_notes?.length ?? 0)
-      setPublicMetadata(
-        (stories[0] as (typeof stories)[number] & StoryMetadata) ?? null,
-      )
       setReady(true)
     } catch {
       if (generation === epoch.current)
@@ -177,7 +196,7 @@ export function useJournalEntry(
           'Could not load this entry. Your current words remain here; export them before reloading.',
         )
     }
-  }, [client, userId, id])
+  }, [client, userId, id, refreshPublication])
   useEffect(() => {
     const generation = epoch.current
     void Promise.resolve().then(() => {
@@ -295,6 +314,7 @@ export function useJournalEntry(
       !client ||
       !row ||
       lock.current ||
+      (kind !== 'delete' && publicationStatus !== 'ready') ||
       (kind === 'publish' && (dirty || recovery))
     )
       return false
@@ -334,11 +354,24 @@ export function useJournalEntry(
   useEffect(() => {
     const retry = () => {
       if (!ready && loadInitially) void reload()
-      else if (dirty && !recovery) void save()
+      else {
+        if (loadInitially && publicationStatus === 'error')
+          void refreshPublication()
+        if (dirty && !recovery) void save()
+      }
     }
     window.addEventListener('online', retry)
     return () => window.removeEventListener('online', retry)
-  }, [dirty, ready, loadInitially, reload, recovery, save])
+  }, [
+    dirty,
+    ready,
+    loadInitially,
+    reload,
+    recovery,
+    save,
+    publicationStatus,
+    refreshPublication,
+  ])
   return {
     savedLocally,
     recovery,
@@ -354,6 +387,8 @@ export function useJournalEntry(
     dirty,
     published,
     publicMetadata,
+    publicationStatus,
+    refreshPublication,
     save,
     reload,
     action,

@@ -443,3 +443,9 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - The first cloud-save handoff writes replacement recovery data before retiring the prior checkpoint. A versioned checkpoint and the new URL are used only after the write is confirmed. The quota regression uses synthetic text.
 - Public registration remains closed. PR #139 requires a verified production backup and isolated restore, then a hosted migration check and disposable consent tests. Do not infer legacy byline consent.
 - Open release gates include existing cloud entry offline relaunch, historical status migration without invalidating recovery, hosted privacy and media lifecycle, deletion fulfillment, media accounting, Android physical-device acceptance, and story-specific HTTP status and social metadata. See PRODUCTION_RELEASE_STATUS.md for the owner backup and Android handoff.
+
+### Private editor availability
+
+- Existing journal pages previously waited for a second request to read public story state. A failed or slow public lookup could block loading private writing. The requests now run independently. Publishing and unpublishing require confirmed visibility. The retry control reloads only public metadata.
+- Regression tests cover a failed public lookup, editing and saving the private entry, retrying visibility, and requiring an explicit publish action. Existing version checks and recovery were reused.
+- Baseline recheck on deardaily.blog passed 12 route shells, 18 linked/offline assets, private route indexing headers, and the public sitemap. The Android association path still serves HTML. PR #139 builds and passes isolated CI, but the production migration requires an encrypted backup and isolated restore as described in PRODUCTION_RELEASE_STATUS.md.

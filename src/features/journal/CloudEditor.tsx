@@ -528,10 +528,29 @@ function EntryForm({
                 </p>
               )}
               <div className="save-panel">
+                {state.publicationStatus === 'error' && (
+                  <div role="status">
+                    <p>
+                      Could not check this story’s visibility. Your private
+                      entry is still available.
+                    </p>
+                    <button
+                      type="button"
+                      className="button secondary"
+                      onClick={() => void state.refreshPublication()}
+                    >
+                      Retry visibility check
+                    </button>
+                  </div>
+                )}
+                {state.publicationStatus === 'loading' && (
+                  <p role="status">Checking story visibility…</p>
+                )}
                 <button
                   className="button publication-action"
                   disabled={
                     !row ||
+                    state.publicationStatus !== 'ready' ||
                     busy ||
                     dirty ||
                     !draft.body.trim() ||
@@ -567,7 +586,7 @@ function EntryForm({
                           : ''}
                   </p>
                 )}
-                {published && (
+                {published && state.publicationStatus === 'ready' && (
                   <>
                     <Link
                       className="text-link"
