@@ -42,19 +42,23 @@ function editor() {
   )
 }
 describe('real editor presentation', () => {
-  it('Ctrl+S saves the latest draft without opening browser Save Page', async () => {
+  it('Ctrl+S opens Details & share and writing still saves automatically', async () => {
     editor()
     await userEvent.type(screen.getByLabelText('Entry title'), 'Shortcut page')
     await userEvent.type(screen.getByLabelText('Journal body'), 'Latest words')
     await userEvent.keyboard('{Control>}s{/Control}')
-    await waitFor(() =>
-      expect(saveEntry).toHaveBeenCalledWith(
-        {},
-        'writer-a',
-        expect.any(String),
-        expect.objectContaining({ body: 'Latest words', status: 'saved' }),
-        null,
-      ),
+    expect(
+      screen.getByRole('button', { name: 'Details & share' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    await waitFor(
+      () =>
+        expect(saveEntry).toHaveBeenCalledWith(
+          {},
+          'writer-a',
+          expect.any(String),
+          expect.objectContaining({ body: 'Latest words', status: 'saved' }),
+          null,
+        ),
       { timeout: 4000 },
     )
   })
@@ -66,14 +70,15 @@ describe('real editor presentation', () => {
     expect(screen.getByRole('button', { name: 'Publish story' })).toBeDisabled()
     await userEvent.type(screen.getByLabelText('Entry title'), 'My first page')
     await userEvent.type(screen.getByLabelText('Journal body'), 'Private words')
-    await waitFor(() =>
-      expect(saveEntry).toHaveBeenCalledWith(
-        expect.anything(),
-        'writer-a',
-        expect.any(String),
-        expect.objectContaining({ body: 'Private words' }),
-        null,
-      ),
+    await waitFor(
+      () =>
+        expect(saveEntry).toHaveBeenCalledWith(
+          expect.anything(),
+          'writer-a',
+          expect.any(String),
+          expect.objectContaining({ body: 'Private words' }),
+          null,
+        ),
       { timeout: 4000 },
     )
     expect(publishStory).not.toHaveBeenCalled()

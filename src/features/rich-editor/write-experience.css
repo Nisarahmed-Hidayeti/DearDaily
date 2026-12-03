@@ -533,3 +533,58 @@
     font-size: 1.15rem;
   }
 }
+
+.editor-page .writer-topbar {
+  min-height: 0;
+}
+
+.editor-page .writing-paper {
+  padding-top: clamp(12px, 2vw, 24px);
+}
+
+.writer-bottom-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 12px;
+  margin-block: 16px 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border);
+}
+
+.writer-bottom-controls .writer-file-options {
+  min-width: 0;
+  margin: 0;
+}
+
+.writer-bottom-controls .writer-file-options > summary,
+.writer-bottom-controls .writer-details-trigger {
+  min-height: 44px;
+  padding: 10px 8px;
+  line-height: 24px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.writer-bottom-controls .writer-details-trigger {
+  grid-column: 2;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding-inline: 12px;
+  background: var(--surface);
+}
+
+.writer-bottom-controls .writer-details-trigger:hover,
+.writer-bottom-controls .writer-details-trigger[aria-expanded='true'] {
+  background: var(--elevated);
+}
+
+@media (max-width: 767px) {
+  .editor-page .writer-topbar {
+    display: none;
+  }
+
+  .editor-page .writing-paper {
+    padding-top: 8px;
+  }
+}

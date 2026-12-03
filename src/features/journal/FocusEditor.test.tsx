@@ -56,7 +56,9 @@ it(
     )
     expect(screen.queryByRole('button', { name: 'Save now' })).toBeNull()
     expect(screen.queryByText('Page options')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Enter focus mode' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Enter focus mode' }),
+    ).toBeNull()
     const user = userEvent.setup()
     await user.click(body)
     await user.paste('Synthetic autosaved words')
@@ -99,7 +101,7 @@ it('dismisses the slash menu without entering a hidden focus mode', async () => 
   expect(document.querySelector('.writer-focus')).toBeNull()
 })
 
-it('keeps the Details & share panel closed during keyboard editing', async () => {
+it('opens Details & share from the editor without replacing the writing surface', async () => {
   render(
     <MemoryRouter>
       <CloudEditor />
@@ -117,7 +119,7 @@ it('keeps the Details & share panel closed during keyboard editing', async () =>
   await user.keyboard('{Control>}s{/Control}')
   expect(
     screen.getByRole('button', { name: 'Details & share' }),
-  ).toHaveAttribute('aria-expanded', 'false')
+  ).toHaveAttribute('aria-expanded', 'true')
   expect(body).toHaveFocus()
   expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(body)
   expect(document.getSelection()?.anchorOffset).toBe(offset)

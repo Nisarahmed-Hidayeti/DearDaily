@@ -43,11 +43,13 @@ function ValidatedRichWriter({
   onChange,
   disabled = false,
   onUpload,
+  footerAction,
 }: {
   value: WritingDocument
   onChange: (value: WritingDocument) => void
   disabled?: boolean
   onUpload?: (file: File) => Promise<string>
+  footerAction?: import('react').ReactNode
 }) {
   const [error, setError] = useState('')
   const [markdownBusy, setMarkdownBusy] = useState(false)
@@ -569,66 +571,69 @@ function ValidatedRichWriter({
           unsupported content.
         </p>
       )}
-      <details className="writer-file-options">
-        <summary>Import / export</summary>
-        <div className="writer-utilities">
-          <button
-            type="button"
-            disabled={!onUpload || uploading}
-            onClick={() => {
-              pendingPhoto.current = null
-              fileInput.current?.click()
-            }}
-          >
-            Add private photo
-          </button>
-          {!onUpload && (
-            <small>
-              Photo uploads need signed-in cloud storage. Your writing and
-              formatting still save on this device.
-            </small>
-          )}
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => setImportText('')}
-          >
-            Import Markdown
-          </button>
-          <button
-            type="button"
-            disabled={markdownBusy}
-            onClick={async () => {
-              setMarkdownBusy(true)
-              try {
-                const markdown = await serializeMarkdown(editor.getJSON())
-                const url = URL.createObjectURL(
-                  new Blob([markdown], {
-                    type: 'text/markdown;charset=utf-8',
-                  }),
-                )
-                const a = document.createElement('a')
-                a.href = url
-                a.download = 'deardaily-writing.md'
-                a.click()
-                window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-              } catch {
-                setError(
-                  'Markdown export failed. Your saved writing is unchanged.',
-                )
-              } finally {
-                setMarkdownBusy(false)
-              }
-            }}
-          >
-            Export Markdown
-          </button>
-          <output>
-            {documentText(value).trim().split(/\s+/).filter(Boolean).length}{' '}
-            words
-          </output>
-        </div>
-      </details>
+      <div className="writer-bottom-controls">
+        <details className="writer-file-options">
+          <summary>Import / export</summary>
+          <div className="writer-utilities">
+            <button
+              type="button"
+              disabled={!onUpload || uploading}
+              onClick={() => {
+                pendingPhoto.current = null
+                fileInput.current?.click()
+              }}
+            >
+              Add private photo
+            </button>
+            {!onUpload && (
+              <small>
+                Photo uploads need signed-in cloud storage. Your writing and
+                formatting still save on this device.
+              </small>
+            )}
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => setImportText('')}
+            >
+              Import Markdown
+            </button>
+            <button
+              type="button"
+              disabled={markdownBusy}
+              onClick={async () => {
+                setMarkdownBusy(true)
+                try {
+                  const markdown = await serializeMarkdown(editor.getJSON())
+                  const url = URL.createObjectURL(
+                    new Blob([markdown], {
+                      type: 'text/markdown;charset=utf-8',
+                    }),
+                  )
+                  const a = document.createElement('a')
+                  a.href = url
+                  a.download = 'deardaily-writing.md'
+                  a.click()
+                  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+                } catch {
+                  setError(
+                    'Markdown export failed. Your saved writing is unchanged.',
+                  )
+                } finally {
+                  setMarkdownBusy(false)
+                }
+              }}
+            >
+              Export Markdown
+            </button>
+            <output>
+              {documentText(value).trim().split(/\s+/).filter(Boolean).length}{' '}
+              words
+            </output>
+          </div>
+        </details>
+        {footerAction}
+      </div>
       {importText !== null && (
         <div className="markdown-import">
           <label>

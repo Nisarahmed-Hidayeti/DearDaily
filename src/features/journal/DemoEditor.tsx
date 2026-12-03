@@ -10,7 +10,7 @@ import { getDeviceDraft, saveDeviceDraft } from './localDrafts'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { authConfig } from '../../lib/supabase/client'
 import { useAppearance } from '../appearance/AppearanceProvider'
-import { EntryDetails } from './EntryDetails'
+import { EntryDetails, DetailsTrigger } from './EntryDetails'
 import { MoodPicker } from './MoodPicker'
 import { journalCategories } from './entryMetadata'
 import { richEditorEnabled } from '../rich-editor/config'
@@ -186,6 +186,12 @@ export default function Editor() {
       </button>
     </div>
   )
+  const detailsTrigger = (
+    <DetailsTrigger
+      open={detailsOpen}
+      onToggle={() => setDetailsOpen(!detailsOpen)}
+    />
+  )
   return (
     <div
       data-font={appearance.font}
@@ -196,16 +202,6 @@ export default function Editor() {
         <Link to="/app/journal" className="writer-breadcrumb">
           Journal <span>/</span> <span>Private page</span>
         </Link>
-        <div className="row writer-topbar-actions">
-          <button
-            className="quiet"
-            aria-label="Details & share"
-            aria-expanded={detailsOpen}
-            onClick={() => setDetailsOpen(!detailsOpen)}
-          >
-            Details &amp; share
-          </button>
-        </div>
       </header>
       {storageUnavailable && (
         <p className="draft-notice" role="alert">
@@ -265,6 +261,7 @@ export default function Editor() {
                 }
               >
                 <RichWriter
+                  footerAction={detailsTrigger}
                   value={draft.writing_document ?? documentFromText(body)}
                   onChange={(document) =>
                     changeDraft({
@@ -281,6 +278,9 @@ export default function Editor() {
                 value={body}
                 onChange={(e) => changeDraft({ body: e.target.value })}
               />
+            )}
+            {!richEditorEnabled && (
+              <div className="writer-bottom-controls">{detailsTrigger}</div>
             )}
           </div>
           <div className="paper-footer">

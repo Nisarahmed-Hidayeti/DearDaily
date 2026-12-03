@@ -430,3 +430,8 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - New guest and cloud entries use the saved status. Existing legacy entries appear in the ordinary private journal without a draft label. Cloud rows adopt the saved status on their next edit. Historical rows are left intact because a bulk update would advance their versions and invalidate version-matched recovery.
 - Cloud autosave retains optimistic version checks and restores an account-scoped checkpoint automatically when versions match. Guest writing checkpoints on navigation and page hide. Routine save notices are removed. Publishing and public profile changes still require explicit confirmation.
 - Chromium reopened disposable guest writing from Journal after offline editing and a page hide at 390 px and 1280 px. Hosted account recovery, a hard process kill, and offline relaunch of an existing cloud entry remain separate verification cases.
+
+### Write footer controls
+
+- Details & share sits beside Import / export in the guest and account editors. The footer scrolls with the writing, and Ctrl/Cmd+S opens the existing share panel.
+- Local Chromium verified long-entry footer alignment, import/export disclosure and share panel access at 320, 390, 430 and 1280 px across four palettes. Typecheck, lint and 17 focused editor tests passed.
