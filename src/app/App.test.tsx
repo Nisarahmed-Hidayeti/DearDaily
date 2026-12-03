@@ -74,9 +74,9 @@ describe('DearDaily prototype', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('Sample entries')).not.toBeInTheDocument()
   })
-  it('accepts writing, counts words and clearly identifies device privacy', async () => {
+  it('accepts writing, counts words with a quiet guest header', async () => {
     page('/app/write')
-    expect(screen.getByText('Private on this device')).toBeInTheDocument()
+    expect(screen.queryByText('Private on this device')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Entry visibility')).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Entry title'), 'My quiet day')
     await userEvent.type(
