@@ -137,7 +137,7 @@ export default function CloudDashboard({
             <section className="panel recent device-drafts">
               <div className="row spread">
                 <h2>Saved on this device</h2>
-                <span className="badge">Private drafts</span>
+                <span className="badge">Device only</span>
               </div>
               <div className="journal-gallery">
                 {deviceDrafts.map((draft) => (
@@ -156,7 +156,7 @@ export default function CloudDashboard({
                           'An empty page, ready when you are.'}
                       </p>
                       <span className="visibility">
-                        Import this private draft into your account
+                        Open and sync this page to your account
                       </span>
                     </div>
                   </Link>
@@ -318,7 +318,7 @@ export default function CloudDashboard({
             )}
           </section>
           <p className="tiny muted">
-            Each checkmark is a day you wrote. Drafts do not count.
+            Each checkmark marks a day with saved words.
           </p>
         </>
       }

@@ -92,9 +92,8 @@ describe('DearDaily prototype', () => {
   })
   it('updates mood and tags and supports removing a tag', async () => {
     page('/app/write')
-    await userEvent.click(screen.getByRole('button', { name: /exit focus/i }))
     await userEvent.click(
-      screen.getByRole('button', { name: 'Share & details' }),
+      screen.getByRole('button', { name: 'Details & share' }),
     )
     await userEvent.click(screen.getByRole('button', { name: /Happy/ }))
     expect(screen.getByRole('button', { name: /Happy/ })).toHaveAttribute(
@@ -110,17 +109,16 @@ describe('DearDaily prototype', () => {
   })
   it('saves privately on the device and does not publish an empty entry', async () => {
     page('/app/write')
-    await userEvent.click(screen.getByRole('button', { name: /exit focus/i }))
     await userEvent.click(
-      screen.getByRole('button', { name: 'Share & details' }),
+      screen.getByRole('button', { name: 'Details & share' }),
     )
     expect(screen.getByText(/Sign in to sync this page/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Publish/ })).toBeDisabled()
     expect(
-      within(document.querySelector('.writer-topbar')!).getByRole('button', {
+      within(document.querySelector('.writer-topbar')!).queryByRole('button', {
         name: 'Save now',
       }),
-    ).toBeDisabled()
+    ).toBeNull()
   })
   it('shows filters and opens sample stories', async () => {
     page('/explore')

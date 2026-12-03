@@ -39,8 +39,9 @@ Object.defineProperty(Range.prototype, 'getClientRects', {
   configurable: true,
   value: () => Object.assign([], { item: () => null }),
 })
+
 it(
-  'keeps the live editor, selection and autosave intact while entering/exiting focus',
+  'autosaves while keeping the editor and selection stable without manual controls',
   { timeout: 10000 },
   async () => {
     render(
@@ -53,33 +54,31 @@ it(
       { name: 'Journal body' },
       { timeout: 4000 },
     )
+    expect(screen.queryByRole('button', { name: 'Save now' })).toBeNull()
+    expect(screen.queryByText('Page options')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Enter focus mode' })).toBeNull()
     const user = userEvent.setup()
     await user.click(body)
-    await user.paste('Synthetic focus words')
-    expect(body).toHaveTextContent('Synthetic focus words')
+    await user.paste('Synthetic autosaved words')
     const before = document.getSelection()?.anchorOffset
-    expect(document.querySelector('.writer-focus')).not.toBeNull()
-    expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(body)
     expect(body).toHaveFocus()
-    expect(document.getSelection()?.anchorOffset).toBe(before)
     await waitFor(
       () =>
         expect(saveEntry).toHaveBeenCalledWith(
           {},
           'synthetic-writer',
           expect.any(String),
-          expect.objectContaining({ body: 'Synthetic focus words' }),
+          expect.objectContaining({ body: 'Synthetic autosaved words' }),
           null,
         ),
       { timeout: 4000 },
     )
-    await userEvent.keyboard('{Escape}')
-    expect(document.querySelector('.writer-focus')).toBeNull()
     expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(body)
-    expect(body).toHaveTextContent('Synthetic focus words')
+    expect(document.getSelection()?.anchorOffset).toBe(before)
   },
 )
-it('dismisses the slash menu before Escape exits immersive focus', async () => {
+
+it('dismisses the slash menu without entering a hidden focus mode', async () => {
   render(
     <MemoryRouter>
       <CloudEditor />
@@ -97,12 +96,10 @@ it('dismisses the slash menu before Escape exits immersive focus', async () => {
   ).toBeInTheDocument()
   await userEvent.keyboard('{Escape}')
   expect(screen.queryByRole('listbox', { name: 'Block commands' })).toBeNull()
-  expect(document.querySelector('.writer-focus')).not.toBeNull()
-  await userEvent.keyboard('{Escape}')
   expect(document.querySelector('.writer-focus')).toBeNull()
 })
 
-it('retains the live editor and selection while saving without opening details', async () => {
+it('keeps the Details & share panel closed during keyboard editing', async () => {
   render(
     <MemoryRouter>
       <CloudEditor />
@@ -117,17 +114,12 @@ it('retains the live editor and selection while saving without opening details',
   await user.click(body)
   await user.paste('Synthetic selection remains')
   const offset = document.getSelection()?.anchorOffset
-  expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
-  expect(
-    screen.getByRole('button', { name: 'Share & details' }),
-  ).toHaveAttribute('aria-expanded', 'false')
   await user.keyboard('{Control>}s{/Control}')
   expect(
-    screen.getByRole('button', { name: 'Share & details' }),
+    screen.getByRole('button', { name: 'Details & share' }),
   ).toHaveAttribute('aria-expanded', 'false')
   expect(body).toHaveFocus()
   expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(body)
   expect(document.getSelection()?.anchorOffset).toBe(offset)
   expect(screen.queryByLabelText('Journal date')).toBeNull()
-  expect(screen.getByText('Page options')).toBeInTheDocument()
-}, 10000)
+})

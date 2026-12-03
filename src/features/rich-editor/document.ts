@@ -37,7 +37,14 @@ export const coverPresets = ['none', 'dawn', 'forest', 'ocean', 'clay'] as const
 export type CoverPreset = (typeof coverPresets)[number]
 
 const textColors = /^#[\da-f]{6}$/i
-const fontFamilies = new Set(['Georgia', 'Arial', 'Verdana', 'Courier New'])
+const fontFamilies = new Set([
+  'Georgia',
+  'Arial',
+  'Verdana',
+  'Palatino Linotype',
+  'Trebuchet MS',
+  'Courier New',
+])
 
 export function safeWritingLink(value: unknown): value is string {
   if (

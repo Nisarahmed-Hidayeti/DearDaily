@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
@@ -31,15 +31,12 @@ it('uses the document canvas and opens sharing controls on demand in guest mode'
   expect(
     container.querySelector('.notion-editor .writing-paper'),
   ).toBeInTheDocument()
-  expect(container.querySelector('.editor-page')).toHaveClass('writer-focus')
-  await user.click(screen.getByRole('button', { name: /exit focus/i }))
-  expect(container.querySelector('.editor-page')).not.toHaveClass(
-    'writer-focus',
-  )
-  await user.click(screen.getByRole('button', { name: 'Enter focus mode' }))
-  expect(container.querySelector('.editor-page')).toHaveClass('writer-focus')
+  expect(container.querySelector('.editor-page')).not.toHaveClass('writer-focus')
+  expect(screen.queryByRole('button', { name: 'Save now' })).toBeNull()
+  expect(screen.queryByText('Page options')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Enter focus mode' })).toBeNull()
   expect(
-    screen.queryByRole('complementary', { name: 'Share & details' }),
+    screen.queryByRole('complementary', { name: 'Details & share' }),
   ).not.toBeInTheDocument()
   await screen.findByRole(
     'textbox',
@@ -59,9 +56,9 @@ it('uses the document canvas and opens sharing controls on demand in guest mode'
     screen.getByRole('textbox', { name: 'Journal body' }),
   ).toHaveTextContent('Guest editor test.')
 
-  const sharing = screen.getByRole('button', { name: 'Share & details' })
+  const sharing = screen.getByRole('button', { name: 'Details & share' })
   await user.click(sharing)
-  const details = screen.getByRole('complementary', { name: 'Share & details' })
+  const details = screen.getByRole('complementary', { name: 'Details & share' })
   await user.selectOptions(
     within(details).getByLabelText('Journal category'),
     'Travel',
@@ -75,20 +72,21 @@ it('uses the document canvas and opens sharing controls on demand in guest mode'
     within(details).getByRole('button', { name: 'Close details' }),
   )
   expect(sharing).toHaveAttribute('aria-expanded', 'false')
-  await user.click(screen.getByRole('button', { name: 'Save now' }))
-  expect(
-    JSON.parse(localStorage.getItem('deardaily.device-drafts.v1') ?? '[]'),
-  ).toEqual([
-    expect.objectContaining({
-      body: 'Guest editor test.',
-      category: 'Travel',
-      title: 'New title',
-      music: {
-        provider: 'youtube',
-        kind: 'video',
-        id: 'abcdefghijk',
-        share: false,
-      },
-    }),
-  ])
+  await waitFor(() =>
+    expect(
+      JSON.parse(localStorage.getItem('deardaily.device-drafts.v1') ?? '[]'),
+    ).toEqual([
+      expect.objectContaining({
+        body: 'Guest editor test.',
+        category: 'Travel',
+        title: 'New title',
+        music: {
+          provider: 'youtube',
+          kind: 'video',
+          id: 'abcdefghijk',
+          share: false,
+        },
+      }),
+    ]),
+  )
 }, 10_000)

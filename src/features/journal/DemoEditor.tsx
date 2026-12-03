@@ -10,7 +10,6 @@ import { getDeviceDraft, saveDeviceDraft } from './localDrafts'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { authConfig } from '../../lib/supabase/client'
 import { useAppearance } from '../appearance/AppearanceProvider'
-import { WriterPageOptions } from './WriterPageOptions'
 import { EntryDetails } from './EntryDetails'
 import { MoodPicker } from './MoodPicker'
 import { journalCategories } from './entryMetadata'
@@ -18,7 +17,6 @@ import { richEditorEnabled } from '../rich-editor/config'
 import { PageAppearance } from '../rich-editor/PageAppearance'
 import { documentFromText, documentText } from '../rich-editor/document'
 import { entryIcon } from '../rich-editor/emojis'
-import { useWritingFocus } from '../rich-editor/useWritingFocus'
 import '../rich-editor/write-experience.css'
 import { JournalTitle } from './JournalTitle'
 const RichWriter = lazy(() =>
@@ -56,13 +54,7 @@ export default function Editor() {
   const { title, body, mood, tags } = draft
   const [tag, setTag] = useState('')
   const [detailsOpen, setDetailsOpen] = useState(false)
-  const { focus, setFocus } = useWritingFocus()
-  const {
-    appearance,
-    save: saveAppearance,
-    status: appearanceStatus,
-  } = useAppearance()
-  const [appearanceError, setAppearanceError] = useState(false)
+  const { appearance } = useAppearance()
   const [reviewPublic, setReviewPublic] = useState(false)
   const [publishGate, setPublishGate] = useState(false)
   const signupAvailable =
@@ -95,12 +87,6 @@ export default function Editor() {
     setDraft(next)
   }
   const count = body.trim() ? body.trim().split(/\s+/).length : 0
-  function saveNow() {
-    if (!hasDraftContent && !routeId) return
-    const saved = saveDeviceDraft(latestDraft.current, id)
-    setSaveStatus(saved ? 'saved' : 'unavailable')
-    if (saved && !routeId) navigate(`/app/write/${id}`, { replace: true })
-  }
   function addTag() {
     const value = tag.trim().replace(/^#/, '')
     if (value && !tags.includes(value)) changeDraft({ tags: [...tags, value] })
@@ -175,15 +161,6 @@ export default function Editor() {
         >
           Review public export
         </button>
-        {!richEditorEnabled && (
-          <button
-            className="button"
-            disabled={!hasDraftContent && !routeId}
-            onClick={saveNow}
-          >
-            Save now
-          </button>
-        )}
         <button
           className="button secondary"
           disabled={!body.trim()}
@@ -198,58 +175,22 @@ export default function Editor() {
     <div
       data-font={appearance.font}
       data-width={appearance.width}
-      className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${focus ? 'writer-focus' : ''} ${detailsOpen ? 'details-open' : ''}`}
+      className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${detailsOpen ? 'details-open' : ''}`}
     >
       <header className="writer-topbar">
-        <div className="row writer-topbar-actions">
-          <button
-            className="quiet"
-            disabled={!hasDraftContent && !routeId}
-            onClick={saveNow}
-          >
-            Save now
-          </button>
-          <button
-            className="quiet"
-            aria-label="Share & details"
-            aria-expanded={detailsOpen}
-            onClick={() => setDetailsOpen(!detailsOpen)}
-          >
-            Details
-          </button>
-          <WriterPageOptions
-            font={appearance.font}
-            width={appearance.width}
-            saving={appearanceStatus === 'saving'}
-            onChange={async (choice) => {
-              setAppearanceError(
-                !(await saveAppearance(
-                  { ...appearance, ...choice },
-                  appearance,
-                )),
-              )
-            }}
-          />
-          {!focus && (
-            <button
-              className="quiet focus-toggle"
-              aria-label="Enter focus mode"
-              onClick={() => setFocus(true)}
-            >
-              Focus
-            </button>
-          )}
-          <button
-            className="focus-exit"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => setFocus(false)}
-          >
-            Exit focus <kbd>Esc</kbd>
-          </button>
-        </div>
         <Link to="/app/journal" className="writer-breadcrumb">
           Journal <span>/</span> <span>Private page</span>
         </Link>
+        <div className="row writer-topbar-actions">
+          <button
+            className="quiet"
+            aria-label="Details & share"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen(!detailsOpen)}
+          >
+            Details &amp; share
+          </button>
+        </div>
       </header>
       <p className="draft-notice" role="status">
         <LockKeyhole size={14} />
@@ -264,11 +205,6 @@ export default function Editor() {
               : 'Could not save here'}
         </span>
       </p>
-      {appearanceError && (
-        <p role="alert">
-          Could not save your writing preference on this device.
-        </p>
-      )}
       <div className="editor-layout">
         <section className="writing-paper">
           {!richEditorEnabled && (
@@ -306,8 +242,6 @@ export default function Editor() {
                 value={title === entryTitle('', draft.entry_date) ? '' : title}
                 onChange={(title) => changeDraft({ title })}
               />
-            </div>
-            <div className="editor-music-row">
               <WritingMusic
                 value={draft.music}
                 onChange={(music) => changeDraft({ music })}
@@ -385,7 +319,7 @@ export default function Editor() {
       {publishGate && (
         <Modal title="Sign in to publish" onClose={() => setPublishGate(false)}>
           <p>
-            Your private draft is saved on this device. Sign in to an existing
+            Your writing saves automatically on this device. Sign in to an existing
             account to publish a story.
             {signupAvailable
               ? ' You can also create an account.'

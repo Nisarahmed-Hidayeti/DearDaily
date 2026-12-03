@@ -49,7 +49,7 @@ export function EntryDetails({
   if (mobile)
     return open ? (
       <Modal
-        title="Share & details"
+        title="Details & share"
         className="editor-details-sheet"
         style={{ '--available-height': `${height}px` } as CSSProperties}
         onClose={onClose}
@@ -65,7 +65,7 @@ export function EntryDetails({
       aria-labelledby="entry-details-heading"
     >
       <header className="entry-details-header">
-        <h2 id="entry-details-heading">Share &amp; details</h2>
+        <h2 id="entry-details-heading">Details &amp; share</h2>
         <button className="quiet" onClick={onClose}>
           Close details
         </button>

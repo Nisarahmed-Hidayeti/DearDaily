@@ -373,11 +373,12 @@ function ValidatedRichWriter({
           else chain.unsetFontFamily().run()
         }}
       >
-        <option value="">Font</option>
+        <option value="">Default</option>
         <option value="Georgia">Serif</option>
-        <option value="Arial">Arial</option>
-        <option value="Verdana">Verdana</option>
-        <option value="Courier New">Mono</option>
+        <option value="Arial">Sans serif</option>
+        <option value="Palatino Linotype">Literary</option>
+        <option value="Trebuchet MS">Humanist</option>
+        <option value="Courier New">Monospace</option>
       </select>
       <button
         type="button"
