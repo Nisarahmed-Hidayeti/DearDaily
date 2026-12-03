@@ -23,6 +23,7 @@ vi.mock('./useJournalEntry', () => ({
     error: '',
     dirty: false,
     published: false,
+    publicationStatus: 'ready',
     publicMetadata: null,
     action: fixture.action,
     save: vi.fn(),

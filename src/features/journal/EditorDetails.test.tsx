@@ -279,3 +279,37 @@ it('keeps the writing page free of focus controls while preserving old preferenc
   expect(localStorage.getItem('deardaily.writing-focus')).toBe('true')
   expect(screen.queryByRole('button', { name: 'Enter focus mode' })).toBeNull()
 })
+
+it('keeps private editing available when publication lookup fails', async () => {
+  vi.mocked(readStories).mockRejectedValueOnce(new Error('Unavailable'))
+  show()
+  const body = await screen.findByRole(
+    'textbox',
+    { name: 'Journal body' },
+    { timeout: 4000 },
+  )
+  await waitFor(() => expect(body).toHaveTextContent(fixture.body))
+  await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
+  expect(screen.getByRole('button', { name: 'Publish story' })).toBeDisabled()
+  expect(publishStory).not.toHaveBeenCalled()
+  await userEvent.type(screen.getByLabelText('Entry title'), ' updated')
+  await waitFor(
+    () =>
+      expect(saveEntry).toHaveBeenCalledWith(
+        expect.anything(),
+        'A',
+        fixture.id,
+        expect.objectContaining({ title: 'Synthetic details updated' }),
+        fixture.version,
+      ),
+    { timeout: 3500 },
+  )
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Retry visibility check' }),
+  )
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Publish story' })).toBeEnabled(),
+  )
+  expect(loadEntry).toHaveBeenCalledOnce()
+  expect(publishStory).not.toHaveBeenCalled()
+}, 12000)
