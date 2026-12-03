@@ -183,6 +183,12 @@ it('opens a compact mobile sheet, respects available keyboard space and returns 
     const dialog = screen.getByRole('dialog', { name: 'Details & share' })
     expect(dialog).toHaveClass('editor-details-sheet')
     expect(dialog.style.getPropertyValue('--available-height')).toBe('420px')
+    expect(
+      screen.queryByRole('button', { name: 'Publish story' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Share & publish' }),
+    )
     const publish = screen.getByRole('button', { name: 'Publish story' })
     expect(publish).toHaveClass('publication-action')
     expect(publish).toBeEnabled()
@@ -223,7 +229,9 @@ it('retains legacy explicit public choices privately without copying private tag
   )
   expect(screen.queryByLabelText('Public category')).toBeNull()
   expect(screen.queryByLabelText('Public tags')).toBeNull()
-  expect(screen.queryByRole('checkbox', { name: /Attribute this story/ })).toBeNull()
+  expect(
+    screen.queryByRole('checkbox', { name: /Attribute this story/ }),
+  ).toBeNull()
 })
 it('preserves legacy plaintext when adding and removing a page icon', async () => {
   vi.mocked(loadEntry).mockResolvedValue({ ...fixture, writing_document: null })

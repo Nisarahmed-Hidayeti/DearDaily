@@ -418,3 +418,9 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - **Full suite note:** Local full-suite runs intermittently failed existing timing/JSDOM cases (EditorLifetime, a legacy plaintext EditorDetails case, and WorkspaceSearch dialog semantics). The focused Shell/EditorDetails tests passed. PR CI then passed the complete frontend suite, build, service-worker check, isolated database tests, and disposable private-entry/public-audio lifecycle.
 - **Release status:** PR [#144](https://github.com/Nisarahmed-Hidayeti/DearDaily/pull/144) merged on 2026-12-03 as `a8aead2d24eed83a0e53d1e4b924f80e45b7f7ab`. On 2026-12-03, `https://deardaily.blog/app/write` returned HTTP 200 and served `index-DGrTZ9F-.js` and `index-DiwwN1rP.css`, plus `CloudEditor-D57SOoU_.js`. Static inspection confirmed the mobile breadcrumb and publish action are present, the obsolete first-button hide rule is absent, and compact-title/sticky-publish styles are delivered. The Netlify PR preview passed. Actual rendered phone interaction, keyboard behavior, and physical-device verification remain pending because no browser/device is available here.
 - **Scope / rollback:** No database, user content, account, publication, or infrastructure changes. Revert this scoped UI change through a normal PR; no data rollback is needed.
+
+### Write details and publication sheet
+
+- Implemented separate Page details and Share & publish views in the mobile sheet. Desktop keeps both groups in its sidebar. Publication review uses the same sheet styling on phones.
+- Local Chromium verified guest section switching, retained category selection, viewport fit and the sign-in gate at 320, 390 and 430 px, plus the guest flow at 1280 px.
+- Authenticated coverage uses the editor details and consent tests. Hosted authenticated interaction and production delivery require release verification.
