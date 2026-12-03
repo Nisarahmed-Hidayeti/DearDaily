@@ -32,7 +32,8 @@ describe('device-only writing experience', () => {
       ).map((option) => option.value),
     ).toEqual([...journalCategories])
     expect(screen.queryByLabelText('Entry visibility')).not.toBeInTheDocument()
-    expect(screen.getByText('Private on this device')).toBeInTheDocument()
+    expect(screen.queryByText('Private on this device')).not.toBeInTheDocument()
+    expect(screen.queryByText('Saves as you type')).not.toBeInTheDocument()
   })
 
   it('saves real guest writing and metadata to device storage', async () => {
