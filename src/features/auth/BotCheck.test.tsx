@@ -61,3 +61,21 @@ it('replaces endless verification with an honest retry state', async () => {
   unmount()
   expect(remove).toHaveBeenCalledWith('synthetic-widget')
 })
+
+it.each([
+  [252, 'compact'],
+  [360, 'flexible'],
+])('chooses a widget that fits a %d pixel form', async (width, size) => {
+  const measure = vi
+    .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+    .mockReturnValue(width)
+  try {
+    const { renderWidget } = await setup()
+    expect(renderWidget).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ size }),
+    )
+  } finally {
+    measure.mockRestore()
+  }
+})

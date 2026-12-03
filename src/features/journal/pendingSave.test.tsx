@@ -95,3 +95,52 @@ it('restores a private local checkpoint when reopening before cloud sync', async
   expect(reopened.result.current.recovery).toBeNull()
   expect(reopened.result.current.published).toBe(false)
 })
+
+it('preserves the newer local checkpoint if storage rejects the first entry handoff', async () => {
+  let confirm!: (row: JournalEntry) => void
+  const { result } = renderHook(() => useJournalEntry())
+  vi.mocked(saveEntry).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        confirm = resolve
+      }),
+  )
+  act(() =>
+    result.current.setDraft((draft) => ({ ...draft, body: 'First revision' })),
+  )
+  act(() => {
+    void result.current.save()
+  })
+  const submitted = result.current.draft
+  act(() =>
+    result.current.setDraft((draft) => ({
+      ...draft,
+      body: 'Newer private revision',
+    })),
+  )
+  const write = Storage.prototype.setItem
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+    this: Storage,
+    key,
+    value,
+  ) {
+    if (key.includes(result.current.id))
+      throw new DOMException('Full', 'QuotaExceededError')
+    write.call(this, key, value)
+  })
+  await act(async () => {
+    confirm({
+      ...submitted,
+      id: result.current.id,
+      user_id: 'synthetic',
+      version: 1,
+      created_at: 'now',
+      updated_at: 'now',
+    })
+  })
+  expect(result.current.savedLocally).toBe(false)
+  expect(result.current.draft.body).toBe('Newer private revision')
+  expect(Object.values(localStorage)).toContainEqual(
+    expect.stringContaining('Newer private revision'),
+  )
+})

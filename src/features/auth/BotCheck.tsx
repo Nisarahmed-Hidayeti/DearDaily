@@ -9,7 +9,7 @@ interface Turnstile {
       'timeout-callback': () => void
       'error-callback': (code: string) => void
       theme: 'auto'
-      size: 'flexible'
+      size: 'flexible' | 'compact'
     },
   ): string
   remove(id: string): void
@@ -82,7 +82,7 @@ export default function BotCheck({
         id = window.turnstile!.render(target.current, {
           sitekey: siteKey,
           theme: 'auto',
-          size: 'flexible',
+          size: target.current.clientWidth < 300 ? 'compact' : 'flexible',
           callback: (token) => {
             if (!active) return
             clearTimeout(timer)

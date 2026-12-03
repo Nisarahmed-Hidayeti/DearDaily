@@ -101,7 +101,7 @@ it('dismisses the slash menu without entering a hidden focus mode', async () => 
   expect(document.querySelector('.writer-focus')).toBeNull()
 })
 
-it('opens Details & share from the editor without replacing the writing surface', async () => {
+it('keeps keyboard editing uninterrupted by the former share shortcut', async () => {
   render(
     <MemoryRouter>
       <CloudEditor />
@@ -119,7 +119,7 @@ it('opens Details & share from the editor without replacing the writing surface'
   await user.keyboard('{Control>}s{/Control}')
   expect(
     screen.getByRole('button', { name: 'Details & share' }),
-  ).toHaveAttribute('aria-expanded', 'true')
+  ).toHaveAttribute('aria-expanded', 'false')
   expect(body).toHaveFocus()
   expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(body)
   expect(document.getSelection()?.anchorOffset).toBe(offset)

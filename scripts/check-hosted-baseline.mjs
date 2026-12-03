@@ -1,7 +1,7 @@
 /* global process, console, URL, fetch, AbortSignal */
 import assert from 'node:assert/strict'
 
-const site = new URL(process.argv[2] ?? 'https://deardaily.com')
+const site = new URL(process.argv[2] ?? 'https://deardaily.blog')
 assert.equal(site.protocol, 'https:')
 assert.equal(site.href, site.origin + '/')
 const get = (path) => fetch(new URL(path, site), {

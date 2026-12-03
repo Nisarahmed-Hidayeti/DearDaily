@@ -86,21 +86,37 @@ export function useJournalEntry(
     }
   })
   const [savedLocally, setSavedLocally] = useState(false)
+  const lastCheckpoint = useRef<{ key: string; value: string } | null>(null)
   useLayoutEffect(() => {
     if (!ready || recovery) return
     let stored = false
     try {
+      const previous = lastCheckpoint.current
       if (dirty) {
-        localStorage.setItem(
-          recoveryKey,
-          JSON.stringify({ draft, version: row?.version ?? null }),
-        )
+        const value = JSON.stringify({ draft, version: row?.version ?? null })
+        localStorage.setItem(recoveryKey, value)
+        lastCheckpoint.current = { key: recoveryKey, value }
         stored = true
       } else {
         localStorage.removeItem(recoveryKey)
+        lastCheckpoint.current = null
       }
+      if (
+        previous &&
+        previous.key !== recoveryKey &&
+        localStorage.getItem(previous.key) === previous.value
+      )
+        localStorage.removeItem(previous.key)
     } catch {
       // Storage can be disabled or full.
+    }
+    // Adopt the entry URL only when it can reopen the latest committed words.
+    if (
+      row &&
+      (!dirty || stored) &&
+      window.location.pathname === '/app/write'
+    ) {
+      window.history.replaceState(window.history.state, '', '/app/write/' + id)
     }
     let active = true
     queueMicrotask(() => {
@@ -109,7 +125,7 @@ export function useJournalEntry(
     return () => {
       active = false
     }
-  }, [ready, recovery, dirty, draft, row?.version, recoveryKey])
+  }, [ready, recovery, dirty, draft, row, recoveryKey, id])
   useEffect(() => {
     if (!ready || !recovery || recovery.version !== (row?.version ?? null))
       return
@@ -189,21 +205,6 @@ export function useJournalEntry(
           row?.version ?? null,
         )
         if (generation !== epoch.current) return
-        // Canonical URL survives reload without remounting and losing in-flight edits.
-        if (window.location.pathname === '/app/write') {
-          window.history.replaceState(
-            window.history.state,
-            '',
-            '/app/write/' + id,
-          )
-        }
-        if (!row && !loadInitially && !importingDeviceDraft) {
-          try {
-            localStorage.removeItem(recoveryKey)
-          } catch {
-            // Storage can be disabled.
-          }
-        }
         retries.current = 0
         setRetryDelay(0)
         setRow(result)
@@ -242,18 +243,7 @@ export function useJournalEntry(
     })()
     pendingSave.current = request
     return request
-  }, [
-    client,
-    ready,
-    draft,
-    userId,
-    id,
-    row,
-    loadInitially,
-    importingDeviceDraft,
-    recoveryKey,
-    recovery,
-  ])
+  }, [client, ready, draft, userId, id, row, recovery])
   useEffect(() => {
     if (!ready || !dirty || busy || error || recovery || !navigator.onLine)
       return
