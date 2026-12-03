@@ -449,3 +449,9 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - Existing journal pages previously waited for a second request to read public story state. A failed or slow public lookup could block loading private writing. The requests now run independently. Publishing and unpublishing require confirmed visibility. The retry control reloads only public metadata.
 - Regression tests cover a failed public lookup, editing and saving the private entry, retrying visibility, and requiring an explicit publish action. Existing version checks and recovery were reused.
 - Baseline recheck on deardaily.blog passed 12 route shells, 18 linked/offline assets, private route indexing headers, and the public sitemap. The Android association path still serves HTML. PR #139 builds and passes isolated CI, but the production migration requires an encrypted backup and isolated restore as described in PRODUCTION_RELEASE_STATUS.md.
+
+### Production access and legacy private activity
+
+- The authenticated Supabase dashboard showed the Free plan with no managed backups. Its Site URL still used the Netlify host and the allowlist omitted both deardaily.blog auth routes. Added the exact canonical callback and recovery routes and switched the default Site URL to deardaily.blog. Reload confirmed all six allowlist entries and the new default. Legacy redirects were retained. Full hosted recovery and OAuth remain unverified.
+- Netlify's production deploy list reported commit `02799a8`, deploy `6b117c15bdbae8b2a78c3e21`. No infrastructure billing changes were made.
+- Private activity now has a staged migration to count entries with either historical status. It replaces only the private overview function and leaves entry versions, recovery copies and public rhythm settings intact. Production application is held for verified encrypted backup and isolated restore, alongside the separate byline migration.

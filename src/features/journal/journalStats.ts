@@ -5,18 +5,18 @@ export function journalStats(
   rows: Pick<JournalEntry, 'status' | 'entry_date' | 'body'>[],
   today = new Date(),
 ) {
-  const days = new Set(
-    rows.filter((r) => r.status === 'saved').map((r) => r.entry_date),
-  )
+  const counts = new Map<string, number>()
+  for (const { entry_date } of rows)
+    counts.set(entry_date, (counts.get(entry_date) ?? 0) + 1)
   const cursor = new Date(
     today.getFullYear(),
     today.getMonth(),
     today.getDate(),
     12,
   )
-  if (!days.has(localDay(cursor))) cursor.setDate(cursor.getDate() - 1)
+  if (!counts.has(localDay(cursor))) cursor.setDate(cursor.getDate() - 1)
   let streak = 0
-  while (days.has(localDay(cursor))) {
+  while (counts.has(localDay(cursor))) {
     streak++
     cursor.setDate(cursor.getDate() - 1)
   }
@@ -31,9 +31,7 @@ export function journalStats(
     const date = new Date(end)
     date.setDate(end.getDate() - 83 + i)
     const key = localDay(date)
-    const count = rows.filter(
-      (r) => r.status === 'saved' && r.entry_date === key,
-    ).length
+    const count = counts.get(key) ?? 0
     return { date: key, minutes: count, level: Math.min(4, count) }
   })
   return {

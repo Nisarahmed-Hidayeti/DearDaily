@@ -126,7 +126,7 @@ describe('journal save lifecycle', () => {
   })
 })
 describe('honest journal statistics', () => {
-  it('counts saved dates once and ignores drafts/future days for the current streak', () => {
+  it('counts legacy private entries and excludes future dates from the current streak', () => {
     const rows = [
       { ...row(), entry_date: '2026-10-28', status: 'saved' },
       { ...row(), entry_date: '2026-10-28', status: 'saved' },
@@ -135,7 +135,8 @@ describe('honest journal statistics', () => {
       { ...row(), entry_date: '2026-11-01', status: 'saved' },
     ] as JournalEntry[]
     const stats = journalStats(rows, new Date(2026, 9, 28, 12))
-    expect(stats.streak).toBe(2)
+    expect(stats.streak).toBe(3)
+    expect(stats.activity.find((d) => d.date === '2026-10-26')?.minutes).toBe(1)
     expect(stats.activity.find((d) => d.date === '2026-10-28')?.minutes).toBe(2)
     expect(journalStats([], new Date(2026, 9, 28, 12)).streak).toBe(0)
   })
