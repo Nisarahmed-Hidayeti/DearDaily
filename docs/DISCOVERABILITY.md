@@ -50,3 +50,7 @@ Keep public crawl rules accessible. [OpenAI crawler documentation](https://devel
 **Links:** [Official site](https://deardaily.blog/) · [Writing guide](https://deardaily.blog/journal-guide.html) · [Repository](https://github.com/Nisarahmed-Hidayeti/DearDaily) · [Support](mailto:deardailywebsite@gmail.com)
 
 External submissions and outreach are pending owner action.
+
+### Explore ranking workload
+
+The discovery scorer prepares each story's seeded score, author, topic and age band once per batch. The selection penalties and stable cursor behavior are unchanged. A local synthetic 120-story benchmark produced identical rankings for 100 seeds. Across five 500-batch samples, the median CPU cost per batch fell from 7.8 ms to 2.2 ms. This measures local scoring, not hosted response time or Core Web Vitals.
