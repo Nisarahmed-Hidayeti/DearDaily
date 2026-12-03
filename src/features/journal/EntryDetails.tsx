@@ -4,10 +4,12 @@ export function EntryDetails({
   open,
   onClose,
   children,
+  sharing,
 }: {
   open: boolean
   onClose: () => void
   children: ReactNode
+  sharing: ReactNode
 }) {
   const [mobile, setMobile] = useState(
     () => window.matchMedia?.('(max-width: 1100px)').matches ?? false,
@@ -54,7 +56,7 @@ export function EntryDetails({
         style={{ '--available-height': `${height}px` } as CSSProperties}
         onClose={onClose}
       >
-        {children}
+        <DetailsPages details={children} sharing={sharing} />
       </Modal>
     ) : null
   return (
@@ -70,7 +72,43 @@ export function EntryDetails({
           Close details
         </button>
       </header>
-      {children}
+      <div className="details-desktop-body">
+        {children}
+        {sharing}
+      </div>
     </aside>
+  )
+}
+
+function DetailsPages({
+  details,
+  sharing,
+}: {
+  details: ReactNode
+  sharing: ReactNode
+}) {
+  const [page, setPage] = useState<'details' | 'share'>('details')
+  return (
+    <>
+      <div className="details-pages" role="group" aria-label="Choose a section">
+        <button
+          type="button"
+          aria-pressed={page === 'details'}
+          onClick={() => setPage('details')}
+        >
+          Page details
+        </button>
+        <button
+          type="button"
+          aria-pressed={page === 'share'}
+          onClick={() => setPage('share')}
+        >
+          Share &amp; publish
+        </button>
+      </div>
+      <div key={page} className="details-page">
+        {page === 'details' ? details : sharing}
+      </div>
+    </>
   )
 }

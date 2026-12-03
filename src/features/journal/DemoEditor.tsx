@@ -144,32 +144,34 @@ export default function Editor() {
           onChange={(value) => changeDraft({ mood: value })}
         />
       </section>
-      <div className="save-panel">
-        <p className="tiny muted">
-          Sign in to sync this page to your account or publish it.
-        </p>
-        <button
-          className="button secondary"
-          onClick={() => exportMarkdown(draft)}
-        >
-          Export private copy
-        </button>
-        <button
-          className="button secondary"
-          disabled={!body.trim()}
-          onClick={() => setReviewPublic(true)}
-        >
-          Review public export
-        </button>
-        <button
-          className="button secondary"
-          disabled={!body.trim()}
-          onClick={() => setPublishGate(true)}
-        >
-          Publish
-        </button>
-      </div>
     </>
+  )
+  const sharing = (
+    <div className="save-panel">
+      <p className="tiny muted">
+        Sign in to sync this page to your account or publish it.
+      </p>
+      <button
+        className="button secondary"
+        onClick={() => exportMarkdown(draft)}
+      >
+        Export private copy
+      </button>
+      <button
+        className="button secondary"
+        disabled={!body.trim()}
+        onClick={() => setReviewPublic(true)}
+      >
+        Review public export
+      </button>
+      <button
+        className="button publication-action"
+        disabled={!body.trim()}
+        onClick={() => setPublishGate(true)}
+      >
+        Publish
+      </button>
+    </div>
   )
   return (
     <div
@@ -281,12 +283,17 @@ export default function Editor() {
             </output>
           </div>
         </section>
-        <EntryDetails open={detailsOpen} onClose={() => setDetailsOpen(false)}>
+        <EntryDetails
+          sharing={sharing}
+          open={detailsOpen}
+          onClose={() => setDetailsOpen(false)}
+        >
           {details}
         </EntryDetails>
       </div>
       {reviewPublic && (
         <Modal
+          className="publication-confirmation"
           title="Review a public story export"
           onClose={() => setReviewPublic(false)}
         >
@@ -317,10 +324,14 @@ export default function Editor() {
         </Modal>
       )}
       {publishGate && (
-        <Modal title="Sign in to publish" onClose={() => setPublishGate(false)}>
+        <Modal
+          className="publication-confirmation"
+          title="Sign in to publish"
+          onClose={() => setPublishGate(false)}
+        >
           <p>
-            Your writing saves automatically on this device. Sign in to an existing
-            account to publish a story.
+            Your writing saves automatically on this device. Sign in to an
+            existing account to publish a story.
             {signupAvailable
               ? ' You can also create an account.'
               : ' New account registration is currently closed.'}

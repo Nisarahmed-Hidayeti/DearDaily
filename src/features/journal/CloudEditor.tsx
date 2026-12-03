@@ -488,7 +488,172 @@ function EntryForm({
             </output>
           </div>
         </section>
-        <EntryDetails open={detailsOpen} onClose={() => setDetailsOpen(false)}>
+        <EntryDetails
+          open={detailsOpen}
+          onClose={() => setDetailsOpen(false)}
+          sharing={
+            <div className="details-sharing">
+              {communityEnabled && (
+                <section
+                  aria-label="Public story settings"
+                  className="public-story-settings"
+                >
+                  <h2>Public story</h2>
+                  <p className="muted">
+                    Choose what goes into the public copy. Your journal entry
+                    stays private.
+                  </p>
+                  {profile?.visible && (
+                    <label className="publication-check">
+                      <input
+                        type="checkbox"
+                        checked={byline}
+                        disabled={!ready || busy}
+                        onChange={(event) => {
+                          patchPlan({ byline: event.target.checked })
+                          rememberDefault('byline', event.target.checked)
+                        }}
+                      />
+                      Attribute this story to @{profile.username}
+                    </label>
+                  )}
+                  {persistentMusicEnabled &&
+                    draft.music?.provider === 'youtube' && (
+                      <label className="publication-check">
+                        <input
+                          type="checkbox"
+                          checked={draft.music.share}
+                          disabled={!ready || busy}
+                          onChange={(event) => {
+                            rememberDefault('music', event.target.checked)
+                            patch({
+                              music: {
+                                ...draft.music!,
+                                share: event.target.checked,
+                              },
+                            })
+                          }}
+                        />
+                        Include this music
+                      </label>
+                    )}
+                  {voiceNotesEnabled &&
+                    (draft.voice_notes?.length ?? 0) > 0 && (
+                      <label className="publication-check">
+                        <input
+                          type="checkbox"
+                          checked={shareVoiceNotes}
+                          disabled={
+                            !ready ||
+                            busy ||
+                            (draft.voice_notes?.length ?? 0) === 0
+                          }
+                          onChange={(event) => {
+                            const include = event.target.checked
+                            patchPlan({ voiceNotes: include })
+                            if (include)
+                              patch({
+                                voice_notes: (draft.voice_notes ?? []).map(
+                                  (note) => ({ ...note, share: true }),
+                                ),
+                              })
+                          }}
+                        />
+                        Include a copy of voice notes in public
+                      </label>
+                    )}
+                  {voiceNotesEnabled &&
+                    (published || !!draft.voice_notes?.length) && (
+                      <p className="tiny muted">
+                        Live public voice notes:{' '}
+                        {published ? state.publicVoiceCount : 0}. The checkbox
+                        applies when you publish or update the story.
+                      </p>
+                    )}
+                </section>
+              )}
+              {invalidPublicTags && (
+                <p role="alert">
+                  Choose up to five public tags, each under 31 characters.
+                  Private saving is still available.
+                </p>
+              )}
+              <div className="save-panel">
+                <button
+                  className="button publication-action"
+                  disabled={
+                    !row ||
+                    busy ||
+                    dirty ||
+                    !draft.body.trim() ||
+                    invalidPublicTags
+                  }
+                  aria-describedby={
+                    !row || dirty || !draft.body.trim()
+                      ? 'publish-explanation'
+                      : undefined
+                  }
+                  onClick={() => {
+                    setDetailsOpen(false)
+                    setApprovedPhotosKey(null)
+                    if (
+                      communityEnabled &&
+                      richEditorEnabled &&
+                      !draft.writing_document?.publication
+                    )
+                      patchPlan({})
+                    setConfirmation('publish')
+                  }}
+                >
+                  {published ? 'Update public story' : 'Publish story'}
+                </button>
+                {(!row || dirty || !draft.body.trim()) && (
+                  <p id="publish-explanation" className="tiny muted">
+                    {!row
+                      ? 'Save your entry before publishing.'
+                      : dirty
+                        ? 'Wait for your latest edits to save before publishing.'
+                        : !draft.body.trim()
+                          ? 'Add some words before publishing.'
+                          : ''}
+                  </p>
+                )}
+                {published && (
+                  <>
+                    <Link
+                      className="text-link"
+                      to={`/explore/published/${state.id}`}
+                    >
+                      View public story
+                    </Link>
+                    <button
+                      className="button secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        setDetailsOpen(false)
+                        setConfirmation('unpublish')
+                      }}
+                    >
+                      Unpublish story
+                    </button>
+                  </>
+                )}
+                {row && (
+                  <button
+                    className="button secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setDetailsOpen(false)
+                      setConfirmation('delete')
+                    }}
+                  >
+                    Delete entry
+                  </button>
+                )}
+              </div>
+            </div>
+          }
+        >
           <section className="panel">
             <label htmlFor="tags">Tags</label>
             <form
@@ -548,158 +713,12 @@ function EntryForm({
               onChange={(mood) => patch({ mood })}
               disabled={!ready}
             />
-            {communityEnabled && (
-              <section
-                aria-label="Public story settings"
-                className="public-story-settings"
-              >
-                <h2>Public story</h2>
-                {profile?.visible && (
-                  <label className="publication-check">
-                    <input
-                      type="checkbox"
-                      checked={byline}
-                      disabled={!ready || busy}
-                      onChange={(event) => {
-                        patchPlan({ byline: event.target.checked })
-                        rememberDefault('byline', event.target.checked)
-                      }}
-                    />
-                    Attribute this story to @{profile.username}
-                  </label>
-                )}
-                {persistentMusicEnabled &&
-                  draft.music?.provider === 'youtube' && (
-                    <label className="publication-check">
-                      <input
-                        type="checkbox"
-                        checked={draft.music.share}
-                        disabled={!ready || busy}
-                        onChange={(event) => {
-                          rememberDefault('music', event.target.checked)
-                          patch({
-                            music: {
-                              ...draft.music!,
-                              share: event.target.checked,
-                            },
-                          })
-                        }}
-                      />
-                      Include this music
-                    </label>
-                  )}
-                {voiceNotesEnabled && (draft.voice_notes?.length ?? 0) > 0 && (
-                  <label className="publication-check">
-                    <input
-                      type="checkbox"
-                      checked={shareVoiceNotes}
-                      disabled={
-                        !ready || busy || (draft.voice_notes?.length ?? 0) === 0
-                      }
-                      onChange={(event) => {
-                        const include = event.target.checked
-                        patchPlan({ voiceNotes: include })
-                        if (include)
-                          patch({
-                            voice_notes: (draft.voice_notes ?? []).map(
-                              (note) => ({ ...note, share: true }),
-                            ),
-                          })
-                      }}
-                    />
-                    Include a copy of voice notes in public
-                  </label>
-                )}
-                {voiceNotesEnabled &&
-                  (published || !!draft.voice_notes?.length) && (
-                    <p className="tiny muted">
-                      Live public voice notes:{' '}
-                      {published ? state.publicVoiceCount : 0}. The checkbox
-                      applies when you publish or update the story.
-                    </p>
-                  )}
-              </section>
-            )}
           </section>
-          {invalidPublicTags && (
-            <p role="alert">
-              Choose up to five public tags, each under 31 characters. Private
-              saving is still available.
-            </p>
-          )}
-          <div className="save-panel">
-            <button
-              className="button secondary publication-action"
-              disabled={
-                !row || busy || dirty || !draft.body.trim() || invalidPublicTags
-              }
-              aria-describedby={
-                !row || dirty || !draft.body.trim()
-                  ? 'publish-explanation'
-                  : undefined
-              }
-              onClick={() => {
-                setDetailsOpen(false)
-                setApprovedPhotosKey(null)
-                if (
-                  communityEnabled &&
-                  richEditorEnabled &&
-                  !draft.writing_document?.publication
-                )
-                  patchPlan({})
-                setConfirmation('publish')
-              }}
-            >
-              {published ? 'Update public story' : 'Publish story'}
-            </button>
-            {(!row || dirty || !draft.body.trim()) && (
-              <p id="publish-explanation" className="tiny muted">
-                {!row
-                  ? 'Save your entry before publishing.'
-                  : dirty
-                    ? 'Wait for your latest edits to save before publishing.'
-                    : !draft.body.trim()
-                      ? 'Add some words before publishing.'
-                      : ''}
-              </p>
-            )}
-            {published && (
-              <>
-                <Link
-                  className="text-link"
-                  to={`/explore/published/${state.id}`}
-                >
-                  View public story
-                </Link>
-                <button
-                  className="button secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    setDetailsOpen(false)
-                    setConfirmation('unpublish')
-                  }}
-                >
-                  Unpublish story
-                </button>
-              </>
-            )}
-            {row && (
-              <button
-                className="button secondary"
-                disabled={busy}
-                onClick={() => {
-                  setDetailsOpen(false)
-                  setConfirmation('delete')
-                }}
-              >
-                Delete entry
-              </button>
-            )}
-          </div>
         </EntryDetails>
       </div>
       {confirmation && (
         <Modal
+          className="publication-confirmation"
           title={
             confirmation === 'publish'
               ? 'Ready to publish?'
