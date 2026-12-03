@@ -212,6 +212,11 @@ export default function Shell() {
       <div className="studio-main">
         <header className="studio-mobile-header">
           <Logo />
+          {writing && (
+            <Link to="/app/journal" className="studio-writing-breadcrumb">
+              Journal <span>/</span> <span>Private page</span>
+            </Link>
+          )}
         </header>
         {!writing &&
           pathname !== '/' &&

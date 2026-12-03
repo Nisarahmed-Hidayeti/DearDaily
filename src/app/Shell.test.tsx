@@ -38,6 +38,9 @@ function primaryLink(label: string) {
 }
 it('automatically minimizes navigation for writing without saving an implicit preference', async () => {
   workspace()
+  expect(
+    screen.getByRole('link', { name: 'Journal / Private page' }),
+  ).toHaveClass('studio-writing-breadcrumb')
   expect(document.querySelector('.studio-shell')).toHaveAttribute(
     'data-collapsed',
     'true',
