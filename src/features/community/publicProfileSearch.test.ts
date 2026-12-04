@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { searchPublicProfiles } from './communityApi'
+import { restoreStoryByline, searchPublicProfiles } from './communityApi'
 
 describe('public profile search', () => {
   it('only queries public profile fields and filters explicitly visible writers', async () => {
@@ -55,5 +55,30 @@ describe('public profile search', () => {
     const client = { from: vi.fn() }
     expect(await searchPublicProfiles(client as never, '   %,!$ ')).toEqual([])
     expect(client.from).not.toHaveBeenCalled()
+  })
+})
+
+describe('owner-confirmed byline recovery', () => {
+  it('uses the owner-scoped server action and returns its verified handle', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: 'alice_writer', error: null })
+    const client = { rpc }
+
+    await expect(restoreStoryByline(client as never, 'story-id')).resolves.toBe(
+      'alice_writer',
+    )
+    expect(rpc).toHaveBeenCalledWith('restore_my_public_story_byline', {
+      story: 'story-id',
+    })
+  })
+
+  it('does not report a byline restored when the server cannot confirm it', async () => {
+    const client = {
+      rpc: vi
+        .fn()
+        .mockResolvedValue({ data: null, error: new Error('denied') }),
+    }
+    await expect(
+      restoreStoryByline(client as never, 'story-id'),
+    ).rejects.toThrow('Byline restoration was not confirmed')
   })
 })

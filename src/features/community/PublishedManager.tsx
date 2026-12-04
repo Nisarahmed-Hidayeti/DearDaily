@@ -4,7 +4,12 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { PageHeading, Modal } from '../../components/Shared'
 import { unpublishStory } from '../journal/journalApi'
-import { storyFields, listOwnStoryIds } from './communityApi'
+import {
+  storyFields,
+  listOwnStoryIds,
+  myProfile,
+  restoreStoryByline,
+} from './communityApi'
 import type { CommunityStory } from './communityApi'
 export default function PublishedManager() {
   const { client, session } = useAuth()
@@ -12,7 +17,11 @@ export default function PublishedManager() {
   const [message, setMessage] = useState('Loading your stories…')
   const [retry, setRetry] = useState(0)
   const [selected, setSelected] = useState<CommunityStory | null>(null)
+  const [restoreSelected, setRestoreSelected] = useState<CommunityStory | null>(
+    null,
+  )
   const [busy, setBusy] = useState(false)
+  const [canRestoreByline, setCanRestoreByline] = useState(false)
   useEffect(() => {
     let active = true
     if (!client || !session) return
@@ -41,6 +50,20 @@ export default function PublishedManager() {
       if (active)
         setMessage('Could not confirm your published stories. Reload to retry.')
     })
+    return () => {
+      active = false
+    }
+  }, [client, session, retry])
+  useEffect(() => {
+    let active = true
+    if (!client || !session) return
+    void myProfile(client)
+      .then((profile) => {
+        if (active) setCanRestoreByline(profile?.visible === true)
+      })
+      .catch(() => {
+        if (active) setCanRestoreByline(false)
+      })
     return () => {
       active = false
     }
@@ -86,6 +109,14 @@ export default function PublishedManager() {
             <Link className="text-link" to={`/explore/published/${r.id}`}>
               View
             </Link>
+            {!r.public_username && canRestoreByline && (
+              <button
+                className="text-link"
+                onClick={() => setRestoreSelected(r)}
+              >
+                Restore byline
+              </button>
+            )}
             <Link className="text-link" to={`/app/write/${r.id}`}>
               Review update / delete
             </Link>
@@ -95,6 +126,48 @@ export default function PublishedManager() {
           </div>
         </section>
       ))}
+      {restoreSelected && (
+        <Modal
+          title="Restore this story’s byline?"
+          onClose={() => {
+            if (!busy) setRestoreSelected(null)
+          }}
+        >
+          <p>
+            Your public profile name will appear on this story. Its text is
+            already public. You can hide your profile again in settings.
+          </p>
+          <button
+            className="button"
+            disabled={busy}
+            onClick={async () => {
+              if (!client) return
+              setBusy(true)
+              try {
+                const username = await restoreStoryByline(
+                  client,
+                  restoreSelected.id,
+                )
+                setRows((current) =>
+                  current.map((story) =>
+                    story.id === restoreSelected.id
+                      ? { ...story, public_username: username }
+                      : story,
+                  ),
+                )
+                setRestoreSelected(null)
+                window.dispatchEvent(new Event('deardaily:public-stories'))
+              } catch {
+                setMessage('Byline not confirmed. Reload to check your story.')
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Confirm byline
+          </button>
+        </Modal>
+      )}
       {selected && (
         <Modal
           title="Unpublish this story?"

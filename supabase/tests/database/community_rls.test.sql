@@ -57,7 +57,7 @@ select set_config('request.jwt.claims','{"sub":"40000000-0000-0000-0000-00000000
 select lives_ok($$update public.public_profiles set visible=false$$,'A opts out');
 select is((select public_username from public.public_stories),null::text,'optout detaches all story attribution');
 select lives_ok($$update public.public_profiles set visible=true$$,'A opts back in');
-select is((select public_username from public.public_stories),null::text,'opt back in does not silently relink');
+select is((select public_username from public.public_stories),'writer_a','opt back in restores only the previously approved byline');
 select set_config('request.jwt.claims','{"sub":"40000000-0000-0000-0000-000000000002","role":"authenticated"}',true);
 update public.public_profiles set visible=true;
 select set_config('request.jwt.claims','{"sub":"40000000-0000-0000-0000-000000000001","role":"authenticated"}',true);
