@@ -128,18 +128,23 @@ it('cannot share private photos while the public profile is hidden', async () =>
   })
 })
 it('clears photo-sharing consent and autosaves it when the profile becomes private', async () => {
-  mocks.own.mockResolvedValue({
+  const initial = {
     ...empty,
     avatar_asset: avatar,
+    banner_asset: banner,
     share_avatar: true,
     version: 3,
-  })
-  const { rerender } = render(
-    <ProfilePhotos fallback="☾" publicVisible />,
-  )
+  }
+  mocks.own
+    .mockResolvedValueOnce(initial)
+    .mockResolvedValueOnce({ ...initial, share_avatar: false, version: 4 })
+  const { rerender } = render(<ProfilePhotos fallback="☾" publicVisible />)
   expect(
     await screen.findByRole('checkbox', { name: /Show my photo publicly/ }),
   ).toBeChecked()
+  fireEvent.change(screen.getByRole('slider', { name: 'Banner position' }), {
+    target: { value: '75' },
+  })
 
   rerender(<ProfilePhotos fallback="☾" publicVisible={false} />)
 
@@ -150,9 +155,34 @@ it('clears photo-sharing consent and autosaves it when the profile becomes priva
   expect(mocks.save.mock.calls[0][1]).toMatchObject({
     avatar_asset: avatar,
     share_avatar: false,
-    version: 3,
+    banner_position: 75,
+    version: 4,
   })
-  expect(mocks.own).toHaveBeenCalledTimes(1)
+  expect(mocks.own).toHaveBeenCalledTimes(2)
+})
+it('preserves local edits and blocks autosave when another tab changed the same photo setting', async () => {
+  const initial = {
+    ...empty,
+    avatar_asset: avatar,
+    banner_asset: banner,
+    share_avatar: true,
+    version: 3,
+  }
+  mocks.own
+    .mockResolvedValueOnce(initial)
+    .mockResolvedValueOnce({ ...initial, banner_position: 60, version: 4 })
+  const { rerender } = render(<ProfilePhotos fallback="☾" publicVisible />)
+  const slider = await screen.findByRole('slider', { name: 'Banner position' })
+  fireEvent.change(slider, { target: { value: '75' } })
+
+  rerender(<ProfilePhotos fallback="☾" publicVisible={false} />)
+
+  expect(await screen.findByText(/changed in another tab/i)).toBeVisible()
+  expect(screen.getByRole('slider', { name: 'Banner position' })).toHaveValue(
+    '75',
+  )
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  expect(mocks.save).not.toHaveBeenCalled()
 })
 it('routes a dropped banner through cropping and leaves it private before saving', async () => {
   mocks.upload.mockResolvedValue(banner)
