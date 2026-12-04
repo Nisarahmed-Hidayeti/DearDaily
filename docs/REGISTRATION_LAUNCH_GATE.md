@@ -1,8 +1,12 @@
-# Current activation — November 8, 2026
+# Current activation — December 4, 2026
 
-Protected beta registration is OPEN after explicit owner approval. Email verification and Google signup are enabled; email confirmation, CAPTCHA and RLS remain enforced; anonymous Auth stays OFF. Live password login was owner-confirmed and live Google login observed. Missing CAPTCHA is rejected without a user/session. The live image origin was separately approved and the full synthetic photo publish/unpublish flow passed. See the latest AUTH_ACTIVATION_PLAN.md checkpoint for exact evidence.
+**Public registration is CLOSED. Do not enable it until the critical launch gates below have current evidence.** Older checkpoints in this file record historical verification and do not override this status.
 
-Audio, optional public streaks and expanded owner controls remain unfinished/disabled on the hosted site. Those are separate from registration activation. Operational retention/restore, wider legal/age review and free-tier email quotas remain limitations, not guarantees.
+The production code for PRs #139 and #155 is deployed, but their database migrations are not applied. A full encrypted database/Auth and media backup was restored in an isolated Supabase-compatible PostgreSQL 17.11 environment. The restoration and database-to-media reference checks passed; this does not resolve the production migration ledger. The hosted project has no `supabase_migrations.schema_migrations` table, so migration history must be reconciled against the complete deployed schema before either migration can be safely released.
+
+**Registration readiness: NO-GO.** Hosted two-account privacy, recovery/OAuth/Turnstile, audio consent and revocation, account deletion fulfillment, offline relaunch and conflict recovery, Android device/App Links/signing, and public-story HTTP/social metadata remain unverified or incomplete. See `docs/PRODUCTION_RELEASE_STATUS.md` and the latest checkpoint in `docs/ENGINEERING_PROGRESS.md` for evidence and exact limitations.
+
+This paragraph is the current status. The November 8 activation below is retained only as historical evidence and must not be used to reopen registration.
 
 ## Earlier checkpoints (historical; superseded above)
 
