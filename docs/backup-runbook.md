@@ -1,56 +1,60 @@
 # Production backup and isolated restore
 
-## Current local preparation
+## Latest verified recovery rehearsal — 2026-12-04
 
-The owner-run backup kit is kept outside the repository at `$HOME/Backups/DearDaily`.
-It writes the final backup only as a GPG AES-256 encrypted archive. Temporary database
-exports are staged under `/dev/shm` (RAM-backed storage) and removed on exit. The
-system's swap is zram, and the repository remains free of backup data and credentials.
+The owner created encrypted local backups and ran the full restoration rehearsal
+using a network-disabled Supabase PostgreSQL 17.11 stack with its database on
+RAM-backed storage. The existing archives were reused; no repeat export was made.
 
-The host did not have PostgreSQL client utilities. PostgreSQL 18.7 client/server
-binaries were downloaded from the configured CachyOS package mirror, verified against
-the CachyOS signing key, and extracted to `$HOME/.local/opt/deardaily-postgresql-18`;
-they were not installed system-wide. `pg_dump --version` and a disposable, local,
-RAM-backed PostgreSQL start/query/stop check passed. No production connection was made.
+- Database/Auth archive: `deardaily-database-20261204T162619Z.tar.gpg`
+- Storage media archive: `deardaily-media-20261204T162705Z.tar.gpg`
+- Media: 13 objects in 4 buckets, 6,796,284 bytes; all per-object SHA-256 checks
+  passed.
+- Database-to-media consistency: all 13 Storage metadata records matched the
+  archive and all 13 application references resolved. The snapshots were 46
+  seconds apart, with the media snapshot later; this is close in time but is not
+  an atomic snapshot.
+- Isolated checks: Auth and application restoration, managed-role/grant
+  compatibility, RLS privacy checks, and synthetic restore compatibility passed.
+  Results included `CROSS_ARCHIVE_RESTORE=PASS`,
+  `SNAPSHOT_OBJECT_SET=MATCH`, and `DATABASE_AUTH_PERMISSION_RESTORE=PASS`.
+- The temporary restore stack was removed. The encrypted source archives were
+  left unchanged, and no private row text, object names, or credentials were
+  displayed.
 
-## First export: Database and Auth
+The database dump used `--no-owner`; restored objects therefore had the isolated
+`supabase_admin` owner. Original per-object owners and excluded role password
+hashes were not verified. This is an isolated recovery rehearsal, not a production
+restore. The project has no managed backup retention on its verified Free plan.
+Keep an owner-controlled second encrypted copy outside this laptop before relying
+on these archives as disaster recovery.
 
-The private `backup-database.sh` prompts for the database password without echoing it,
-stores it only in a mode-0600 temporary libpq password file in `/dev/shm`, and invokes
-`pg_dump` against the IPv4 session pooler. The full database custom archive includes
-application data, Auth tables and Storage metadata. It also records non-content counts
-for `auth.users`, `public.journal_entries`, `public.public_stories`, and `storage.objects`.
-An encrypted database-only backup is a partial backup until the Storage object export
-and isolated restore have both succeeded.
+## Repeat the backup safely
 
-Before encryption, the script attempts to restore the complete database and role dump
-into a fresh PostgreSQL cluster under `/dev/shm`. It uses no production target and
-reports a blocked restore if Supabase-managed extensions prevent a faithful local restore.
-The test cluster is stopped before the script exits.
+The owner-run scripts are outside the repository at `$HOME/Backups/DearDaily`.
+They stage temporary exports in RAM-backed storage, encrypt archives locally with
+GPG, verify checksums, and avoid printing private contents. Use the one shared
+GPG phrase saved in the owner’s password manager; never pass it in a command,
+commit, environment file, or chat message.
 
-No password is embedded in the script, repository, command arguments, shell history,
-or output. Run it from a trusted local terminal, not from a shared log or chat:
+Run the database and Auth export only when intentionally creating a new recovery
+point. Run the Storage media export for the same recovery window. Then verify the
+decrypted archives and perform a complete isolated restoration before replacing
+the last known-good recovery point. Never point restore tooling at production.
 
-```bash
-bash "$HOME/Backups/DearDaily/backup-database.sh"
-```
+The database password, Supabase API key, and GPG phrase are separate credentials.
+Enter each only at the private prompt that identifies it. Do not repeat exports
+just because a restore test failed: preserve the existing archives and repair the
+isolated restore procedure first.
 
-The script asks for the database password and a new GPG archive passphrase privately.
-The archive passphrase must be saved in the owner's password manager; it cannot be
-recovered if lost. Do not send either secret to an assistant or put them in a command.
+## Operational gaps
 
-## Remaining backup stages
-
-1. Export every Storage bucket and object through the read-only Storage API to a
-   separate RAM-backed staging area; record bucket/key, byte count, MIME type and
-   SHA-256 inside the separately encrypted Storage archive.
-2. Verify the archive checksum, GPG decryption, database archive TOC, Auth and app-table
-   presence, Storage object count and per-object hashes.
-3. Restore the database to a separate isolated environment, never the production URL;
-   compare only aggregate counts and hashes, and verify authorization using synthetic
-   accounts. Do not replay migrations on production as part of restoration.
-4. Mark backup readiness complete only after the isolated restore succeeds. Store the
-   encrypted archive outside the repository and keep a second owner-controlled copy.
-
-The Supabase project is on its Free plan and shows no managed backups. No production
-database export, object export, or isolated restore has yet been performed.
+- The two verified snapshots are not transactionally coordinated. A future
+  recovery point should minimize the interval and compare the database object set
+  with Storage again before it is treated as a recovery point.
+- No scheduled backup, off-device retention, or recurring restore drill has been
+  established. Do not claim those protections are active.
+- The current production migration ledger is absent. Do not run `supabase db push`,
+  reset production, create a partial ledger, or mark migrations applied by hand.
+  First authenticate and link the CLI, inventory deployed objects against every
+  historical migration, and produce a reviewed reconciliation plan.
