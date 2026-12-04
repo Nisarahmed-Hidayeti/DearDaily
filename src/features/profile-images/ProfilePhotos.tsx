@@ -32,10 +32,16 @@ export function ProfilePhotos({
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [attempt, setAttempt] = useState(0),
-    [file, setFile] = useState<{ file: File; slot: ImageSlot } | null>(null)
+    [file, setFile] = useState<{ file: File; slot: ImageSlot } | null>(null),
+    [reconciliationConflict, setReconciliationConflict] = useState(false)
   const draftRef = useRef(draft),
     savedRef = useRef(saved),
-    saveTask = useRef<Promise<void> | null>(null)
+    saveTask = useRef<Promise<void> | null>(null),
+    visibilityRef = useRef<boolean | null>(null),
+    previousVisibility = useRef<boolean | null>(null),
+    initialVisibility = useRef(publicVisible),
+    reconciliationInProgress = useRef(false),
+    reconciliationFailed = useRef(false)
   const avatar = useRef<HTMLInputElement>(null),
     banner = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -49,6 +55,9 @@ export function ProfilePhotos({
       window.removeEventListener('deardaily:edit-profile-photo', openPicker)
   }, [])
   useEffect(() => {
+    visibilityRef.current = publicVisible
+  }, [publicVisible])
+  useEffect(() => {
     let active = true
     if (!profileImagesEnabled || !client || !who) return
     void ownImages(client)
@@ -58,6 +67,7 @@ export function ProfilePhotos({
           setSaved(v)
           draftRef.current = v
           savedRef.current = v
+          previousVisibility.current = initialVisibility.current
           setReady(true)
           setMessage('')
         }
@@ -71,7 +81,7 @@ export function ProfilePhotos({
     return () => {
       active = false
     }
-  }, [client, who, publicVisible, attempt])
+  }, [client, who, attempt])
   useEffect(() => {
     draftRef.current = draft
     savedRef.current = saved
@@ -80,8 +90,89 @@ export function ProfilePhotos({
     if (candidate && !busy) setFile({ file: candidate, slot })
   }
   const patch = (p: Partial<ProfileImages>) => setDraft((v) => ({ ...v, ...p }))
+  const reconcileVisibility = useCallback(async () => {
+    if (!client || !ready || reconciliationInProgress.current) return
+    reconciliationInProgress.current = true
+    setBusy(true)
+    try {
+      const remote = await ownImages(client)
+      const baseline = savedRef.current
+      const local = draftRef.current
+      const editableFields = [
+        'avatar_asset',
+        'banner_asset',
+        'banner_position',
+      ] as const
+      const conflicted = editableFields.some(
+        (field) =>
+          local[field] !== baseline[field] &&
+          remote[field] !== baseline[field] &&
+          local[field] !== remote[field],
+      )
+      if (conflicted) {
+        reconciliationFailed.current = true
+        setReconciliationConflict(true)
+        setMessage(
+          'Profile photos changed in another tab. Reload to review the latest version before editing.',
+        )
+        return
+      }
+
+      const rebased: ProfileImages = {
+        ...remote,
+        avatar_asset:
+          local.avatar_asset === baseline.avatar_asset
+            ? remote.avatar_asset
+            : local.avatar_asset,
+        banner_asset:
+          local.banner_asset === baseline.banner_asset
+            ? remote.banner_asset
+            : local.banner_asset,
+        banner_position:
+          local.banner_position === baseline.banner_position
+            ? remote.banner_position
+            : local.banner_position,
+        share_avatar: publicVisible
+          ? local.share_avatar === baseline.share_avatar
+            ? remote.share_avatar
+            : local.share_avatar
+          : false,
+        share_banner: publicVisible
+          ? local.share_banner === baseline.share_banner
+            ? remote.share_banner
+            : local.share_banner
+          : false,
+      }
+      savedRef.current = remote
+      setSaved(remote)
+      draftRef.current = rebased
+      setDraft(rebased)
+      reconciliationFailed.current = false
+      setReconciliationConflict(false)
+      setMessage('')
+    } catch {
+      reconciliationFailed.current = true
+      setReconciliationConflict(false)
+      setMessage('Could not refresh profile photos. Retry when connected.')
+    } finally {
+      reconciliationInProgress.current = false
+      setBusy(false)
+    }
+  }, [client, publicVisible, ready])
+  useEffect(() => {
+    if (!ready || previousVisibility.current === visibilityRef.current) return
+    previousVisibility.current = visibilityRef.current
+    void reconcileVisibility()
+  }, [publicVisible, ready, reconcileVisibility])
   const synchronize = useCallback(() => {
-    if (!client || !ready || saveTask.current) return saveTask.current
+    if (
+      !client ||
+      !ready ||
+      reconciliationInProgress.current ||
+      reconciliationFailed.current ||
+      saveTask.current
+    )
+      return saveTask.current
     const task = (async () => {
       setBusy(true)
       try {
@@ -91,15 +182,23 @@ export function ProfilePhotos({
           const next = {
             ...current,
             version: previous.version,
-            share_avatar: publicVisible && current.share_avatar,
-            share_banner: publicVisible && current.share_banner,
+            share_avatar:
+              visibilityRef.current === true && current.share_avatar,
+            share_banner:
+              visibilityRef.current === true && current.share_banner,
           }
           if (JSON.stringify(next) === JSON.stringify(previous)) break
 
           const confirmed = await saveImages(client, next)
           savedRef.current = confirmed
           setSaved(confirmed)
-          if (JSON.stringify(draftRef.current) === JSON.stringify(next)) {
+          const latest = draftRef.current
+          const latestWithConsent = {
+            ...latest,
+            share_avatar: visibilityRef.current === true && latest.share_avatar,
+            share_banner: visibilityRef.current === true && latest.share_banner,
+          }
+          if (JSON.stringify(latestWithConsent) === JSON.stringify(next)) {
             draftRef.current = confirmed
             setDraft(confirmed)
           }
@@ -127,12 +226,19 @@ export function ProfilePhotos({
       saveTask.current = null
     })
     return task
-  }, [client, ready, publicVisible])
+  }, [client, ready])
   useEffect(() => {
-    if (!ready || JSON.stringify(draft) === JSON.stringify(saved)) return
+    if (!ready) return
+    const current = {
+      ...draft,
+      share_avatar: publicVisible && draft.share_avatar,
+      share_banner: publicVisible && draft.share_banner,
+    }
+    if (reconciliationInProgress.current || reconciliationFailed.current) return
+    if (JSON.stringify(current) === JSON.stringify(saved)) return
     const timer = window.setTimeout(() => void synchronize(), 650)
     return () => window.clearTimeout(timer)
-  }, [draft, saved, ready, synchronize])
+  }, [draft, saved, ready, publicVisible, synchronize])
   if (!profileImagesEnabled) return null
   return (
     <section
@@ -282,9 +388,7 @@ export function ProfilePhotos({
           </label>
         )}
         {!publicVisible && (draft.avatar_asset || draft.banner_asset) && (
-          <small>
-            Make your profile public to share photos.
-          </small>
+          <small>Make your profile public to share photos.</small>
         )}
       </fieldset>
       {message && (
@@ -293,7 +397,11 @@ export function ProfilePhotos({
           <button
             type="button"
             className="text-button"
-            onClick={() => void synchronize()}
+            onClick={() => {
+              if (reconciliationConflict) window.location.reload()
+              else if (reconciliationFailed.current) void reconcileVisibility()
+              else void synchronize()
+            }}
           >
             Retry
           </button>

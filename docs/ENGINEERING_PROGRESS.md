@@ -516,3 +516,11 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - **Release status:** PR #160 merged as `a97893a48dc39ecfb264645c07539a60424d482e`. Branch CI and post-merge CI both passed, including all 382 frontend tests, build/lint/typecheck, isolated Supabase reset/database tests, private-entry/public-voice smoke checks, and profile-image permissions. Netlify deploy preview passed.
 - **Production check:** On 2026-12-04, `deardaily.blog` served `ProfileSettings-CaRxedYw.js`, which contains the new retry-only error state and no “Save photos” control. This verifies the behavior is present on the live origin. The exact main deploy ID was not available from the repository's checks, so the Netlify deployment identity itself remains unconfirmed.
 - **Rollback:** Revert this scoped frontend change through a normal PR; it has no database migration or production data effect.
+
+### Profile visibility and photo-consent race follow-up (2026-12-04)
+
+- **Confirmed issue:** Saving a public-profile visibility change triggered a profile-photo reload. That could replace unsynchronized photo edits, and previously approved image-sharing flags could be retained behind a private profile and become active again when visibility was restored.
+- **Implemented locally:** Photo settings reconcile with the server after a visibility change instead of blindly reloading. They preserve unrelated local edits, use the server's new version, clear both sharing consents when the profile becomes private, and keep them off when it is made public again. If the same field changed concurrently in another tab, local values are retained and the UI asks the user to reload and review before continuing.
+- **Regression coverage:** Added visibility-transition tests asserting server reconciliation, preserved banner-position edits, cleared consent, save against the refreshed version, and a conflict block when another tab changed the same field. Focused suite passed (7 tests); `npm run typecheck` and `npm run lint` passed. Full CI/build are pending.
+- **Release status:** Local branch `fix/profile-privacy-autosave-race`. Not yet committed, CI-verified, merged, or deployed.
+- **Rollback:** Revert this frontend-only change through a normal PR. No migration or production data update is included.
