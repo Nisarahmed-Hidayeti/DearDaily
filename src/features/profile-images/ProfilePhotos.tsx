@@ -71,7 +71,7 @@ export function ProfilePhotos({
     return () => {
       active = false
     }
-  }, [client, who, publicVisible, attempt])
+  }, [client, who, attempt])
   useEffect(() => {
     draftRef.current = draft
     savedRef.current = saved
@@ -99,7 +99,13 @@ export function ProfilePhotos({
           const confirmed = await saveImages(client, next)
           savedRef.current = confirmed
           setSaved(confirmed)
-          if (JSON.stringify(draftRef.current) === JSON.stringify(next)) {
+          const latest = draftRef.current
+          const latestWithConsent = {
+            ...latest,
+            share_avatar: publicVisible && latest.share_avatar,
+            share_banner: publicVisible && latest.share_banner,
+          }
+          if (JSON.stringify(latestWithConsent) === JSON.stringify(next)) {
             draftRef.current = confirmed
             setDraft(confirmed)
           }
@@ -129,10 +135,16 @@ export function ProfilePhotos({
     return task
   }, [client, ready, publicVisible])
   useEffect(() => {
-    if (!ready || JSON.stringify(draft) === JSON.stringify(saved)) return
+    if (!ready) return
+    const current = {
+      ...draft,
+      share_avatar: publicVisible && draft.share_avatar,
+      share_banner: publicVisible && draft.share_banner,
+    }
+    if (JSON.stringify(current) === JSON.stringify(saved)) return
     const timer = window.setTimeout(() => void synchronize(), 650)
     return () => window.clearTimeout(timer)
-  }, [draft, saved, ready, synchronize])
+  }, [draft, saved, ready, publicVisible, synchronize])
   if (!profileImagesEnabled) return null
   return (
     <section

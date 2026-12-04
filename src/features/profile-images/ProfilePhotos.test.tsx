@@ -127,6 +127,33 @@ it('cannot share private photos while the public profile is hidden', async () =>
     share_avatar: false,
   })
 })
+it('clears photo-sharing consent and autosaves it when the profile becomes private', async () => {
+  mocks.own.mockResolvedValue({
+    ...empty,
+    avatar_asset: avatar,
+    share_avatar: true,
+    version: 3,
+  })
+  const { rerender } = render(
+    <ProfilePhotos fallback="☾" publicVisible />,
+  )
+  expect(
+    await screen.findByRole('checkbox', { name: /Show my photo publicly/ }),
+  ).toBeChecked()
+
+  rerender(<ProfilePhotos fallback="☾" publicVisible={false} />)
+
+  expect(
+    await screen.findByRole('checkbox', { name: /Show my photo publicly/ }),
+  ).not.toBeChecked()
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
+  expect(mocks.save.mock.calls[0][1]).toMatchObject({
+    avatar_asset: avatar,
+    share_avatar: false,
+    version: 3,
+  })
+  expect(mocks.own).toHaveBeenCalledTimes(1)
+})
 it('routes a dropped banner through cropping and leaves it private before saving', async () => {
   mocks.upload.mockResolvedValue(banner)
   const user = userEvent.setup()

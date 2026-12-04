@@ -516,3 +516,11 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - **Release status:** PR #160 merged as `a97893a48dc39ecfb264645c07539a60424d482e`. Branch CI and post-merge CI both passed, including all 382 frontend tests, build/lint/typecheck, isolated Supabase reset/database tests, private-entry/public-voice smoke checks, and profile-image permissions. Netlify deploy preview passed.
 - **Production check:** On 2026-12-04, `deardaily.blog` served `ProfileSettings-CaRxedYw.js`, which contains the new retry-only error state and no “Save photos” control. This verifies the behavior is present on the live origin. The exact main deploy ID was not available from the repository's checks, so the Netlify deployment identity itself remains unconfirmed.
 - **Rollback:** Revert this scoped frontend change through a normal PR; it has no database migration or production data effect.
+
+### Profile visibility and photo-consent race follow-up (2026-12-04)
+
+- **Confirmed issue:** Saving a public-profile visibility change triggered a profile-photo reload. That could replace unsynchronized photo edits, and previously approved image-sharing flags could be retained behind a private profile and become active again when visibility was restored.
+- **Implemented locally:** Photo settings no longer reload on visibility changes. The autosave compares effective consent against the server-confirmed state, persists `share_avatar=false` and `share_banner=false` when the profile becomes private, and updates local state after confirmation so making the profile public later does not silently re-share photos.
+- **Regression coverage:** Added a visibility-transition test asserting the consent is cleared, persisted using the current version, and the profile data is not reloaded. Focused suite passed (6 tests); `npm run typecheck` and `npm run lint` passed. Full CI/build are pending.
+- **Release status:** Local branch `fix/profile-privacy-autosave-race`. Not yet committed, CI-verified, merged, or deployed.
+- **Rollback:** Revert this frontend-only change through a normal PR. No migration or production data update is included.
