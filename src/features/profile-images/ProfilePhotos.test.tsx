@@ -80,7 +80,7 @@ beforeEach(() => {
     version: v.version + 1,
   }))
 })
-it('keeps a newly cropped photo private until deliberate sharing and backend-confirmed saving', async () => {
+it('automatically saves a newly cropped photo privately before deliberate sharing', async () => {
   const user = userEvent.setup()
   render(<ProfilePhotos fallback="☾" publicVisible />)
   await waitFor(() =>
@@ -95,16 +95,21 @@ it('keeps a newly cropped photo private until deliberate sharing and backend-con
     name: /Show my photo publicly/,
   })
   expect(consent).not.toBeChecked()
-  expect(mocks.save).not.toHaveBeenCalled()
-  await user.click(consent)
-  await user.click(screen.getByRole('button', { name: 'Save photos' }))
-  await screen.findByText('Photos saved.')
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
   expect(mocks.save.mock.calls[0][1]).toMatchObject({
+    avatar_asset: avatar,
+    share_avatar: false,
+    version: 0,
+  })
+  await user.click(consent)
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2))
+  expect(mocks.save.mock.calls[1][1]).toMatchObject({
     avatar_asset: avatar,
     share_avatar: true,
     banner_asset: null,
-    version: 0,
+    version: 1,
   })
+  expect(screen.queryByRole('button', { name: 'Save photos' })).toBeNull()
 })
 it('cannot share private photos while the public profile is hidden', async () => {
   mocks.own.mockResolvedValue({ ...empty, avatar_asset: avatar })
@@ -116,8 +121,7 @@ it('cannot share private photos while the public profile is hidden', async () =>
   await user.click(
     screen.getByRole('button', { name: 'Remove photo · use icon' }),
   )
-  await user.click(screen.getByRole('button', { name: 'Save photos' }))
-  await screen.findByText('Photos saved.')
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
   expect(mocks.save.mock.calls[0][1]).toMatchObject({
     avatar_asset: null,
     share_avatar: false,
@@ -148,7 +152,11 @@ it('routes a dropped banner through cropping and leaves it private before saving
       name: 'Show my banner publicly',
     }),
   ).not.toBeChecked()
-  expect(mocks.save).not.toHaveBeenCalled()
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
+  expect(mocks.save.mock.calls[0][1]).toMatchObject({
+    banner_asset: banner,
+    share_banner: false,
+  })
 })
 it('persists banner positioning and restores a preset without deleting journal content', async () => {
   mocks.own.mockResolvedValue({ ...empty, banner_asset: banner, version: 4 })
@@ -164,18 +172,16 @@ it('persists banner positioning and restores a preset without deleting journal c
     name: 'Banner position',
   })
   fireEvent.change(position, { target: { value: '75' } })
-  await user.click(screen.getByRole('button', { name: 'Save photos' }))
-  await screen.findByText('Photos saved.')
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
   expect(mocks.save.mock.calls[0][1].banner_position).not.toBe(50)
   await user.click(screen.getByRole('button', { name: 'Restore preset' }))
-  await user.click(screen.getByRole('button', { name: 'Save photos' }))
   await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2))
   expect(mocks.save.mock.calls[1][1]).toMatchObject({
     banner_asset: null,
     share_banner: false,
   })
 })
-it('does not claim success on a failed save and retains changes for explicit reconciliation', async () => {
+it('keeps failed changes visible and offers retry only when automatic sync fails', async () => {
   mocks.own.mockResolvedValue({ ...empty, avatar_asset: avatar })
   mocks.save.mockRejectedValue(Error('Reload before retrying.'))
   const user = userEvent.setup()
@@ -183,9 +189,8 @@ it('does not claim success on a failed save and retains changes for explicit rec
   await user.click(
     await screen.findByRole('checkbox', { name: /Show my photo publicly/ }),
   )
-  await user.click(screen.getByRole('button', { name: 'Save photos' }))
   await screen.findByText('Reload before retrying.')
-  expect(screen.queryByText('Photos saved.')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   expect(
     screen.getByRole('checkbox', { name: /Show my photo publicly/ }),
   ).toBeChecked()

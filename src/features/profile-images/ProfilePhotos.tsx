@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Camera, ImagePlus } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import {
@@ -33,6 +33,9 @@ export function ProfilePhotos({
     [message, setMessage] = useState(''),
     [attempt, setAttempt] = useState(0),
     [file, setFile] = useState<{ file: File; slot: ImageSlot } | null>(null)
+  const draftRef = useRef(draft),
+    savedRef = useRef(saved),
+    saveTask = useRef<Promise<void> | null>(null)
   const avatar = useRef<HTMLInputElement>(null),
     banner = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -53,6 +56,8 @@ export function ProfilePhotos({
         if (active) {
           setDraft(v)
           setSaved(v)
+          draftRef.current = v
+          savedRef.current = v
           setReady(true)
           setMessage('')
         }
@@ -67,35 +72,68 @@ export function ProfilePhotos({
       active = false
     }
   }, [client, who, publicVisible, attempt])
-  if (!profileImagesEnabled) return null
+  useEffect(() => {
+    draftRef.current = draft
+    savedRef.current = saved
+  }, [draft, saved])
   const choose = (candidate: File | undefined, slot: ImageSlot) => {
     if (candidate && !busy) setFile({ file: candidate, slot })
   }
   const patch = (p: Partial<ProfileImages>) => setDraft((v) => ({ ...v, ...p }))
-  const save = async () => {
-    if (!client || !ready || busy) return
-    setBusy(true)
-    setMessage('Saving photos…')
-    try {
-      const v = await saveImages(client, {
-        ...draft,
-        share_avatar: publicVisible && draft.share_avatar,
-        share_banner: publicVisible && draft.share_banner,
-      })
-      setDraft(v)
-      setSaved(v)
-      setMessage('Photos saved.')
-      void client.functions
-        .invoke('media-gateway', {
-          body: { action: 'profile-cleanup', prune: true },
-        })
-        .catch(() => {})
-    } catch (e) {
-      setMessage((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
+  const synchronize = useCallback(() => {
+    if (!client || !ready || saveTask.current) return saveTask.current
+    const task = (async () => {
+      setBusy(true)
+      try {
+        while (true) {
+          const current = draftRef.current
+          const previous = savedRef.current
+          const next = {
+            ...current,
+            version: previous.version,
+            share_avatar: publicVisible && current.share_avatar,
+            share_banner: publicVisible && current.share_banner,
+          }
+          if (JSON.stringify(next) === JSON.stringify(previous)) break
+
+          const confirmed = await saveImages(client, next)
+          savedRef.current = confirmed
+          setSaved(confirmed)
+          if (JSON.stringify(draftRef.current) === JSON.stringify(next)) {
+            draftRef.current = confirmed
+            setDraft(confirmed)
+          }
+          setMessage('')
+
+          if (
+            (previous.avatar_asset && !confirmed.avatar_asset) ||
+            (previous.banner_asset && !confirmed.banner_asset)
+          ) {
+            void client.functions
+              .invoke('media-gateway', {
+                body: { action: 'profile-cleanup', prune: true },
+              })
+              .catch(() => {})
+          }
+        }
+      } catch (error) {
+        setMessage((error as Error).message)
+      } finally {
+        setBusy(false)
+      }
+    })()
+    saveTask.current = task
+    void task.finally(() => {
+      saveTask.current = null
+    })
+    return task
+  }, [client, ready, publicVisible])
+  useEffect(() => {
+    if (!ready || JSON.stringify(draft) === JSON.stringify(saved)) return
+    const timer = window.setTimeout(() => void synchronize(), 650)
+    return () => window.clearTimeout(timer)
+  }, [draft, saved, ready, synchronize])
+  if (!profileImagesEnabled) return null
   return (
     <section
       className={`profile-photo-editor${compact ? ' compact' : ''}`}
@@ -249,44 +287,27 @@ export function ProfilePhotos({
           </small>
         )}
       </fieldset>
-      <div
-        className="row profile-photo-save"
-        hidden={
-          ready && !busy && JSON.stringify(draft) === JSON.stringify(saved)
-        }
-      >
-        <button
-          type="button"
-          className="button secondary small"
-          disabled={
-            !ready || busy || JSON.stringify(draft) === JSON.stringify(saved)
-          }
-          onClick={() => void save()}
-        >
-          {busy ? 'Saving…' : 'Save photos'}
-        </button>
-        <button
-          type="button"
-          className="text-button"
-          disabled={busy || !ready}
-          onClick={() => {
-            setDraft(saved)
-            setMessage('')
-          }}
-        >
-          Cancel
-        </button>
-        {!ready && (
+      {message && (
+        <p role="status">
+          {message}{' '}
           <button
             type="button"
             className="text-button"
-            onClick={() => setAttempt((n) => n + 1)}
+            onClick={() => void synchronize()}
           >
-            Retry photos
+            Retry
           </button>
-        )}
-      </div>
-      {message && <p role="status">{message}</p>}
+        </p>
+      )}
+      {!ready && (
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => setAttempt((n) => n + 1)}
+        >
+          Retry loading photos
+        </button>
+      )}
       {file && (
         <ImageCropDialog
           file={file.file}
