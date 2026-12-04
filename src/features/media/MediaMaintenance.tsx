@@ -36,8 +36,8 @@ export function MediaMaintenance() {
           <p>
             Save your writing in every open tab first. This permanently removes
             your uploads older than 24 hours that no saved entry or published
-            story uses. An old unsaved draft or undo history may still reference
-            them.
+            story uses. An older private entry or undo history may still
+            reference them.
           </p>
           <div className="row">
             <button

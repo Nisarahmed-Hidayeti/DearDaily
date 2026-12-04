@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { mediaEnabled, uploadPhoto } from '../media/mediaApi'
 import { validateImageInput } from '../media/imageSafety'
 import type { JournalEntry } from './journalApi'
-/** An intentional upload may create a private draft, but only after file validation.
+/** An intentional upload may create a private entry, but only after file validation.
  * Never upload without a backend-confirmed owner row; preserve the stable entry ID. */
 export async function uploadEntryPhoto(
   client: SupabaseClient,
@@ -20,7 +20,7 @@ export async function uploadEntryPhoto(
   const confirmed = entry ?? (await save())
   if (!confirmed)
     throw Error(
-      'Private draft creation was not confirmed. No photo was uploaded. Reconnect and retry saving.',
+      'Private entry creation was not confirmed. No photo was uploaded. Reconnect and try again.',
     )
   return uploadPhoto(client, confirmed.id, file, count)
 }
