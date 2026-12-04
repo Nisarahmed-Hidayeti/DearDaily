@@ -76,3 +76,14 @@ sha256sum roles.sql schema.sql data.sql > database.sha256
 ```
 
 If the CLI cannot pass through libpq service parameters, use the explicit session-pooler URI without its password and supply the password via the private password file. Follow the Storage export and isolated restore procedure above. No production export or rehearsal was performed in this increment.
+
+## Updated checkpoint — 2026-12-04
+
+The statement above describes the earlier documentation increment and is superseded by the following backup and release evidence:
+
+- Existing encrypted database/Auth and media archives were reused; no new export was run. An isolated, network-disabled Supabase PostgreSQL 17.11 restoration passed. The media archive contained 13 objects across 4 buckets (6,796,284 bytes); SHA-256 checks, database/storage object-set matching, all 13 application media references, RLS privacy checks and Auth/application restoration passed. The snapshots were 46 seconds apart, with media later. This is an isolated rehearsal, not a production restore.
+- Since the database archive used `--no-owner`, restored objects had the isolated `supabase_admin` owner. Original per-object ownership and excluded role password hashes cannot be verified from that archive.
+- PR #139 merged as `e2eda5757712f14a07e30ff0442c50c41f146318`; PR #155 merged as `c40de9473f0d0aa23891cefc31315eb74ae8e76f`. Their post-merge GitHub verification runs passed (`47392371190`, `47392400340`).
+- The hosted project’s fresh read-only catalog query returned NULL for the migration ledger table, the byline-attribution table and its recovery RPC. The deployed `private_journal_overview(date,date)` function still filters by `status='saved'`, confirming the legacy activity migration is not active. The Supabase CLI is not linked or authenticated in the local environment. Do not run a blanket migration push or create a partial ledger. Reconcile the full migration history before applying either migration.
+- `deardaily.blog` passed the hosted route/asset baseline (12 routes, 18 assets) and indexing checks. The live bundle contains the byline recovery RPC call, but until the hosted migration is applied safely, its database operation is unavailable. Netlify’s exact production deploy ID and commit were not obtainable here; production deployment identity remains unverified.
+- Public registration remains closed. Hosted account/privacy, recovery/OAuth/Turnstile, media consent/revocation, deletion, offline/conflict recovery, Android device/App Links/signing, media accounting and story-specific HTTP metadata gates remain open.
