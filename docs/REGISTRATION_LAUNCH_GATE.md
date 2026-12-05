@@ -22,6 +22,10 @@ The encrypted database/Auth and media backups passed isolated Supabase PostgreSQ
 
 **Hosted audio accounting:** After public-audio revocation, the account Settings page reported one private recording using 31.3 KiB and zero public audio reservations using 0 B. This matches the synthetic fixture's private note and revoked public copy. It does not establish orphan cleanup or site-wide quota accuracy.
 
+**Anonymous API and cleanup:** With only the site's public Supabase publishable key and no user session, direct hosted GET, PATCH and DELETE requests targeting A's exact synthetic `journal_entries` row all returned HTTP 401 (`permission denied for table journal_entries`); direct Storage GET for A's exact private WAV returned HTTP 400 and no bytes. This tests anonymous denial at the API, not B-versus-A authorization. A's synthetic story was then explicitly unpublished. A fresh public page said the story was unavailable while the private editor still held the entry and recording. The unavailable public-story URL still returned HTTP 200 at the document layer; correct 404 remains a technical SEO task, not an authorization pass.
+
+**Responsive and session spot check:** The A editor reopened with its private entry after the in-app browser session reset. At a 390×844 viewport, the writing canvas, voice note, Import / export and Details & share controls were reachable above mobile navigation after scrolling. The mobile Details & share Page details and Share & publish views fit without horizontal clipping. This is one viewport and one persisted session, not a physical-keyboard or offline recovery test.
+
 - [x] Reconcile production migration effects; apply the missing attribution and legacy activity changes; verify the 30-row ledger and all 26 owner-scoped bylines on the live profile.
 - [ ] Verify hosted email delivery, recovery, confirmation, Google OAuth and Turnstile with disposable accounts.
 - [ ] Verify two-account isolation, public media consent and revocation, hosted media export and account deletion.
