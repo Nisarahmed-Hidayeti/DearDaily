@@ -20,10 +20,6 @@ The Black holes collection is bundled from NASA’s public Images and Media Libr
 
 Individual record links are retained in `src/features/rich-editor/additionalCovers.ts` so each cover remains traceable without contacting NASA while browsing.
 
-## Everyday & after dark refresh
-
-The former café, street, and interior-art set has been replaced with a distinct NASA night-sky collection: auroras, nebulae, galaxies, and planetary light. These 15 locally bundled images follow the same NASA media-use guidance and retain individual NASA record links in the cover catalog.
-
 Additional document covers, downloaded October 29, 2026 at 1280px width under the same Pexels License:
 
 | Local file           | Photographer     | Original photo page                                                                  |

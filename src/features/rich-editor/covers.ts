@@ -74,12 +74,13 @@ export const photographicCovers = [
   },
   {
     id: 'cafe-memory',
-    name: 'Jovian aurora after dark',
+    name: 'A window seat',
     collection: 'Everyday & after dark',
     src: '/covers/cafe-memory.jpg',
     thumbnail: '/covers/cafe-memory-thumb.jpg',
-    credit: 'NASA',
-    source: 'https://images.nasa.gov/details/PIA01097',
+    credit: 'Esra Afşar',
+    source:
+      'https://www.pexels.com/photo/cozy-cafe-window-with-books-and-coffee-33800703/',
   },
   {
     id: 'quiet-lake',
@@ -113,21 +114,22 @@ export const photographicCovers = [
   },
   {
     id: 'city-after-dark',
-    name: 'Auroras over the Antarctic night',
+    name: 'When the city quiets',
     collection: 'Everyday & after dark',
     src: '/covers/city-after-dark.jpg',
     thumbnail: '/covers/city-after-dark-thumb.jpg',
-    credit: 'NASA',
-    source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e001594',
+    credit: 'Simon Robben',
+    source: 'https://www.pexels.com/photo/street-night-204366/',
   },
   {
     id: 'star-road',
-    name: 'Aurora over North America',
+    name: 'A road full of stars',
     collection: 'Everyday & after dark',
     src: '/covers/star-road.jpg',
     thumbnail: '/covers/star-road-thumb.jpg',
-    credit: 'NASA',
-    source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e000753',
+    credit: 'Simon Steiner',
+    source:
+      'https://www.pexels.com/photo/starry-milky-way-over-desert-road-nightscape-28737270/',
   },
   {
     id: 'misty-reflection',
