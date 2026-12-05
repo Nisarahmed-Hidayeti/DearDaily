@@ -14,6 +14,7 @@ cd "$repo_root"
 command -v npx >/dev/null
 readonly pg_bin="$HOME/.local/opt/deardaily-postgresql-18/usr/bin/psql"
 [[ -x "$pg_bin" ]] || { printf '%s\n' 'Prepared PostgreSQL client is missing.' >&2; exit 2; }
+export LD_LIBRARY_PATH="$HOME/.local/opt/deardaily-postgresql-18/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 readonly pool_host='aws-1-eu-west-3.pooler.supabase.com'
 readonly pool_user='postgres.tauqionxprutoahymjgu'
