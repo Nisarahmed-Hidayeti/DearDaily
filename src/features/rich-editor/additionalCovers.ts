@@ -13,8 +13,8 @@ export const additionalCovers = [
     src: '/covers/black-hole-03.jpg', thumbnail: '/covers/black-hole-03-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA22085',
   },
   {
-    id: 'nasa-black-hole-04', name: 'A black hole choir', collection: 'Black holes',
-    src: '/covers/black-hole-04.jpg', thumbnail: '/covers/black-hole-04-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA20865',
+    id: 'nasa-black-hole-04', name: 'A star destroyed', collection: 'Black holes',
+    src: '/covers/black-hole-04.jpg', thumbnail: '/covers/black-hole-04-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA25440',
   },
   {
     id: 'nasa-black-hole-05', name: 'A flaring black hole', collection: 'Black holes',
@@ -29,12 +29,12 @@ export const additionalCovers = [
     src: '/covers/black-hole-07.jpg', thumbnail: '/covers/black-hole-07-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e000415',
   },
   {
-    id: 'nasa-black-hole-08', name: 'A waking black hole', collection: 'Black holes',
-    src: '/covers/black-hole-08.jpg', thumbnail: '/covers/black-hole-08-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e000698',
+    id: 'nasa-black-hole-08', name: 'Mergers and relativistic jets', collection: 'Black holes',
+    src: '/covers/black-hole-08.jpg', thumbnail: '/covers/black-hole-08-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e000719',
   },
   {
-    id: 'nasa-black-hole-09', name: 'Black hole versus star', collection: 'Black holes',
-    src: '/covers/black-hole-09.jpg', thumbnail: '/covers/black-hole-09-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA22355',
+    id: 'nasa-black-hole-09', name: 'Tidal disruption in Arp 299B', collection: 'Black holes',
+    src: '/covers/black-hole-09.jpg', thumbnail: '/covers/black-hole-09-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA22356',
   },
   {
     id: 'nasa-black-hole-10', name: 'A starry snack', collection: 'Black holes',
@@ -45,8 +45,8 @@ export const additionalCovers = [
     src: '/covers/black-hole-11.jpg', thumbnail: '/covers/black-hole-11-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e001886',
   },
   {
-    id: 'nasa-black-hole-12', name: 'A star destroyed', collection: 'Black holes',
-    src: '/covers/black-hole-12.jpg', thumbnail: '/covers/black-hole-12-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA25440',
+    id: 'nasa-black-hole-12', name: 'Magnetic black hole waves', collection: 'Black holes',
+    src: '/covers/black-hole-12.jpg', thumbnail: '/covers/black-hole-12-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA19822',
   },
   {
     id: 'nasa-black-hole-13', name: 'Different flavors of black holes', collection: 'Black holes',
