@@ -68,6 +68,9 @@ export default function ProfileSettings() {
       setSavedProfile(p)
       setPrevious(p.username)
       setMessage('Profile updated.')
+      // The preview may have queried stories while the visibility change was
+      // still pending. Refresh it after the database confirms the new profile.
+      window.dispatchEvent(new Event('deardaily:public-stories'))
     } catch (e) {
       setMessage((e as Error).message)
     } finally {
