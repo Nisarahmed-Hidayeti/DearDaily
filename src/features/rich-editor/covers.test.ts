@@ -32,6 +32,11 @@ it('bundles licensed photographs and public-domain museum artwork, with validate
     ).toBe(cover.id)
   }
 })
+it('includes a complete Black holes collection', () => {
+  const blackHoles = photographicCovers.filter((cover) => cover.collection === 'Black holes')
+  expect(blackHoles).toHaveLength(15)
+  expect(new Set(blackHoles.map((cover) => cover.source)).size).toBe(15)
+})
 it('keeps profile banner options within the unchanged hosted allowlist', () => {
   expect(profileCovers.map((c) => c.id)).toEqual([
     'forest-light',

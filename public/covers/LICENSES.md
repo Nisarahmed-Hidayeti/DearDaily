@@ -10,6 +10,16 @@ Downloaded October 29, 2026 from Pexels' image CDN at a web-sized resolution. Li
 
 Existing color covers are original CSS compositions. Private personal images are never part of this gallery.
 
+## Black holes · NASA imagery
+
+The Black holes collection is bundled from NASA’s public Images and Media Library. NASA imagery is generally available for educational and informational use under NASA’s media-use guidance; any third-party marks or credits remain with NASA. The gallery stores optimized local copies and keeps the original NASA record beside each cover in the picker.
+
+| Local files | NASA record |
+| --- | --- |
+| `black-hole-01.jpg` – `black-hole-15.jpg` (and matching `-thumb.jpg` previews) | [NASA Images search records](https://images.nasa.gov/search?q=black%20hole&media_type=image) |
+
+Individual record links are retained in `src/features/rich-editor/additionalCovers.ts` so each cover remains traceable without contacting NASA while browsing.
+
 Additional document covers, downloaded October 29, 2026 at 1280px width under the same Pexels License:
 
 | Local file           | Photographer     | Original photo page                                                                  |

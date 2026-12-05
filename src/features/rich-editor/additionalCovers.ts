@@ -1,6 +1,66 @@
 // NASA, CC0 Met, and public-domain Rijksmuseum images. Provenance: public/covers/SOURCES.json.
 export const additionalCovers = [
   {
+    id: 'nasa-black-hole-01', name: 'Behemoth black hole', collection: 'Black holes',
+    src: '/covers/black-hole-01.jpg', thumbnail: '/covers/black-hole-01-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/behemoth-black-hole-found-in-an-unlikely-place_26209716511_o',
+  },
+  {
+    id: 'nasa-black-hole-02', name: 'Monsters in space', collection: 'Black holes',
+    src: '/covers/black-hole-02.jpg', thumbnail: '/covers/black-hole-02-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA16695',
+  },
+  {
+    id: 'nasa-black-hole-03', name: 'Black hole with jet', collection: 'Black holes',
+    src: '/covers/black-hole-03.jpg', thumbnail: '/covers/black-hole-03-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA22085',
+  },
+  {
+    id: 'nasa-black-hole-04', name: 'A black hole choir', collection: 'Black holes',
+    src: '/covers/black-hole-04.jpg', thumbnail: '/covers/black-hole-04-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA20865',
+  },
+  {
+    id: 'nasa-black-hole-05', name: 'A flaring black hole', collection: 'Black holes',
+    src: '/covers/black-hole-05.jpg', thumbnail: '/covers/black-hole-05-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA14730',
+  },
+  {
+    id: 'nasa-black-hole-06', name: 'Accretion disk and torus', collection: 'Black holes',
+    src: '/covers/black-hole-06.jpg', thumbnail: '/covers/black-hole-06-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA23866',
+  },
+  {
+    id: 'nasa-black-hole-07', name: 'Black holes collide', collection: 'Black holes',
+    src: '/covers/black-hole-07.jpg', thumbnail: '/covers/black-hole-07-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e000415',
+  },
+  {
+    id: 'nasa-black-hole-08', name: 'A waking black hole', collection: 'Black holes',
+    src: '/covers/black-hole-08.jpg', thumbnail: '/covers/black-hole-08-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e000698',
+  },
+  {
+    id: 'nasa-black-hole-09', name: 'Black hole versus star', collection: 'Black holes',
+    src: '/covers/black-hole-09.jpg', thumbnail: '/covers/black-hole-09-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA22355',
+  },
+  {
+    id: 'nasa-black-hole-10', name: 'A starry snack', collection: 'Black holes',
+    src: '/covers/black-hole-10.jpg', thumbnail: '/covers/black-hole-10-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA20027',
+  },
+  {
+    id: 'nasa-black-hole-11', name: 'A close-up of black hole jets', collection: 'Black holes',
+    src: '/covers/black-hole-11.jpg', thumbnail: '/covers/black-hole-11-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e001886',
+  },
+  {
+    id: 'nasa-black-hole-12', name: 'A star destroyed', collection: 'Black holes',
+    src: '/covers/black-hole-12.jpg', thumbnail: '/covers/black-hole-12-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA25440',
+  },
+  {
+    id: 'nasa-black-hole-13', name: 'Different flavors of black holes', collection: 'Black holes',
+    src: '/covers/black-hole-13.jpg', thumbnail: '/covers/black-hole-13-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA17567',
+  },
+  {
+    id: 'nasa-black-hole-14', name: 'Black hole disk flare', collection: 'Black holes',
+    src: '/covers/black-hole-14.jpg', thumbnail: '/covers/black-hole-14-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA23687',
+  },
+  {
+    id: 'nasa-black-hole-15', name: 'Powerful jets', collection: 'Black holes',
+    src: '/covers/black-hole-15.jpg', thumbnail: '/covers/black-hole-15-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA13168',
+  },
+  {
     id: 'nasa-art002e016354',
     name: 'A thin lunar crescent',
     collection: 'Space & beyond',
