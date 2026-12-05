@@ -9,7 +9,7 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
         <Link to="/">Back home</Link>
       </div>
       <article className="legal-document">
-        <p className="eyebrow">DearDaily / Beta · Updated November 8, 2026</p>
+        <p className="eyebrow">DearDaily / Beta · Updated December 5, 2026</p>
         <h1>
           {kind === 'privacy'
             ? 'Your privacy, plainly.'
@@ -28,8 +28,8 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
             <h2>What we process</h2>
             <p>
               We process your account email, authentication information,
-              optional display name, journal text and photos, account
-              preferences, and the stories and profile information you
+              optional display name, journal text, photos and voice notes,
+              account preferences, and the stories and profile information you
               deliberately publish. Google sign-in requests basic name, email
               and profile information; it does not request Gmail, Drive or
               contacts access.
@@ -46,45 +46,52 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
             </p>
             <p>
               Only content you approve for publication is intended for public
-              readers. Unpublishing removes application access to the public
-              copy, but cannot recall screenshots, downloads or copies cached by
-              other people.
+              readers. Photos, voice notes and attached music require separate
+              publication choices. Unpublishing removes application access to
+              the public copy, but cannot recall screenshots, downloads or
+              copies cached by other people.
             </p>
             <h2>Services that help DearDaily work</h2>
             <p>
               Supabase provides account, database and media services. Netlify
               hosts the website. Brevo delivers account emails. Cloudflare
               Turnstile processes browser and network signals for abuse
-              prevention. Google processes sign-in when you choose it. These
-              providers process data under their own policies, and processing
-              may occur outside your country.
+              prevention. Google processes sign-in when you choose it. YouTube
+              or Spotify may receive browser information when you open attached
+              music. These providers process data under their own policies, and
+              processing may occur outside your country.
             </p>
             <h2>Browser storage and security</h2>
             <p>
-              Your browser stores authentication information to keep you signed
-              in and appearance preferences for the interface. Sign out on
-              shared devices. Private cloud entries are not deliberately stored
-              as a browser journal archive. Operational logs may include
-              request, network and error information.
+              Guest pages stay in the browser on that device and do not sync to
+              an account. Clearing browser data can remove them. Your browser
+              also stores authentication information, appearance preferences and
+              limited local recovery copies for interrupted writing. Sign out
+              and remove local recovery copies on shared devices. Private cloud
+              entries are not deliberately stored as a complete offline browser
+              journal archive. Operational logs may include request, network and
+              error information.
             </p>
             <h2>Your choices and deletion</h2>
             <p>
-              You can edit or delete entries, unpublish stories, and choose
-              whether to show a public profile. Account export and deletion
-              requests are available when enabled in your account; you may also
-              contact the address above from your registered email. Account
-              deletion is manually handled during beta. We may request identity
-              verification. No automatic completion time is promised. Backup
-              retention is still being reviewed; deleting live data does not
-              guarantee immediate removal from provider backups or security
-              records.
+              You can edit or delete entries, unpublish stories, download a
+              private export with available media, and choose whether to show a
+              public profile. Account export and deletion requests are available
+              when enabled in your account; you may also contact the address
+              above from your registered email. Account deletion is manually
+              handled during beta. We may request identity verification. No
+              automatic completion time is promised. Backup retention is still
+              being reviewed; deleting live data does not guarantee immediate
+              removal from provider backups or security records.
             </p>
             <h2>Beta limitations</h2>
             <p>
-              Keep your own copies of important writing. Retention, recovery
-              procedures and wider-launch policies are still being reviewed.
-              This notice does not claim perfect security or legal compliance.
-              Material changes will be reflected here.
+              Keep your own copies of important writing. Existing cloud pages
+              may be unavailable while offline; local recovery is limited and is
+              not a substitute for a complete account export. Retention,
+              recovery procedures and wider-launch policies are still being
+              reviewed. This notice does not claim perfect security or legal
+              compliance. Material changes will be reflected here.
             </p>
           </>
         ) : (
