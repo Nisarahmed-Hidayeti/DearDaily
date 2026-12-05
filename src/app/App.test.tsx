@@ -73,7 +73,7 @@ describe('DearDaily prototype', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('Sample entries')).not.toBeInTheDocument()
   })
-  it('accepts writing, counts words with a quiet guest header', async () => {
+  it('accepts writing without a word counter or extra guest header', async () => {
     page('/app/write')
     expect(screen.queryByText('Private on this device')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Entry visibility')).not.toBeInTheDocument()
@@ -82,7 +82,7 @@ describe('DearDaily prototype', () => {
       screen.getByLabelText('Journal body'),
       'Two little words',
     )
-    expect(screen.getByText('3 words')).toBeInTheDocument()
+    expect(screen.queryByText(/\b3 words\b/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
     expect(screen.getByLabelText('Entry title')).toHaveValue('My quiet day')
     expect(screen.getByLabelText('Journal body')).toHaveValue(

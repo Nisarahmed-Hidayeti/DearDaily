@@ -4,9 +4,16 @@
 
 The production code for PRs #139 and #155 is deployed, but their database migrations are not applied. A full encrypted database/Auth and media backup was restored in an isolated Supabase-compatible PostgreSQL 17.11 environment. The restoration and database-to-media reference checks passed; this does not resolve the production migration ledger. The hosted project has no `supabase_migrations.schema_migrations` table, so migration history must be reconciled against the complete deployed schema before either migration can be safely released.
 
-**Registration readiness: NO-GO.** Hosted two-account privacy, recovery/OAuth/Turnstile, audio consent and revocation, account deletion fulfillment, offline relaunch and conflict recovery, Android device/App Links/signing, and public-story HTTP/social metadata remain unverified or incomplete. See `docs/PRODUCTION_RELEASE_STATUS.md` and the latest checkpoint in `docs/ENGINEERING_PROGRESS.md` for evidence and exact limitations.
+**Registration readiness: NO-GO.** Use this checklist for the current release decision.
 
-This paragraph is the current status. The November 8 activation below is retained only as historical evidence and must not be used to reopen registration.
+- [ ] Reconcile production migration effects and apply the missing attribution and legacy activity changes. Verify restored attribution against the account's owned stories and preserve other writers' anonymity.
+- [ ] Verify hosted email delivery, recovery, confirmation, Google OAuth and Turnstile with disposable accounts.
+- [ ] Verify two-account isolation, public media consent and revocation, hosted media export and account deletion.
+- [ ] Verify offline relaunch, crash recovery, concurrent editing and shared-device logout without losing or exposing private writing.
+- [ ] Confirm the recovery checkpoint is suitable for the migration window. The existing database and media snapshots are 46 seconds apart and the database archive omits original ownership. Address or explicitly accept those limitations.
+- [ ] Verify each launch change against the production release before enabling registration.
+
+Story-specific HTTP status and social metadata remain open web improvements. Physical Android acceptance, App Links and signing are tracked separately from web registration. See [Production release status](PRODUCTION_RELEASE_STATUS.md) and [Engineering progress](ENGINEERING_PROGRESS.md) for evidence.
 
 ## Earlier checkpoints (historical; superseded above)
 

@@ -524,3 +524,9 @@ Measured with FFmpeg against a deterministic 16 kHz mono synthetic harmonic sign
 - **Regression coverage:** Added visibility-transition tests asserting server reconciliation, preserved banner-position edits, cleared consent, save against the refreshed version, and a conflict block when another tab changed the same field. Focused suite passed (7 tests); `npm run typecheck` and `npm run lint` passed. PR and post-merge CI both passed the complete suite, build, service-worker check, isolated Supabase reset/database tests, private-entry/public-voice lifecycle and profile-image permissions.
 - **Release status:** [PR #162](https://github.com/Nisarahmed-Hidayeti/DearDaily/pull/162) merged as `0c164e59f0ed315ff32de353ab39f98871293f80`. Post-merge workflow `47425409903` passed. On 2026-12-05 Istanbul time, `deardaily.blog` served `ProfileSettings-a2NkZGvB.js`; the production asset contains the reconciliation/conflict and consent-reset behavior. The exact Netlify main deployment ID remains unavailable, so asset-level production verification is confirmed while deployment identity is not.
 - **Rollback:** Revert this frontend-only change through a normal PR. No migration or production data update is included.
+
+### Compact Write footer (2026-12-05)
+
+- The signed-in editor places voice notes before the file and sharing controls. The guest and signed-in editors omit word counts, including the duplicate count in the Markdown menu. Footer spacing is tighter and the decorative separator is removed.
+- Audio upload still requires a confirmed private entry. Publishing and recovery retain their existing controls and storage behavior. No database migration is included.
+- The registration decision and outstanding production gates are tracked in [Registration launch gate](REGISTRATION_LAUNCH_GATE.md).

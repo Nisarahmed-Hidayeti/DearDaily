@@ -165,9 +165,7 @@
   border-radius: 12px;
 }
 
-.editor-page .editor-canvas,
-.editor-page .paper-footer,
-.editor-page .writing-paper > .voice-notes {
+.editor-page .editor-canvas {
   width: min(100%, var(--writing-width));
   margin-inline: auto;
 }
@@ -282,15 +280,13 @@
   text-size-adjust: 100%;
 }
 
-.editor-page .paper-footer {
-  justify-content: flex-end;
-  padding-top: 10px;
+.editor-page .editor-canvas .voice-notes {
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 0;
   border: 0;
-  color: var(--muted);
-  font-size: 11px;
 }
 
-.editor-page.writer-focus .paper-footer,
 .editor-page.writer-focus .writer-customize,
 .editor-page.writer-focus .writer-format-options,
 .editor-page.writer-focus .writer-file-options {
@@ -547,9 +543,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 8px 12px;
-  margin-block: 16px 8px;
-  padding-block-start: 8px;
-  border-block-start: 1px solid var(--border);
+  margin-block: 10px 8px;
 }
 
 .writer-bottom-controls .writer-file-options {

@@ -104,7 +104,6 @@ export default function Editor() {
     latestDraft.current = next
     setDraft(next)
   }
-  const count = body.trim() ? body.trim().split(/\s+/).length : 0
   function addTag() {
     const value = tag.trim().replace(/^#/, '')
     if (value && !tags.includes(value)) changeDraft({ tags: [...tags, value] })
@@ -287,11 +286,6 @@ export default function Editor() {
             {!richEditorEnabled && (
               <div className="writer-bottom-controls">{detailsTrigger}</div>
             )}
-          </div>
-          <div className="paper-footer">
-            <output aria-live="polite">
-              {count} {count === 1 ? 'word' : 'words'}
-            </output>
           </div>
         </section>
         <EntryDetails
