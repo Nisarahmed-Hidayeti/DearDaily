@@ -13,8 +13,8 @@ export function DeviceRecovery({ userId }: { userId: string }) {
     <section className="panel" aria-labelledby="device-recovery-title">
       <h2 id="device-recovery-title">Recovery copies on this device</h2>
       <p>
-        Unsynced changes can stay in this browser after you sign out. Export
-        them before removing copies from a shared device.
+        Review unsynced writing before signing out on a shared device. Export
+        a private copy before removing local recovery data.
       </p>
       <div className="row">
         <button
