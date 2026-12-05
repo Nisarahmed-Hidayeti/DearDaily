@@ -8,7 +8,12 @@ import {
 } from 'react'
 import type { ReactNode } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase/client'
+import { hasAccountRecovery } from '../journal/recoveryStorage'
+
+const recoverySignOutMessage =
+  'Private recovery copies remain on this device. Review or export them in Data & privacy before signing out.'
 
 interface AuthState {
   client: SupabaseClient | null
@@ -38,6 +43,7 @@ export function AuthProvider({
   client?: SupabaseClient | null
 }) {
   const signedOutLocally = useRef(false)
+  const lastSignOutUser = useRef<string | null>(null)
   const intentVersion = useRef(0)
   const [state, setState] = useState<{
     session: Session | null
@@ -115,6 +121,21 @@ export function AuthProvider({
 
   async function signOut() {
     if (!client) return false
+    const accountId = state.session?.user.id ?? lastSignOutUser.current
+    if (accountId) {
+      try {
+        if (hasAccountRecovery(accountId)) {
+          setState((previous) => ({
+            ...previous,
+            error: recoverySignOutMessage,
+          }))
+          return false
+        }
+      } catch {
+        // Unavailable local storage cannot hold a readable recovery copy.
+      }
+    }
+    lastSignOutUser.current = accountId ?? null
     signedOutLocally.current = true
     const signOutIntent = ++intentVersion.current
     // Hide all account state before making a network request, even when offline.
@@ -139,6 +160,7 @@ export function AuthProvider({
   }
   const beginSignIn = useCallback(() => {
     signedOutLocally.current = false
+    lastSignOutUser.current = null
     intentVersion.current++
   }, [])
   return (
@@ -166,9 +188,15 @@ export function AuthStatus() {
   return (
     <div className="auth-notice" role="alert">
       {error}
-      <button className="button secondary small" onClick={() => void signOut()}>
-        Retry sign-out
-      </button>
+      {error === recoverySignOutMessage ? (
+        <Link className="button secondary small" to="/account/privacy">
+          Review recovery copies
+        </Link>
+      ) : (
+        <button className="button secondary small" onClick={() => void signOut()}>
+          Retry sign-out
+        </button>
+      )}
     </div>
   )
 }

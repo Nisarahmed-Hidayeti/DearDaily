@@ -35,6 +35,10 @@ export function listAccountRecovery(userId: string) {
   })
 }
 
+export function hasAccountRecovery(userId: string) {
+  return accountKeys(userId).length > 0
+}
+
 export function clearAccountRecovery(userId: string) {
   for (const key of accountKeys(userId)) localStorage.removeItem(key)
 }

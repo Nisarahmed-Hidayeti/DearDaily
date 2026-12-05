@@ -7,8 +7,9 @@ import type {
   Session,
   SupabaseClient,
 } from '@supabase/supabase-js'
-import { AuthProvider, useAuth } from './AuthProvider'
+import { AuthProvider, AuthStatus, useAuth } from './AuthProvider'
 import { AuthPage, RequireAccount } from './AuthPages'
+import { recoveryStorageKey } from '../journal/recoveryStorage'
 const flags = vi.hoisted(() => ({
   allowSignup: false,
   googleEnabled: false,
@@ -483,6 +484,39 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
     expect(screen.getByRole('status')).toHaveTextContent(
       'Sign-out could not finish',
     )
+  })
+  it('keeps the account available for recovery-copy review before sign-out', async () => {
+    const mock = mockClient(sessionA)
+    const ownKey = recoveryStorageKey('user-a', 'synthetic-entry')
+    const otherKey = recoveryStorageKey('user-b', 'synthetic-entry')
+    localStorage.setItem(ownKey, '{"draft":{"body":"Disposable writing"}}')
+    localStorage.setItem(otherKey, '{"draft":{"body":"Other disposable writing"}}')
+    try {
+      render(
+        <MemoryRouter>
+          <AuthProvider client={mock.client}>
+            <StateProbe />
+            <AuthStatus />
+          </AuthProvider>
+        </MemoryRouter>,
+      )
+      await waitFor(() =>
+        expect(screen.getByTestId('session')).toHaveTextContent('user-a'),
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Leave account' }))
+      expect(mock.auth.signOut).not.toHaveBeenCalled()
+      expect(screen.getByTestId('session')).toHaveTextContent('user-a')
+      expect(screen.getByRole('link', { name: 'Review recovery copies' }))
+        .toHaveAttribute('href', '/account/privacy')
+
+      localStorage.removeItem(ownKey)
+      await userEvent.click(screen.getByRole('button', { name: 'Leave account' }))
+      await waitFor(() => expect(mock.auth.signOut).toHaveBeenCalledOnce())
+      expect(localStorage.getItem(otherKey)).not.toBeNull()
+    } finally {
+      localStorage.removeItem(ownKey)
+      localStorage.removeItem(otherKey)
+    }
   })
   it.each(['success', 'failure'])(
     'ignores stale sign-out %s after a newer login',
