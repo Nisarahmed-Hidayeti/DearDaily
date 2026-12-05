@@ -1301,7 +1301,9 @@
   width: min(100%, var(--writing-width));
   margin: 32px auto 16px;
   padding-top: 16px;
+  padding-bottom: 16px;
   border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 .voice-notes h3 {
   font: inherit;
