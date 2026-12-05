@@ -33,9 +33,24 @@ it('bundles licensed photographs and public-domain museum artwork, with validate
   }
 })
 it('includes a complete Black holes collection', () => {
-  const blackHoles = photographicCovers.filter((cover) => cover.collection === 'Black holes')
+  const blackHoles = photographicCovers.filter(
+    (cover) => cover.collection === 'Black holes',
+  )
   expect(blackHoles).toHaveLength(15)
   expect(new Set(blackHoles.map((cover) => cover.source)).size).toBe(15)
+})
+it('keeps Everyday & after dark as a distinct NASA night-sky collection', () => {
+  const nightSky = photographicCovers.filter(
+    (cover) => cover.collection === 'Everyday & after dark',
+  )
+  expect(nightSky).toHaveLength(15)
+  expect(new Set(nightSky.map((cover) => cover.source))).toHaveLength(15)
+  expect(nightSky.every((cover) => cover.credit === 'NASA')).toBe(true)
+  expect(
+    nightSky.every((cover) =>
+      cover.source.startsWith('https://images.nasa.gov/details/'),
+    ),
+  ).toBe(true)
 })
 it('keeps profile banner options within the unchanged hosted allowlist', () => {
   expect(profileCovers.map((c) => c.id)).toEqual([
