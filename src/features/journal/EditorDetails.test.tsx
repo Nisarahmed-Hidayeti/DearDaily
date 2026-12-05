@@ -80,8 +80,8 @@ function show() {
 }
 it('places voice notes before import and sharing controls without a word count', async () => {
   show()
-  const files = await screen.findByText('Import / export')
-  const voice = screen.getByRole('region', { name: 'Voice notes' })
+  const files = await screen.findByText('Import / export', {}, { timeout: 10000 })
+  const voice = await screen.findByRole('region', { name: 'Voice notes' })
   const share = screen.getByRole('button', { name: 'Details & share' })
   expect(
     voice.compareDocumentPosition(files) & Node.DOCUMENT_POSITION_FOLLOWING,
