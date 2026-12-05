@@ -53,7 +53,7 @@ select concat_ws('|',
   to_regprocedure('public.restore_my_public_story_byline(uuid)') is null,
   position('status=''saved''' in regexp_replace(pg_get_functiondef('public.private_journal_overview(date,date)'::regprocedure),'[[:space:]]+','','g'))>0
 );")"
-[[ "$preflight" == '157|132|24|63|26|true|true|true|true' ]] || {
+[[ "$preflight" == '157|132|24|63|26|t|t|t|t' ]] || {
   printf 'MIGRATION_BLOCKED: production schema/history changed (fingerprint %s). No changes made.\n' "$preflight" >&2
   exit 3
 }
@@ -82,7 +82,7 @@ postflight="$(sql --command="select concat_ws('|',
   to_regprocedure('public.restore_my_public_story_byline(uuid)') is not null,
   position('status=''saved''' in regexp_replace(pg_get_functiondef('public.private_journal_overview(date,date)'::regprocedure),'[[:space:]]+','','g'))=0
 )")"
-[[ "$postflight" == '30|true|true|true' ]] || { printf 'MIGRATION_BLOCKED: postflight %s; attribution was not changed.\n' "$postflight" >&2; exit 3; }
+[[ "$postflight" == '30|t|t|t' ]] || { printf 'MIGRATION_BLOCKED: postflight %s; attribution was not changed.\n' "$postflight" >&2; exit 3; }
 printf '%s\n' 'MIGRATIONS_PASS: 30 tracked, including two newly applied production changes.'
 
 printf '%s\n' 'Restoring attribution for stories owned by the one visible @ahmedhidayeti profile…'
