@@ -179,10 +179,10 @@ export function PageAppearance({
                 Remove cover
               </button>
               {draft.page && (
-                <label className="cover-position">
-                  Reposition cover
+                <label className="cover-position" aria-label="Cover position">
                   <input
                     type="range"
+                    aria-label="Cover position"
                     min="0"
                     max="100"
                     value={draft.page.position}

@@ -17,12 +17,6 @@ it('shows icons and every named cover collection together and applies both witho
   ).toHaveAttribute('tabindex', '0')
   for (const group of new Set(photographicCovers.map((c) => c.collection)))
     expect(screen.getByRole('heading', { name: group })).toBeVisible()
-  fireEvent.change(
-    screen.getByRole('searchbox', { name: 'Search page icons' }),
-    {
-      target: { value: 'kitten' },
-    },
-  )
   fireEvent.click(screen.getByRole('button', { name: 'Use 🐱' }))
   const last = photographicCovers.at(-1)!
   fireEvent.click(screen.getByRole('button', { name: last.name }))

@@ -7,16 +7,8 @@ export function EmojiPicker({
   value: string
   onChange: (value: string) => void
 }) {
-  const [query, setQuery] = useState(''),
-    [focused, setFocused] = useState(value)
-  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
-  const choices = emojiCatalog.filter((item) =>
-    words.every((word) =>
-      `${item.emoji} ${item.keywords} ${item.category}`
-        .toLowerCase()
-        .includes(word),
-    ),
-  )
+  const [focused, setFocused] = useState(value)
+  const choices = emojiCatalog
   const active = choices.some((v) => v.emoji === focused)
     ? focused
     : choices[0]?.emoji
@@ -64,13 +56,6 @@ export function EmojiPicker({
   return (
     <fieldset>
       <legend className="sr-only">Page icon</legend>
-      <input
-        type="search"
-        aria-label="Search page icons"
-        placeholder="Search feelings, coffee, cats, travel…"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
       <div
         className="emoji-grid"
         role="group"
@@ -92,7 +77,6 @@ export function EmojiPicker({
           </button>
         ))}
       </div>
-      {!choices.length && <p>No icons found. Try another word.</p>}
       <button type="button" className="text-link" onClick={() => onChange('')}>
         Remove icon
       </button>

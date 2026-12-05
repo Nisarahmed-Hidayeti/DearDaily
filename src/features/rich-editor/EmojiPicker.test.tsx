@@ -30,11 +30,6 @@ it('searches and applies a new emoji in structured content without changing lega
   await userEvent.click(
     screen.getByRole('button', { name: /Cover & page icon/ }),
   )
-  await userEvent.type(
-    screen.getByRole('searchbox', { name: 'Search page icons' }),
-    'kitten',
-  )
-  expect(screen.getAllByRole('button', { name: /^Use / })).toHaveLength(1)
   await userEvent.click(screen.getByRole('button', { name: 'Use 🐱' }))
   const saved = onApply.mock.calls[0][0]
   expect(saved.icon).toBeNull()
