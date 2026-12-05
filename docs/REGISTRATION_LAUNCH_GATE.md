@@ -1,16 +1,20 @@
-# Current activation — December 4, 2026
+# Current activation — December 5, 2026
 
 **Public registration is CLOSED. Do not enable it until the critical launch gates below have current evidence.** Older checkpoints in this file record historical verification and do not override this status.
 
-The production code for PRs #139 and #155 is deployed, but their database migrations are not applied. A full encrypted database/Auth and media backup was restored in an isolated Supabase-compatible PostgreSQL 17.11 environment. The restoration and database-to-media reference checks passed; this does not resolve the production migration ledger. The hosted project has no `supabase_migrations.schema_migrations` table, so migration history must be reconciled against the complete deployed schema before either migration can be safely released.
+The production migration reconciliation completed on December 5. The guarded script repaired history for 28 migrations whose effects matched the deployed schema, applied only the two pending migrations from PRs #139 and #155, and reported `MIGRATIONS_PASS: 30 tracked`. An independent read-only SQL Editor query confirmed 30 production ledger records. The ownership-scoped repair reported `owned=26 attributed=26 anonymous=0` for @ahmedhidayeti; the live public profile showed 26 stories with visible byline links. These facts do not verify repeated profile hide/show behavior, which remains a hosted disposable-account test.
+
+The encrypted database/Auth and media backups passed isolated Supabase PostgreSQL 17.11 restoration and cross-archive checks. The snapshots are 46 seconds apart, are not atomic, and omit original per-object ownership. They predate two disposable QA accounts and synthetic content. Preserve both archives and obtain an updated checkpoint before any further high-risk production migration.
 
 **Registration readiness: NO-GO.** Use this checklist for the current release decision.
 
-- [ ] Reconcile production migration effects and apply the missing attribution and legacy activity changes. Verify restored attribution against the account's owned stories and preserve other writers' anonymity.
+**Hosted QA evidence (December 5):** Two admin-confirmed disposable accounts were created while public registration stayed closed. Each saved and reopened its own synthetic private entry; the other account's Journal was empty, and direct visits to the other entry's editor URL returned a generic load failure without exposing content. This is browser-route isolation, not yet direct API read/write/delete/export authorization coverage. Account A's synthetic entry was explicitly published with attribution. A separate signed-out browser session found it in Explore and opened its public page with the approved byline and synthetic body. Audio playback, unpublishing, and revocation have not yet been tested. The browser session holding the generated QA passwords expired; do not claim these accounts are available for further authenticated tests until access is securely recovered. Exact fixture cleanup is pending.
+
+- [x] Reconcile production migration effects; apply the missing attribution and legacy activity changes; verify the 30-row ledger and all 26 owner-scoped bylines on the live profile.
 - [ ] Verify hosted email delivery, recovery, confirmation, Google OAuth and Turnstile with disposable accounts.
 - [ ] Verify two-account isolation, public media consent and revocation, hosted media export and account deletion.
 - [ ] Verify offline relaunch, crash recovery, concurrent editing and shared-device logout without losing or exposing private writing.
-- [ ] Confirm the recovery checkpoint is suitable for the migration window. The existing database and media snapshots are 46 seconds apart and the database archive omits original ownership. Address or explicitly accept those limitations.
+- [x] Confirm the December 4 recovery checkpoint was suitable for the scoped December 5 migration, with the 46-second snapshot gap and missing original ownership explicitly recorded. Reassess before any later high-risk operation.
 - [ ] Verify each launch change against the production release before enabling registration.
 
 Story-specific HTTP status and social metadata remain open web improvements. Physical Android acceptance, App Links and signing are tracked separately from web registration. See [Production release status](PRODUCTION_RELEASE_STATUS.md) and [Engineering progress](ENGINEERING_PROGRESS.md) for evidence.
