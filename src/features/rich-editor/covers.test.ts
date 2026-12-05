@@ -22,7 +22,7 @@ it('bundles licensed photographs and public-domain museum artwork, with validate
     )
     expect(cover.credit.length).toBeGreaterThan(2)
     expect(cover.source).toMatch(
-      /^https:\/\/(www\.pexels\.com\/photo|www\.metmuseum\.org\/art\/collection\/search|images\.nasa\.gov\/details|science\.nasa\.gov\/asset\/webb|www\.rijksmuseum\.nl\/en\/collection\/object)\//,
+      /^https:\/\/(www\.pexels\.com\/photo|www\.metmuseum\.org\/art\/collection\/search|images\.nasa\.gov\/details|images\.unsplash\.com|unsplash\.com\/photos|science\.nasa\.gov\/asset\/webb|www\.rijksmuseum\.nl\/en\/collection\/object)\//,
     )
     expect(
       validateDocument({
@@ -33,9 +33,19 @@ it('bundles licensed photographs and public-domain museum artwork, with validate
   }
 })
 it('includes a complete Black holes collection', () => {
-  const blackHoles = photographicCovers.filter((cover) => cover.collection === 'Black holes')
+  const blackHoles = photographicCovers.filter(
+    (cover) => cover.collection === 'Black holes',
+  )
   expect(blackHoles).toHaveLength(15)
   expect(new Set(blackHoles.map((cover) => cover.source)).size).toBe(15)
+})
+it('keeps Daily life & nightfall grounded in everyday scenes', () => {
+  const dailyLife = photographicCovers.filter(
+    (cover) => cover.collection === 'Daily life & nightfall',
+  )
+  expect(dailyLife).toHaveLength(15)
+  expect(new Set(dailyLife.map((cover) => cover.source))).toHaveLength(15)
+  expect(dailyLife.every((cover) => cover.credit === 'Unsplash')).toBe(true)
 })
 it('keeps profile banner options within the unchanged hosted allowlist', () => {
   expect(profileCovers.map((c) => c.id)).toEqual([

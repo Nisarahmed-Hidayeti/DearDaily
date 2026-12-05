@@ -20,6 +20,10 @@ The Black holes collection is bundled from NASA’s public Images and Media Libr
 
 Individual record links are retained in `src/features/rich-editor/additionalCovers.ts` so each cover remains traceable without contacting NASA while browsing.
 
+## Daily life & nightfall
+
+This collection is a set of locally bundled Unsplash photographs focused on everyday rituals and evening spaces: cafés, workrooms, bedrooms, rain-lit streets and homes at dusk. Each image keeps its individual Unsplash source link and follows the [Unsplash License](https://unsplash.com/license).
+
 Additional document covers, downloaded October 29, 2026 at 1280px width under the same Pexels License:
 
 | Local file           | Photographer     | Original photo page                                                                  |

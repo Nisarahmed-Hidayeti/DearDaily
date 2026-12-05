@@ -74,13 +74,12 @@ export const photographicCovers = [
   },
   {
     id: 'cafe-memory',
-    name: 'A window seat',
-    collection: 'Everyday & after dark',
+    name: 'Coffee in the morning light',
+    collection: 'Daily life & nightfall',
     src: '/covers/cafe-memory.jpg',
     thumbnail: '/covers/cafe-memory-thumb.jpg',
-    credit: 'Esra Afşar',
-    source:
-      'https://www.pexels.com/photo/cozy-cafe-window-with-books-and-coffee-33800703/',
+    credit: 'Unsplash',
+    source: 'https://unsplash.com/photos/photo-1445116572660-236099ec97a0',
   },
   {
     id: 'quiet-lake',
@@ -114,22 +113,21 @@ export const photographicCovers = [
   },
   {
     id: 'city-after-dark',
-    name: 'When the city quiets',
-    collection: 'Everyday & after dark',
+    name: 'Coffee and a quiet table',
+    collection: 'Daily life & nightfall',
     src: '/covers/city-after-dark.jpg',
     thumbnail: '/covers/city-after-dark-thumb.jpg',
-    credit: 'Simon Robben',
-    source: 'https://www.pexels.com/photo/street-night-204366/',
+    credit: 'Unsplash',
+    source: 'https://unsplash.com/photos/photo-1495474472287-4d71bcdd2085',
   },
   {
     id: 'star-road',
-    name: 'A road full of stars',
-    collection: 'Everyday & after dark',
+    name: 'Dinner under warm lights',
+    collection: 'Daily life & nightfall',
     src: '/covers/star-road.jpg',
     thumbnail: '/covers/star-road-thumb.jpg',
-    credit: 'Simon Steiner',
-    source:
-      'https://www.pexels.com/photo/starry-milky-way-over-desert-road-nightscape-28737270/',
+    credit: 'Unsplash',
+    source: 'https://unsplash.com/photos/photo-1517248135467-4c7edcad34c4',
   },
   {
     id: 'misty-reflection',
