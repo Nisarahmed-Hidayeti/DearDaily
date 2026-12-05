@@ -13,7 +13,7 @@ import { LoadingState } from '../../components/Shared'
 import { useEffect, useState, useRef } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
-import { documentText, safeWritingLink, validateDocument } from './document'
+import { safeWritingLink, validateDocument } from './document'
 import type { WritingDocument } from './document'
 import './writer.css'
 import './write-experience.css'
@@ -43,12 +43,14 @@ function ValidatedRichWriter({
   onChange,
   disabled = false,
   onUpload,
+  beforeFooter,
   footerAction,
 }: {
   value: WritingDocument
   onChange: (value: WritingDocument) => void
   disabled?: boolean
   onUpload?: (file: File) => Promise<string>
+  beforeFooter?: import('react').ReactNode
   footerAction?: import('react').ReactNode
 }) {
   const [error, setError] = useState('')
@@ -571,6 +573,7 @@ function ValidatedRichWriter({
           unsupported content.
         </p>
       )}
+      {beforeFooter}
       <div className="writer-bottom-controls">
         <details className="writer-file-options">
           <summary>Import / export</summary>
@@ -626,10 +629,6 @@ function ValidatedRichWriter({
             >
               Export Markdown
             </button>
-            <output>
-              {documentText(value).trim().split(/\s+/).filter(Boolean).length}{' '}
-              words
-            </output>
           </div>
         </details>
         {footerAction}

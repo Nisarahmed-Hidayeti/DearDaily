@@ -15,6 +15,10 @@ const auth = vi.hoisted(() => ({ client: {} }))
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({ client: auth.client, session: { user: { id: 'A' } } }),
 }))
+vi.mock('../audio/audio', async (original) => ({
+  ...(await original<typeof import('../audio/audio')>()),
+  voiceNotesEnabled: true,
+}))
 vi.mock('../rich-editor/config', () => ({
   richEditorEnabled: true,
   richPublicFields: ',writing_document,page_icon,cover_preset',
@@ -74,6 +78,19 @@ function show() {
     </MemoryRouter>,
   )
 }
+it('places voice notes before import and sharing controls without a word count', async () => {
+  show()
+  const files = await screen.findByText('Import / export')
+  const voice = screen.getByRole('region', { name: 'Voice notes' })
+  const share = screen.getByRole('button', { name: 'Details & share' })
+  expect(
+    voice.compareDocumentPosition(files) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(
+    files.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(screen.queryByText(/^\d+ words?$/)).not.toBeInTheDocument()
+})
 it('reviews editable public choices once without changing private metadata or historical dates', async () => {
   show()
   await waitFor(() =>

@@ -174,7 +174,6 @@ function EntryForm({
       active = false
     }
   }, [client])
-  const count = draft.body.trim() ? draft.body.trim().split(/\s+/).length : 0
   const patch = (values: Partial<typeof draft>) =>
     setDraft((current) => ({ ...current, ...values }))
   const plan =
@@ -237,6 +236,25 @@ function EntryForm({
   const detailsTrigger = (
     <DetailsTrigger open={detailsOpen} onToggle={toggleDetails} />
   )
+  const voiceNotes = voiceNotesEnabled ? (
+    <VoiceNotes
+      notes={draft.voice_notes ?? []}
+      disabled={!ready}
+      onChange={(voice_notes) => patch({ voice_notes })}
+      onUpload={
+        client
+          ? async (blob) => {
+              const confirmed = row ?? (await state.save())
+              if (!confirmed)
+                throw Error(
+                  'Your entry could not sync. Reconnect before adding audio.',
+                )
+              return uploadVoice(client, confirmed.id, blob)
+            }
+          : undefined
+      }
+    />
+  ) : null
   return (
     <div
       className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${detailsOpen ? 'details-open' : ''}`}
@@ -375,6 +393,7 @@ function EntryForm({
                 }
               >
                 <RichWriter
+                  beforeFooter={voiceNotes}
                   footerAction={detailsTrigger}
                   onUpload={
                     mediaEnabled && client
@@ -409,32 +428,11 @@ function EntryForm({
               />
             )}
             {!richEditorEnabled && (
-              <div className="writer-bottom-controls">{detailsTrigger}</div>
+              <>
+                {voiceNotes}
+                <div className="writer-bottom-controls">{detailsTrigger}</div>
+              </>
             )}
-          </div>
-          {voiceNotesEnabled && (
-            <VoiceNotes
-              notes={draft.voice_notes ?? []}
-              disabled={!ready}
-              onChange={(voice_notes) => patch({ voice_notes })}
-              onUpload={
-                client
-                  ? async (blob) => {
-                      const confirmed = row ?? (await state.save())
-                      if (!confirmed)
-                        throw Error(
-                          'Save your private page before uploading audio',
-                        )
-                      return uploadVoice(client, confirmed.id, blob)
-                    }
-                  : undefined
-              }
-            />
-          )}
-          <div className="paper-footer">
-            <output aria-live="polite">
-              {count} {count === 1 ? 'word' : 'words'}
-            </output>
           </div>
         </section>
         <EntryDetails
