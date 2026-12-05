@@ -93,6 +93,10 @@ do \$\$ begin
   if (select count(*) from public.public_profiles where username='ahmedhidayeti' and visible) <> 1 then
     raise exception 'Verified visible owner profile is unavailable';
   end if;
+  if (select count(*) from public.public_stories s join public.public_profiles p on p.user_id=s.user_id where p.username='ahmedhidayeti') <> 26
+     or (select count(*) from public.public_stories s join public.public_profiles p on p.user_id=s.user_id where p.username='ahmedhidayeti' and s.public_username is null) <> 25 then
+    raise exception 'Owner story counts changed since the verified ownership check';
+  end if;
 end \$\$;
 update public.public_stories s set public_username='ahmedhidayeti'
 from public.public_profiles p
