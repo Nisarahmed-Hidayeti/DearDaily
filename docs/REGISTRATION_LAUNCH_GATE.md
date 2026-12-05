@@ -20,6 +20,8 @@ The encrypted database/Auth and media backups passed isolated Supabase PostgreSQ
 
 **Hosted export boundary:** Account A's JSON export was captured as a 3,066-byte file containing one private entry, one published copy, profile/settings fields and a private voice-note reference. This is evidence for the lightweight export only. The complete ZIP button invokes the browser's native save-file picker; automation canceled that picker, so no ZIP was captured or inspected. Media bytes in the ZIP remain unverified.
 
+**Hosted audio accounting:** After public-audio revocation, the account Settings page reported one private recording using 31.3 KiB and zero public audio reservations using 0 B. This matches the synthetic fixture's private note and revoked public copy. It does not establish orphan cleanup or site-wide quota accuracy.
+
 - [x] Reconcile production migration effects; apply the missing attribution and legacy activity changes; verify the 30-row ledger and all 26 owner-scoped bylines on the live profile.
 - [ ] Verify hosted email delivery, recovery, confirmation, Google OAuth and Turnstile with disposable accounts.
 - [ ] Verify two-account isolation, public media consent and revocation, hosted media export and account deletion.
