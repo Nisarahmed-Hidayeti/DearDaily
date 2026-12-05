@@ -50,15 +50,35 @@ export function PageAppearance({
     document?.page ||
     (preset && preset !== 'none')
   )
+  const commitStyle = (
+    nextDraft: WritingDocument,
+    nextCover: CoverPreset | null,
+    nextEmoji: string,
+  ) => {
+    const next = {
+      ...nextDraft,
+      content: document?.content ?? nextDraft.content,
+    }
+    if (nextEmoji) next.icon = nextEmoji
+    else delete next.icon
+    onApply({
+      document: validateDocument(next),
+      preset: nextCover,
+      icon: compatibleLegacyIcon(nextEmoji),
+    })
+  }
   const choosePhoto = (id: PhotoCoverId) => {
-    setDraft({ ...draft, page: { cover: id, position: 50 } })
+    const next = { ...draft, page: { cover: id, position: 50 } }
+    setDraft(next)
     setCover(null)
+    commitStyle(next, null, emoji)
   }
   const chooseColor = (id: CoverPreset) => {
     const next = { ...draft }
     delete next.page
     setDraft(next)
     setCover(id)
+    commitStyle(next, id, emoji)
   }
   const openAppearance = () => {
     setDraft(document ?? documentFromText(''))
@@ -128,6 +148,11 @@ export function PageAppearance({
                         page: { cover: 'upload', assetId: id, position: 50 },
                       }))
                       setCover(null)
+                      const next = {
+                        ...draft,
+                        page: { cover: 'upload' as const, assetId: id, position: 50 },
+                      }
+                      commitStyle(next, null, emoji)
                     } catch (failure) {
                       setError(
                         (failure instanceof Error
@@ -161,15 +186,17 @@ export function PageAppearance({
                     min="0"
                     max="100"
                     value={draft.page.position}
-                    onChange={(e) =>
-                      setDraft({
+                    onChange={(e) => {
+                      const next = {
                         ...draft,
                         page: {
                           ...draft.page!,
                           position: Number(e.target.value),
                         },
-                      })
-                    }
+                      }
+                      setDraft(next)
+                      commitStyle(next, cover, emoji)
+                    }}
                   />
                   <details>
                     <summary>Mobile crop</summary>
@@ -185,7 +212,13 @@ export function PageAppearance({
               aria-label="Page icon selection"
             >
               <h3>Page icon</h3>
-              <EmojiPicker value={emoji} onChange={setEmoji} />
+              <EmojiPicker
+                value={emoji}
+                onChange={(nextEmoji) => {
+                  setEmoji(nextEmoji)
+                  commitStyle(draft, cover, nextEmoji)
+                }}
+              />
             </section>
             <fieldset className="cover-browser">
               <legend className="sr-only">Cover gallery</legend>
@@ -230,34 +263,6 @@ export function PageAppearance({
                 )}
               </div>
             </fieldset>
-            <div className="appearance-actions">
-              <button
-                className="button"
-                disabled={uploading}
-                onClick={() => {
-                  const next = {
-                    ...draft,
-                    content: document?.content ?? draft.content,
-                  }
-                  if (emoji) next.icon = emoji
-                  else delete next.icon
-                  onApply({
-                    document: validateDocument(next),
-                    preset: cover,
-                    icon: compatibleLegacyIcon(emoji),
-                  })
-                  setOpen(false)
-                }}
-              >
-                Apply page style
-              </button>
-              <button
-                className="button secondary"
-                onClick={() => setOpen(false)}
-              >
-                Cancel
-              </button>
-            </div>
           </Modal>
         )}
       </div>

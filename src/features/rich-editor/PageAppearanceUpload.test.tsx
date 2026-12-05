@@ -28,9 +28,6 @@ it('explains a cover rejection and permits retrying the same file without losing
   expect(apply).not.toHaveBeenCalled()
   await userEvent.upload(input, file)
   expect(onUpload).toHaveBeenCalledTimes(2)
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Apply page style' }),
-  )
   expect(
     apply.mock.calls[0][0].document.content.content[0].content[0].text,
   ).toBe('Keep synthetic writing')

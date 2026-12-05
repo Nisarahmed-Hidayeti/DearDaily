@@ -278,9 +278,6 @@ it('preserves legacy plaintext when adding and removing a page icon', async () =
     'kitten',
   )
   await userEvent.click(screen.getByRole('button', { name: 'Use 🐱' }))
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Apply page style' }),
-  )
   expect(editor).toHaveTextContent(fixture.body)
   expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(editor)
 })

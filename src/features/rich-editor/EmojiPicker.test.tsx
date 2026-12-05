@@ -36,9 +36,6 @@ it('searches and applies a new emoji in structured content without changing lega
   )
   expect(screen.getAllByRole('button', { name: /^Use / })).toHaveLength(1)
   await userEvent.click(screen.getByRole('button', { name: 'Use 🐱' }))
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Apply page style' }),
-  )
   const saved = onApply.mock.calls[0][0]
   expect(saved.icon).toBeNull()
   expect(saved.document.icon).toBe('🐱')
@@ -77,15 +74,9 @@ it('waits for cover upload confirmation before applying a new private image', as
     screen.getByLabelText('Upload cover from computer'),
     new File(['synthetic'], 'synthetic.jpg', { type: 'image/jpeg' }),
   )
-  expect(
-    screen.getByRole('button', { name: 'Apply page style' }),
-  ).toBeDisabled()
   expect(onApply).not.toHaveBeenCalled()
   finish('81000000-0000-4000-8000-000000000001')
-  await screen.findByRole('button', { name: 'Apply page style' })
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Apply page style' }),
-  )
+  await screen.findByText('Upload cover from computer')
   expect(onApply).toHaveBeenCalledWith(
     expect.objectContaining({
       document: expect.objectContaining({
@@ -116,9 +107,6 @@ it('opens cover options from the chosen cover and retains the original writing',
   expect(screen.getByRole('dialog')).toBeVisible()
   await userEvent.click(
     screen.getByRole('button', { name: "The Rocky Mountains, Lander's Peak" }),
-  )
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Apply page style' }),
   )
   expect(onApply.mock.calls[0][0].document.content).toEqual(document.content)
   expect(onApply.mock.calls[0][0].document.page.cover).toBe('met-landers-peak')

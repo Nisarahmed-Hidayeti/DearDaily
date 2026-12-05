@@ -30,8 +30,7 @@ it('shows icons and every named cover collection together and applies both witho
     'aria-pressed',
     'true',
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Apply page style' }))
-  expect(apply.mock.calls[0][0].document).toMatchObject({
+  expect(apply.mock.calls.at(-1)![0].document).toMatchObject({
     content: original.content,
     icon: '🐱',
     page: { cover: last.id },
