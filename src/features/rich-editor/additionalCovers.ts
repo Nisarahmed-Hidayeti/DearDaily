@@ -25,12 +25,12 @@ export const additionalCovers = [
     src: '/covers/black-hole-06.jpg', thumbnail: '/covers/black-hole-06-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA23866',
   },
   {
-    id: 'nasa-black-hole-07', name: 'Black holes collide', collection: 'Black holes',
-    src: '/covers/black-hole-07.jpg', thumbnail: '/covers/black-hole-07-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e000415',
+    id: 'nasa-black-hole-07', name: 'Two models of black hole spin', collection: 'Black holes',
+    src: '/covers/black-hole-07.jpg', thumbnail: '/covers/black-hole-07-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA16697',
   },
   {
-    id: 'nasa-black-hole-08', name: 'Mergers and relativistic jets', collection: 'Black holes',
-    src: '/covers/black-hole-08.jpg', thumbnail: '/covers/black-hole-08-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e000719',
+    id: 'nasa-black-hole-08', name: 'X-ray eyes on the galactic center', collection: 'Black holes',
+    src: '/covers/black-hole-08.jpg', thumbnail: '/covers/black-hole-08-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA16214',
   },
   {
     id: 'nasa-black-hole-09', name: 'Tidal disruption in Arp 299B', collection: 'Black holes',
@@ -45,8 +45,8 @@ export const additionalCovers = [
     src: '/covers/black-hole-11.jpg', thumbnail: '/covers/black-hole-11-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/GSFC_20171208_Archive_e001886',
   },
   {
-    id: 'nasa-black-hole-12', name: 'Magnetic black hole waves', collection: 'Black holes',
-    src: '/covers/black-hole-12.jpg', thumbnail: '/covers/black-hole-12-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA19822',
+    id: 'nasa-black-hole-12', name: 'A prehistoric black hole', collection: 'Black holes',
+    src: '/covers/black-hole-12.jpg', thumbnail: '/covers/black-hole-12-thumb.jpg', credit: 'NASA', source: 'https://images.nasa.gov/details/PIA12966',
   },
   {
     id: 'nasa-black-hole-13', name: 'Different flavors of black holes', collection: 'Black holes',
