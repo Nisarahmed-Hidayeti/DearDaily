@@ -198,12 +198,6 @@ export function PageAppearance({
                       commitStyle(next, cover, emoji)
                     }}
                   />
-                  <details>
-                    <summary>Mobile crop</summary>
-                    <div className="cover-mobile-crop">
-                      <PageCover privateMedia document={draft} />
-                    </div>
-                  </details>
                 </label>
               )}
             </div>
@@ -211,7 +205,6 @@ export function PageAppearance({
               className="page-icon-picker"
               aria-label="Page icon selection"
             >
-              <h3>Page icon</h3>
               <EmojiPicker
                 value={emoji}
                 onChange={(nextEmoji) => {
