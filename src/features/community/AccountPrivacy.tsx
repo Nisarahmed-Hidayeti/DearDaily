@@ -17,7 +17,7 @@ export default function AccountPrivacy() {
   const backup = useRef<AbortController | null>(null)
   const [progress, setProgress] = useState('')
   useEffect(() => () => backup.current?.abort(), [session?.user.id])
-  async function exportAccount(portable = false) {
+  async function exportAccount(portable: false | 'file' | 'browser' = false) {
     if (!client || !session || busy) return
     setBusy(true)
     const controller = new AbortController()
@@ -38,7 +38,7 @@ export default function AccountPrivacy() {
             }>
           }
         ).showSaveFilePicker
-        if (picker) {
+        if (picker && portable === 'file') {
           const handle = await picker.call(window, {
             suggestedName: filename,
             types: [
@@ -164,9 +164,16 @@ export default function AccountPrivacy() {
         <button
           className="button"
           disabled={busy}
-          onClick={() => void exportAccount(true)}
+          onClick={() => void exportAccount('file')}
         >
           Download journal backup
+        </button>
+        <button
+          className="button secondary"
+          disabled={busy}
+          onClick={() => void exportAccount('browser')}
+        >
+          Download ZIP in browser
         </button>
         {progress && (
           <>
