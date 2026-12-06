@@ -253,6 +253,11 @@ VITE_ENABLE_LIVE_RHYTHM = "true"
     Cache-Control = "no-cache"
 
 [[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+
+[[headers]]
   for = "/app/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"

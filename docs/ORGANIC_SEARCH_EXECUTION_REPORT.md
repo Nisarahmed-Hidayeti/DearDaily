@@ -19,7 +19,7 @@
 ## Implemented in this branch
 
 - Updated the homepage description and social metadata; added one canonical and accurate Organization, WebSite, and WebApplication JSON-LD using only verified facts. No social profile, rating, award, review, or user-count claims were added.
-- Preserved the supplied logo files and their artwork. Retained the existing 192/512 icons, SVG favicon, and icon-based share preview; updated the web manifest metadata without altering logo artwork. Additional icon variants and a custom share card are deferred until the exact supplied master asset can be used without redrawing it.
+- Uses the supplied brand assets from the latest main revision exactly as provided, including 16/32/48 favicon PNGs, 180/192/512 icons, maskable icon, SVG/ICO favicon, and 1200×630 social image. The SEO changes reference these assets directly and do not redraw or modify the logo artwork.
 - Added static, self-canonical informational pages with distinct content and intent:
   - `/online-journal` — browser-local guest writing, account availability, and storage limitations.
   - `/journal-prompts` — original prompts organized by theme.

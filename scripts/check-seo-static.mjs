@@ -32,6 +32,8 @@ for (const [file, canonical, expectedTitle] of pages) {
   assert.match(html, /<meta\s+name="description"\s+content="[^"]+"\s*\/?\s*>/s)
   assert.ok(html.includes(`<link rel="canonical" href="${canonical}"`), `${file} canonical mismatch`)
   assert.match(html, /<h1\b[^>]*>[^<]+<\/h1>/, `${file} needs a visible main heading`)
+  assert.match(html, /property="og:image"\s+content="https:\/\/deardaily\.blog\/social\/deardaily-social-1200x630\.png"/s, `${file} must use the supplied social artwork`)
+  assert.match(html, /name="twitter:image" content="https:\/\/deardaily\.blog\/social\/deardaily-social-1200x630\.png"/, `${file} must use the supplied social artwork`)
   if (file !== 'index.html') assert.match(html, /href="\/app\/write"/, `${file} should link to the existing writer`)
   const jsonLd = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
   assert.ok(jsonLd.length, `${file} needs structured data`)
@@ -41,6 +43,7 @@ for (const [file, canonical, expectedTitle] of pages) {
 }
 
 const html = await read('index.html')
+assert.match(html, /property="og:image"\s+content="https:\/\/deardaily\.blog\/social\/deardaily-social-1200x630\.png"/s)
 const graph = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1]
 assert.ok(graph, 'homepage structured data missing')
 assert.deepEqual(JSON.parse(graph)['@graph'].map((item) => item['@type']), ['Organization', 'WebSite', 'WebApplication'])
@@ -50,6 +53,9 @@ for (const [file, size] of [['public/icons/icon-192.png', '192 x 192'], ['public
   const dimensions = `${parseInt(header.slice(32, 40), 16)} x ${parseInt(header.slice(40, 48), 16)}`
   assert.equal(dimensions, size, `${file} dimensions`)
 }
+const socialPng = (await readFile(path.join(root, 'public/social/deardaily-social-1200x630.png'))).subarray(0, 24).toString('hex')
+assert.ok(socialPng.startsWith('89504e470d0a1a0a'))
+assert.equal(`${parseInt(socialPng.slice(32, 40), 16)} x ${parseInt(socialPng.slice(40, 48), 16)}`, '1200 x 630')
 const robots = await read('public/robots.txt')
 assert.match(robots, /User-agent: OAI-SearchBot\s+Allow: \/\s+/)
 assert.deepEqual(publicUrlsForChangedFiles([
