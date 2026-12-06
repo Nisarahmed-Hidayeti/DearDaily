@@ -1,6 +1,6 @@
 /* Navigation supports the document; it never competes with it. */
 .studio-shell {
-  --nav-width: 212px;
+  --nav-width: 60px;
   background: var(--bg);
   color: var(--text);
 }
@@ -387,5 +387,37 @@
 
   .studio-shell .studio-main > main > .page.explore {
     padding-top: 14px;
+  }
+}
+
+/* The desktop rail is always compact, independently of route or preferences. */
+@media (min-width: 768px) {
+  .studio-sidebar {
+    padding-inline: 9px;
+  }
+  .studio-sidebar .studio-brand {
+    justify-content: center;
+  }
+  .studio-sidebar .studio-brand .logo {
+    width: 100%;
+    justify-content: center;
+    gap: 0;
+  }
+  .studio-sidebar .studio-brand .logo > span,
+  .studio-sidebar > nav .nav-label,
+  .studio-sidebar .account-caption,
+  .studio-sidebar .account-chevron {
+    display: none;
+  }
+  .studio-sidebar > nav a {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .studio-sidebar .studio-account > summary {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .studio-sidebar .studio-account-menu {
+    left: 0;
   }
 }
