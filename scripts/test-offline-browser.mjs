@@ -180,7 +180,7 @@ const backend = createServer(async (request, response) => {
   if (uri.pathname !== '/rest/v1/journal_entries') return send(200, [])
   if (request.method === 'GET' && interruptNextJournalDownload) {
     interruptNextJournalDownload = false
-    return send(503, { message: 'Synthetic interrupted journal transfer' })
+    return send(502, { message: 'Synthetic interrupted journal transfer' })
   }
   const value = (key) => uri.searchParams.get(key)?.slice(3)
   const id = value('id')
