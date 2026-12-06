@@ -583,3 +583,57 @@
     padding-top: 8px;
   }
 }
+
+/* Fill the available writing viewport, but keep the footer in normal flow.
+   The mobile header and bottom-navigation padding remain part of the shell. */
+.studio-shell[data-writing='true']:has(.studio-main > main > .editor-page) {
+  min-height: 100dvh;
+}
+
+.studio-shell[data-writing='true']
+  .studio-main:has(> main > .editor-page),
+.studio-shell[data-writing='true']
+  .studio-main
+  > main:has(> .editor-page),
+.studio-shell[data-writing='true'] .studio-main > main > .editor-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-shell[data-writing='true']
+  .studio-main
+  > main:has(> .editor-page),
+.studio-shell[data-writing='true'] .studio-main > main > .editor-page {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+
+.studio-shell[data-writing='true'] .studio-main > main > .editor-page {
+  margin-block: 0;
+}
+
+.studio-shell .editor-page > .editor-layout,
+.studio-shell .editor-page .writing-paper,
+.studio-shell .editor-page .editor-canvas,
+.studio-shell .editor-page .editor-canvas > .rich-writer,
+.studio-shell
+  .editor-page
+  .editor-canvas
+  > .rich-writer
+  > div:has(> .tiptap) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 0;
+}
+
+.studio-shell .editor-page .editor-canvas .rich-writer .tiptap,
+.studio-shell .editor-page .editor-canvas > #entry-body {
+  flex: 1 0 auto;
+  min-height: 9rem;
+}
+
+.studio-shell .editor-page .editor-canvas .voice-notes,
+.studio-shell .editor-page .editor-canvas .writer-bottom-controls {
+  flex: 0 0 auto;
+}
