@@ -82,6 +82,12 @@ Competitor product positioning checked against their own websites: [Day One](htt
 3. Review and authorize any analytics/consent approach. No analytics tracker was added, and no journal text, titles, IDs, voice recordings, or sensitive URLs should ever be collected.
 4. Approve any external listing, social post, or outreach before publication. The copy above is draft material only. Product Hunt and AlternativeTo require account sign-in; the user should complete or authorize that step directly.
 
+## Performance follow-up (7 December 2026)
+
+The production homepage was remeasured after the crawlable-homepage deployment. A single Lighthouse lab run reported mobile performance 0.63 (LCP 3.8s, TBT 900ms, CLS 0) and desktop performance 0.82 (LCP 1.8s, TBT 10ms, CLS 0.007). Mobile LCP remains above the 2.5s target; no production field INP or CrUX result is available. These are lab runs, not field Core Web Vitals.
+
+A focused route-splitting change defers the journal editor, Explore views, account detail, and development-only checks until their routes are opened. In the local production build, the entry JavaScript chunk decreased from 329.87 KB (102.29 KB gzip) to 280.39 KB (87.24 KB gzip), and the entry CSS decreased from 152.50 KB (29.69 KB gzip) to 101.95 KB (20.97 KB gzip). The 394-test suite passed after the route changes. These bundle sizes do not prove improved LCP; a new Lighthouse run and production verification are still required after deployment.
+
 ## Verification record
 
 - Passed: `npm run seo:check` (seven HTML page records, twelve sitemap URLs, schema, IndexNow allowlist and private-route protections).
