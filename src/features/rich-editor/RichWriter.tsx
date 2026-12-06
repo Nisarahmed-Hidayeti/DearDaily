@@ -288,10 +288,14 @@ function ValidatedRichWriter({
         reposition()
     }
     window.addEventListener('resize', reposition)
+    window.visualViewport?.addEventListener('resize', reposition)
+    window.visualViewport?.addEventListener('scroll', reposition)
     document.addEventListener('scroll', scroll, true)
     document.addEventListener('pointerdown', outside)
     return () => {
       window.removeEventListener('resize', reposition)
+      window.visualViewport?.removeEventListener('resize', reposition)
+      window.visualViewport?.removeEventListener('scroll', reposition)
       document.removeEventListener('scroll', scroll, true)
       document.removeEventListener('pointerdown', outside)
     }

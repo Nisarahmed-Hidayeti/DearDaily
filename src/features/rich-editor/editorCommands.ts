@@ -149,17 +149,25 @@ export function menuPosition(
   height = 360,
   preferredWidth = 276,
 ) {
-  const width = Math.min(preferredWidth, window.innerWidth - 24)
-  const viewportBottom = window.visualViewport?.height ?? window.innerHeight
-  const maxHeight = Math.max(0, Math.min(height, viewportBottom - 24))
+  const viewport = window.visualViewport
+  const left = viewport?.offsetLeft ?? 0
+  const top = viewport?.offsetTop ?? 0
+  const viewportWidth = viewport?.width ?? window.innerWidth
+  const viewportHeight = viewport?.height ?? window.innerHeight
+  const width = Math.min(preferredWidth, viewportWidth - 24)
+  const bottom = top + viewportHeight
+  const maxHeight = Math.max(0, Math.min(height, viewportHeight - 24))
   return {
-    left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
+    left: Math.max(
+      left + 12,
+      Math.min(rect.left, left + viewportWidth - width - 12),
+    ),
     top:
-      rect.bottom + maxHeight + 20 <= viewportBottom
+      rect.bottom + maxHeight + 20 <= bottom && rect.bottom >= top
         ? rect.bottom + 8
         : Math.max(
-            12,
-            Math.min(rect.top - maxHeight - 8, viewportBottom - maxHeight - 12),
+            top + 12,
+            Math.min(rect.top - maxHeight - 8, bottom - maxHeight - 12),
           ),
     width,
     maxHeight,

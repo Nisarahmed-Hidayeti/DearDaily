@@ -104,11 +104,15 @@ export function BlockControls({
         )
     }
     window.addEventListener('resize', reposition)
+    window.visualViewport?.addEventListener('resize', reposition)
+    window.visualViewport?.addEventListener('scroll', reposition)
     document.addEventListener('scroll', reposition, true)
     document.addEventListener('keydown', close)
     document.addEventListener('pointerdown', outside)
     return () => {
       window.removeEventListener('resize', reposition)
+      window.visualViewport?.removeEventListener('resize', reposition)
+      window.visualViewport?.removeEventListener('scroll', reposition)
       document.removeEventListener('scroll', reposition, true)
       document.removeEventListener('keydown', close)
       document.removeEventListener('pointerdown', outside)
