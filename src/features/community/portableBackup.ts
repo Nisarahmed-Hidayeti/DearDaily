@@ -137,6 +137,7 @@ export async function writePortableBackup(
     signal: AbortSignal
     progress: (done: number, total: number) => void
     destination?: WritableStream<Uint8Array>
+    allowMissingMedia?: boolean
   },
 ) {
   const { signal, progress, destination } = options
@@ -198,9 +199,20 @@ export async function writePortableBackup(
       `# ${entryTitle(entry.title, date).replace(/[\r\n]+/g, ' ')}\n\n${date}\n\n${content}\n\n${links}\n`,
     )
   }
+  const missing: string[] = []
   for (const asset of assets.values()) {
     signal.throwIfAborted()
-    await add(asset.path, await readMedia(asset, signal))
+    let blob: Blob
+    try {
+      blob = await readMedia(asset, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      if (!options.allowMissingMedia) throw error
+      missing.push(asset.path)
+      progress(++done, total)
+      continue
+    }
+    await add(asset.path, blob)
   }
   await add('account.json', JSON.stringify(snapshot, null, 2))
   await add(
@@ -210,6 +222,7 @@ export async function writePortableBackup(
         version: 1,
         exported_at: snapshot.exported_at,
         account: 'account.json',
+        ...(options.allowMissingMedia ? { missing_media: missing } : {}),
         documents: records.map(({ entry, path, assets }) => ({
           id: entry.id,
           path,

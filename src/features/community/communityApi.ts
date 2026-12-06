@@ -358,13 +358,16 @@ export interface ReportItem {
   title: string | null
   body: string | null
 }
-export function downloadJSON(value: unknown) {
+export function downloadJSON(
+  value: unknown,
+  filename = 'deardaily-private-account-export.json',
+) {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }),
   )
   const a = document.createElement('a')
   a.href = url
-  a.download = 'deardaily-private-account-export.json'
+  a.download = filename
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

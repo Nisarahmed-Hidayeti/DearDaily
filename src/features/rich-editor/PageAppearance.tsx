@@ -18,6 +18,7 @@ export function PageAppearance({
   disabled = false,
   onUpload,
   showCover = false,
+  offline = false,
 }: {
   document?: WritingDocument | null
   preset?: CoverPreset | null
@@ -30,6 +31,7 @@ export function PageAppearance({
   disabled?: boolean
   onUpload?: (file: File) => Promise<string>
   showCover?: boolean
+  offline?: boolean
 }) {
   const [open, setOpen] = useState(false),
     [draft, setDraft] = useState<WritingDocument>(
@@ -97,7 +99,12 @@ export function PageAppearance({
           disabled={disabled || unsupported}
           onClick={openAppearance}
         >
-          <PageCover privateMedia document={document} preset={preset} />
+          <PageCover
+            privateMedia
+            size={offline ? 'thumbnail' : 'full'}
+            document={document}
+            preset={preset}
+          />
         </button>
       )}
       <div className="page-appearance-controls">
@@ -126,7 +133,12 @@ export function PageAppearance({
             <div className="appearance-cover-tools">
               {(draft.page || (cover && cover !== 'none')) && (
                 <div className="appearance-cover-preview">
-                  <PageCover privateMedia document={draft} preset={cover} />
+                  <PageCover
+                    privateMedia
+                    size={offline ? 'thumbnail' : 'full'}
+                    document={draft}
+                    preset={cover}
+                  />
                 </div>
               )}
               <label className="cover-upload">

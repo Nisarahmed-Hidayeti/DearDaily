@@ -1,3 +1,5 @@
+import { listVaults } from '../offline/database'
+import { offlineJournalEnabled } from '../offline/shell'
 import {
   createContext,
   useContext,
@@ -11,6 +13,9 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase/client'
 import { hasAccountRecovery } from '../journal/recoveryStorage'
+
+const offlineSignOutMessage =
+  'Remove the offline journal in Settings before signing out. Pending writing must sync or be resolved first.'
 
 const recoverySignOutMessage =
   'Private recovery copies remain on this device. Review or export them in Data & privacy before signing out.'
@@ -122,6 +127,13 @@ export function AuthProvider({
   async function signOut() {
     if (!client) return false
     const accountId = state.session?.user.id ?? lastSignOutUser.current
+    if (accountId && offlineJournalEnabled) {
+      const vaults = await listVaults().catch(() => null)
+      if (!vaults || vaults.some((vault) => vault.account === accountId)) {
+        setState((previous) => ({ ...previous, error: offlineSignOutMessage }))
+        return false
+      }
+    }
     if (accountId) {
       try {
         if (hasAccountRecovery(accountId)) {
@@ -188,12 +200,19 @@ export function AuthStatus() {
   return (
     <div className="auth-notice" role="alert">
       {error}
-      {error === recoverySignOutMessage ? (
+      {error === offlineSignOutMessage ? (
+        <Link className="button secondary small" to="/app/settings">
+          Offline settings
+        </Link>
+      ) : error === recoverySignOutMessage ? (
         <Link className="button secondary small" to="/account/privacy">
           Review recovery copies
         </Link>
       ) : (
-        <button className="button secondary small" onClick={() => void signOut()}>
+        <button
+          className="button secondary small"
+          onClick={() => void signOut()}
+        >
           Retry sign-out
         </button>
       )}

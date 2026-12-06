@@ -120,3 +120,8 @@ VITE_ENABLE_LIVE_RHYTHM = "true"
   for = "/"
   [headers.values]
     Link = '<https://deardaily.blog/>; rel="canonical"'
+
+[[headers]]
+  for = "/offline-app.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"

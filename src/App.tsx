@@ -57,6 +57,7 @@ import DemoExplore from './features/explore/DemoExplore'
 import Shell from './app/Shell'
 import RouteFocus from './app/RouteFocus'
 import Settings from './features/settings/Settings'
+import { OfflineProvider } from './features/offline/OfflineProvider'
 import { AuthProvider, AuthStatus, useAuth } from './features/auth/AuthProvider'
 import {
   AuthPage,
@@ -73,7 +74,9 @@ export function AppRoutes({ client }: { client?: SupabaseClient } = {}) {
     <AuthProvider client={client}>
       <AndroidAuthLinks />
       <SearchProvider>
-        <ThemedRoutes />
+        <OfflineProvider>
+          <ThemedRoutes />
+        </OfflineProvider>
       </SearchProvider>
     </AuthProvider>
   )

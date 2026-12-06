@@ -1,10 +1,60 @@
-/* global self, caches, fetch, URL */
+/* global self, caches, fetch, URL, Request */
 const cacheName = 'deardaily-static-v2'
+const shellRelease = null
+const shellPrefix = 'deardaily-shell-'
+const shellCache = shellRelease && shellPrefix + shellRelease.version
+const shellPage = '/offline-app.html'
 const offlineAssets = ['/offline.html', '/icons/icon-192.png']
+
+function prepareShell() {
+  return caches.open(shellCache).then((cache) => {
+    // Cache.addAll publishes the complete batch together.
+    return cache.addAll(
+      shellRelease.assets.map(
+        (path) =>
+          new Request(path, {
+            cache: 'reload',
+            credentials: 'omit',
+            redirect: 'error',
+          }),
+      ),
+    )
+  })
+}
+
+self.addEventListener('message', (event) => {
+  if (
+    !shellRelease ||
+    event.data !== 'prepare-offline-shell' ||
+    !event.ports[0]
+  )
+    return
+  event.waitUntil(
+    prepareShell().then(
+      () => event.ports[0].postMessage({ ready: true }),
+      () => event.ports[0].postMessage({ ready: false }),
+    ),
+  )
+})
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(cacheName).then((cache) => cache.addAll(offlineAssets)),
+    caches
+      .open(cacheName)
+      .then((cache) => cache.addAll(offlineAssets))
+      .then(async () => {
+        if (!shellRelease) return
+        const names = await caches.keys()
+        for (const name of names.filter(
+          (name) => name.startsWith(shellPrefix) && name !== shellCache,
+        )) {
+          const cache = await caches.open(name)
+          if (await cache.match(shellPage)) {
+            await prepareShell()
+            break
+          }
+        }
+      }),
   )
 })
 
@@ -17,7 +67,10 @@ self.addEventListener('activate', (event) => {
           names
             .filter(
               (name) =>
-                name.startsWith('deardaily-static-') && name !== cacheName,
+                (name.startsWith('deardaily-static-') && name !== cacheName) ||
+                (shellRelease &&
+                  name.startsWith(shellPrefix) &&
+                  name !== shellCache),
             )
             .map((name) => caches.delete(name)),
         ),
@@ -29,15 +82,35 @@ self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  if (url.pathname === shellPage) return
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() =>
-        caches.open(cacheName).then((cache) => cache.match('/offline.html')),
-      ),
+      fetch(request).catch(async () => {
+        const privateRoute =
+          !url.search &&
+          /^\/(?:app(?:\/(?:journal|settings|write(?:\/[a-f0-9-]{36})?))?)?\/?$/.test(
+            url.pathname,
+          )
+        if (shellRelease && privateRoute) {
+          const shell = await caches.match(shellPage, { cacheName: shellCache })
+          if (shell) return shell
+        }
+        return caches
+          .open(cacheName)
+          .then((cache) => cache.match('/offline.html'))
+      }),
     )
     return
   }
   if (url.search || request.headers.has('authorization')) return
+  if (shellRelease?.assets.includes(url.pathname)) {
+    event.respondWith(
+      caches
+        .match(url.pathname, { cacheName: shellCache })
+        .then((asset) => asset ?? fetch(request)),
+    )
+    return
+  }
   if (!offlineAssets.includes(url.pathname)) return
   event.respondWith(
     caches
