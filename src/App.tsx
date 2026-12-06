@@ -48,12 +48,19 @@ const RegistrationSecurityCheck = import.meta.env.DEV
   : null
 const LegalPage = lazy(() => import('./features/legal/LegalPage'))
 import Dashboard from './features/dashboard/Dashboard'
-import Editor from './features/journal/Editor'
-import Explore, {
-  StoryDetail,
-  PublishedStory,
-} from './features/explore/Explore'
-import DemoExplore from './features/explore/DemoExplore'
+const Editor = lazy(() => import('./features/journal/Editor'))
+const Explore = lazy(() => import('./features/explore/Explore'))
+const StoryDetail = lazy(() =>
+  import('./features/explore/Explore').then((module) => ({
+    default: module.StoryDetail,
+  })),
+)
+const PublishedStory = lazy(() =>
+  import('./features/explore/Explore').then((module) => ({
+    default: module.PublishedStory,
+  })),
+)
+const DemoExplore = lazy(() => import('./features/explore/DemoExplore'))
 import Shell from './app/Shell'
 import RouteFocus from './app/RouteFocus'
 import Settings from './features/settings/Settings'
@@ -64,10 +71,12 @@ import {
   AuthCallback,
   RequireAccount,
 } from './features/auth/AuthPages'
-import Account from './features/auth/Account'
-import OwnerAdmin from './features/admin/OwnerAdmin'
-import SecurityCheck from './features/auth/SecurityCheck'
-import JournalSecurityCheck from './features/auth/JournalSecurityCheck'
+const Account = lazy(() => import('./features/auth/Account'))
+const OwnerAdmin = lazy(() => import('./features/admin/OwnerAdmin'))
+const SecurityCheck = lazy(() => import('./features/auth/SecurityCheck'))
+const JournalSecurityCheck = lazy(
+  () => import('./features/auth/JournalSecurityCheck'),
+)
 import { ThemeProvider } from './features/theme/ThemeProvider'
 export function AppRoutes({ client }: { client?: SupabaseClient } = {}) {
   return (

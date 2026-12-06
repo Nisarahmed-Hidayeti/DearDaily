@@ -58,13 +58,16 @@ describe('theme preferences', () => {
       screen.getByRole('link', { name: /See your theme on the homepage/ }),
     )
     expect(
-      screen.getByRole('heading', { name: 'DearDaily — Your personal journal' }),
+      screen.getByRole('heading', {
+        name: 'DearDaily — Your personal journal',
+      }),
     ).toBeInTheDocument()
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
       'paper-white',
     )
     await userEvent.click(primaryLink('Write'))
+    await screen.findByLabelText('Entry title')
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
       'paper-white',
@@ -75,14 +78,14 @@ describe('theme preferences', () => {
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Explore'))
     await userEvent.click(
-      screen.getByRole('link', { name: /There is no hurry to become/ }),
+      await screen.findByRole('link', { name: /There is no hurry to become/ }),
     )
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
       'paper-white',
     )
     expect(
-      screen.getByText(/Last Sunday, I walked without a destination/),
+      await screen.findByText(/Last Sunday, I walked without a destination/),
     ).toBeInTheDocument()
   })
 
@@ -156,9 +159,12 @@ describe('theme preferences', () => {
     const view = renderApp()
     await userEvent.click(screen.getByRole('radio', { name: 'Obsidian Black' }))
     await userEvent.click(primaryLink('Write'))
-    await userEvent.type(screen.getByLabelText('Entry title'), 'Private title')
     await userEvent.type(
-      screen.getByLabelText('Journal body'),
+      await screen.findByLabelText('Entry title'),
+      'Private title',
+    )
+    await userEvent.type(
+      await screen.findByLabelText('Journal body'),
       'A private thought',
     )
     await userEvent.click(

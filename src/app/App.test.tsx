@@ -31,10 +31,12 @@ describe('DearDaily prototype', () => {
   it('opens journal Home at the root and navigates to the editor', async () => {
     page()
     expect(
-      screen.getByRole('heading', { name: 'DearDaily — Your personal journal' }),
+      screen.getByRole('heading', {
+        name: 'DearDaily — Your personal journal',
+      }),
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Write'))
-    expect(screen.getByLabelText('Entry title')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Entry title')).toBeInTheDocument()
   })
   it('renders a real-data guest home without fictional memories or statistics', async () => {
     page('/app')
@@ -54,17 +56,17 @@ describe('DearDaily prototype', () => {
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Explore'))
     expect(
-      screen.getByRole('heading', { name: /Different lives/ }),
+      await screen.findByRole('heading', { name: /Different lives/ }),
     ).toBeInTheDocument()
   })
   it('reflects a locally saved guest entry on Home immediately', async () => {
     page('/app/write')
     await userEvent.type(
-      screen.getByLabelText('Entry title'),
+      await screen.findByLabelText('Entry title'),
       'A real guest memory',
     )
     await userEvent.type(
-      screen.getByLabelText('Journal body'),
+      await screen.findByLabelText('Journal body'),
       'Saved in this browser only',
     )
     await userEvent.click(primaryLink('Home'))
@@ -77,20 +79,26 @@ describe('DearDaily prototype', () => {
     page('/app/write')
     expect(screen.queryByText('Private on this device')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Entry visibility')).not.toBeInTheDocument()
-    await userEvent.type(screen.getByLabelText('Entry title'), 'My quiet day')
     await userEvent.type(
-      screen.getByLabelText('Journal body'),
+      await screen.findByLabelText('Entry title'),
+      'My quiet day',
+    )
+    await userEvent.type(
+      await screen.findByLabelText('Journal body'),
       'Two little words',
     )
     expect(screen.queryByText(/\b3 words\b/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
-    expect(screen.getByLabelText('Entry title')).toHaveValue('My quiet day')
-    expect(screen.getByLabelText('Journal body')).toHaveValue(
+    expect(await screen.findByLabelText('Entry title')).toHaveValue(
+      'My quiet day',
+    )
+    expect(await screen.findByLabelText('Journal body')).toHaveValue(
       'Two little words',
     )
   })
   it('updates mood and tags and supports removing a tag', async () => {
     page('/app/write')
+    await screen.findByLabelText('Entry title')
     await userEvent.click(
       screen.getByRole('button', { name: 'Details & share' }),
     )
@@ -108,6 +116,7 @@ describe('DearDaily prototype', () => {
   })
   it('saves privately on the device and does not publish an empty entry', async () => {
     page('/app/write')
+    await screen.findByLabelText('Entry title')
     await userEvent.click(
       screen.getByRole('button', { name: 'Details & share' }),
     )
@@ -121,20 +130,20 @@ describe('DearDaily prototype', () => {
   })
   it('shows filters and opens sample stories', async () => {
     page('/explore')
-    expect(screen.getAllByText('Sample story')).toHaveLength(3)
+    expect(await screen.findAllByText('Sample story')).toHaveLength(3)
     await userEvent.click(screen.getByRole('button', { name: 'Reflections' }))
     expect(screen.getAllByText('Sample story')).toHaveLength(1)
     await userEvent.click(
       screen.getByRole('link', { name: /What the night sky taught me/ }),
     )
     expect(
-      screen.getByText(/Beyond the last streetlight, the sky opened up/),
+      await screen.findByText(/Beyond the last streetlight, the sky opened up/),
     ).toBeInTheDocument()
   })
   it('keeps private writing when the editor unmounts', async () => {
     page('/app/write')
     await userEvent.type(
-      screen.getByLabelText('Journal body'),
+      await screen.findByLabelText('Journal body'),
       'A private thought to keep',
     )
     await userEvent.click(primaryLink('My Journal'))
@@ -143,7 +152,7 @@ describe('DearDaily prototype', () => {
     })
     expect(savedPage).toBeInTheDocument()
     await userEvent.click(savedPage)
-    expect(screen.getByLabelText('Journal body')).toHaveValue(
+    expect(await screen.findByLabelText('Journal body')).toHaveValue(
       'A private thought to keep',
     )
   })
