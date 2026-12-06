@@ -1,4 +1,5 @@
 import { JournalImage } from './ImageBlock'
+import { JournalVoice } from './VoiceBlock'
 import StarterKit from '@tiptap/starter-kit'
 import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
@@ -20,6 +21,7 @@ export function writingExtensions() {
       },
     }),
     JournalImage,
+    JournalVoice,
     TaskList,
     TaskItem.configure({ nested: true }),
     TextStyle,

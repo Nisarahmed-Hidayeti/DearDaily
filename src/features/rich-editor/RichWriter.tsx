@@ -1,9 +1,16 @@
 import { ImagePlus } from 'lucide-react'
+import type { VoiceNote } from '../audio/audio'
+import {
+  VoiceBlockCard,
+  WritingVoiceContext,
+  type WritingVoice,
+} from './VoiceBlock'
 import { BlockControls } from './BlockControls'
 import { SlashMenu, type SlashState } from './SlashMenu'
 import {
   applyBlock,
   blockCommands,
+  currentBlock,
   menuPosition,
   type BlockCommand,
 } from './editorCommands'
@@ -12,6 +19,7 @@ import { writingExtensions } from './extensions'
 import { LoadingState } from '../../components/Shared'
 import { useEffect, useState, useRef } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
+import { NodeSelection } from '@tiptap/pm/state'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { safeWritingLink, validateDocument } from './document'
 import type { WritingDocument } from './document'
@@ -45,6 +53,7 @@ function ValidatedRichWriter({
   onUpload,
   beforeFooter,
   footerAction,
+  voice,
 }: {
   value: WritingDocument
   onChange: (value: WritingDocument) => void
@@ -52,6 +61,7 @@ function ValidatedRichWriter({
   onUpload?: (file: File) => Promise<string>
   beforeFooter?: import('react').ReactNode
   footerAction?: import('react').ReactNode
+  voice?: WritingVoice
 }) {
   const [error, setError] = useState('')
   const [markdownBusy, setMarkdownBusy] = useState(false)
@@ -83,12 +93,37 @@ function ValidatedRichWriter({
       to: $from.pos,
       query: match[1],
       index: slashRef.current?.query === match[1] ? slashRef.current.index : 0,
-      ...menuPosition(coords),
+      ...menuPosition(coords, 294),
     })
   }
   const choose = (current: import('@tiptap/core').Editor, id: BlockCommand) => {
     const range = slashRef.current
     setSlash(null)
+    if (id === 'voice') {
+      if (!voice?.onUpload || !voice.onAttach) {
+        setError(
+          voice
+            ? 'Reconnect to add a voice note.'
+            : 'Sign in to a journal account to record or upload voice notes.',
+        )
+        return
+      }
+      if (voice.notes.length >= 3) {
+        setError('This page already has three recordings.')
+        return
+      }
+      const block = currentBlock(current)
+      const position =
+        range ??
+        (block.node.type.name === 'paragraph' && !block.node.content.size
+          ? { from: block.from, to: block.from + block.node.nodeSize }
+          : block.from + block.node.nodeSize)
+      current.commands.insertContentAt(position, {
+        type: 'journalVoice',
+        attrs: { noteId: null },
+      })
+      return
+    }
     if (id === 'image') {
       if (!onUpload) {
         setError(
@@ -96,10 +131,9 @@ function ValidatedRichWriter({
         )
         return
       }
-      pendingPhoto.current = range ?? {
-        from: current.state.selection.to,
-        to: current.state.selection.to,
-      }
+      const block = currentBlock(current)
+      const after = block.from + block.node.nodeSize
+      pendingPhoto.current = range ?? { from: after, to: after }
       fileInput.current?.click()
       return
     }
@@ -208,6 +242,7 @@ function ValidatedRichWriter({
   })
   useEffect(() => {
     editorRef.current = editor
+    if (!editor) return
     return () => {
       editorRef.current = null
     }
@@ -220,7 +255,7 @@ function ValidatedRichWriter({
     if (
       editor &&
       !editor.isDestroyed &&
-      !editor.state.doc.eq(editor.schema.nodeFromJSON(value.content))
+      !matchesPersistedContent(editor, value.content)
     )
       editor.commands.setContent(value.content, { emitUpdate: false })
   }, [editor, value])
@@ -240,7 +275,10 @@ function ValidatedRichWriter({
       if (!current || current.isDestroyed || !menu) return
       setSlash({
         ...menu,
-        ...menuPosition(current.view.coordsAtPos(current.state.selection.to)),
+        ...menuPosition(
+          current.view.coordsAtPos(current.state.selection.to),
+          294,
+        ),
       })
     }
     const scroll = (event: Event) => {
@@ -250,10 +288,14 @@ function ValidatedRichWriter({
         reposition()
     }
     window.addEventListener('resize', reposition)
+    window.visualViewport?.addEventListener('resize', reposition)
+    window.visualViewport?.addEventListener('scroll', reposition)
     document.addEventListener('scroll', scroll, true)
     document.addEventListener('pointerdown', outside)
     return () => {
       window.removeEventListener('resize', reposition)
+      window.visualViewport?.removeEventListener('resize', reposition)
+      window.visualViewport?.removeEventListener('scroll', reposition)
       document.removeEventListener('scroll', scroll, true)
       document.removeEventListener('pointerdown', outside)
     }
@@ -265,7 +307,6 @@ function ValidatedRichWriter({
       from: editor.state.selection.to,
       to: editor.state.selection.to,
     }
-    range = { from: range.to, to: range.to }
     pendingPhoto.current = null
     const expected = editor.state.doc.textBetween(range.from, range.to)
     const map = ({
@@ -314,6 +355,32 @@ function ValidatedRichWriter({
       editor.off('transaction', map)
       if (!editor.isDestroyed) setUploading(false)
     }
+  }
+  const placedVoiceIds = new Set<string>()
+  const collectVoiceIds = (node: import('@tiptap/core').JSONContent) => {
+    if (node.type === 'journalVoice' && typeof node.attrs?.noteId === 'string')
+      placedVoiceIds.add(node.attrs.noteId)
+    node.content?.forEach(collectVoiceIds)
+  }
+  collectVoiceIds(value.content)
+  const attachVoice = (note: VoiceNote, position?: number) => {
+    if (!voice?.onAttach) throw Error('This recording could not be attached.')
+    let document: WritingDocument | undefined
+    if (!editor.isDestroyed && position !== undefined) {
+      const { state, view } = editor
+      const node = state.doc.nodeAt(position)
+      if (node?.type.name === 'journalVoice' && node.attrs.noteId === null) {
+        const transaction = state.tr.setNodeMarkup(position, undefined, {
+          noteId: note.id,
+        })
+        document = validateDocument({
+          ...value,
+          content: transaction.doc.toJSON(),
+        })
+        view.dispatch(transaction.setMeta('preventUpdate', true))
+      }
+    }
+    voice.onAttach(note, document)
   }
   const textStyle = editor.getAttributes('textStyle')
   const highlight = editor.getAttributes('highlight')
@@ -439,14 +506,20 @@ function ValidatedRichWriter({
       onMouseDown={(event) => {
         if (
           (event.target as Element).closest('button') &&
-          !(event.target as Element).closest('[draggable="true"]')
+          !(event.target as Element).closest(
+            '[draggable="true"], .journal-voice-block, .inline-voice-compose, .legacy-voice-blocks',
+          )
         )
           event.preventDefault()
       }}
     >
       <BubbleMenu
         editor={editor}
-        shouldShow={({ state }) => !disabled && !state.selection.empty}
+        shouldShow={({ state }) =>
+          !disabled &&
+          !(state.selection instanceof NodeSelection) &&
+          !state.selection.empty
+        }
         options={{ placement: 'top', offset: 8 }}
       >
         <div
@@ -475,7 +548,8 @@ function ValidatedRichWriter({
       <BlockControls
         editor={editor}
         disabled={disabled}
-        onPhoto={onUpload ? () => choose(editor, 'image') : undefined}
+        onPhoto={() => choose(editor, 'image')}
+        onVoice={() => choose(editor, 'voice')}
       />
       {slash && (
         <SlashMenu
@@ -483,11 +557,12 @@ function ValidatedRichWriter({
           items={filtered(slash.query)}
           onQuery={(query) => setSlash({ ...slash, query, index: 0 })}
           onChoose={(id) => choose(editor, id)}
-          onClose={() => {
-            setSlash(null)
-            editor.commands.focus()
-          }}
           onKey={(event) => {
+            if (
+              event.key !== 'Escape' &&
+              !(event.target instanceof HTMLInputElement)
+            )
+              return
             const items = filtered(slash.query)
             if (event.key === 'Escape') {
               event.preventDefault()
@@ -551,7 +626,40 @@ function ValidatedRichWriter({
           </button>
         </form>
       )}
-      <EditorContent editor={editor} />
+      <WritingVoiceContext.Provider value={voice && { ...voice, attachVoice }}>
+        <EditorContent editor={editor} />
+      </WritingVoiceContext.Provider>
+      {!!voice?.notes.some((note) => !placedVoiceIds.has(note.id)) && (
+        <section
+          className="legacy-voice-blocks"
+          aria-label="Unplaced recordings"
+        >
+          {voice.notes
+            .filter((note) => !placedVoiceIds.has(note.id))
+            .map((note) => (
+              <VoiceBlockCard
+                key={note.id}
+                note={note}
+                voice={voice}
+                editable={!disabled && !!voice.onRemove}
+                onPlace={
+                  !disabled && voice.onRemove
+                    ? () => {
+                        const block = currentBlock(editor)
+                        editor.commands.insertContentAt(
+                          block.from + block.node.nodeSize,
+                          {
+                            type: 'journalVoice',
+                            attrs: { noteId: note.id },
+                          },
+                        )
+                      }
+                    : undefined
+                }
+              />
+            ))}
+        </section>
+      )}
       {onUpload && (
         <button
           type="button"
@@ -567,12 +675,7 @@ function ValidatedRichWriter({
           <ImagePlus size={20} />
         </button>
       )}
-      {error && (
-        <p role="alert">
-          {error} The last valid document is retained. Undo or remove the
-          unsupported content.
-        </p>
-      )}
+      {error && <p role="alert">{error}</p>}
       {beforeFooter}
       <div className="writer-bottom-controls">
         <details className="writer-file-options">

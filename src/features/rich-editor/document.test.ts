@@ -8,6 +8,7 @@ import {
   documentFromText,
   documentText,
   safeWritingLink,
+  publicWritingDocument,
   validateDocument,
 } from './document'
 
@@ -103,4 +104,22 @@ describe('versioned writing boundary', () => {
       editor.destroy()
     }
   })
+})
+
+it('keeps private voice block references out of public documents and rejects URLs', () => {
+  const id = '81000000-0000-4000-8000-000000000001'
+  const privateDoc = validateDocument(document({
+    type: 'journalVoice',
+    attrs: { noteId: id },
+  }))
+  expect(privateDoc.content.content?.[0].attrs?.noteId).toBe(id)
+  expect(JSON.stringify(publicWritingDocument(privateDoc))).not.toContain(id)
+  expect(() => validateDocument(document({
+    type: 'journalVoice',
+    attrs: { noteId: 'https://example.test/private' },
+  }))).toThrow()
+  expect(() => validateDocument(document({
+    type: 'journalVoice',
+    attrs: { noteId: id, url: 'https://example.test/private' },
+  }))).toThrow()
 })

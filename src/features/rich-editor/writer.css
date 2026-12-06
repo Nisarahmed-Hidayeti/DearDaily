@@ -2161,3 +2161,163 @@
   min-height: 48px;
   font-size: 14px;
 }
+
+/* Voice recordings are document blocks, not permanent footer controls. */
+.journal-voice-block,
+.legacy-voice-blocks {
+  margin-block: 14px;
+  min-width: 0;
+}
+
+.journal-voice-card {
+  width: min(100%, 440px);
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.journal-voice-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.journal-voice-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.journal-voice-heading > svg {
+  flex-shrink: 0;
+}
+
+.journal-voice-options {
+  position: relative;
+}
+
+.journal-voice-options summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 4px 10px;
+}
+
+.journal-voice-options[open] {
+  display: grid;
+  gap: 8px;
+}
+
+.journal-voice-options input {
+  width: min(100%, 180px);
+}
+
+.journal-voice-card .voice-player {
+  padding: 3px 0 0;
+}
+
+.journal-voice-card audio {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 34px;
+}
+
+.inline-voice-compose > .voice-notes {
+  width: min(100%, 480px);
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.legacy-voice-blocks {
+  display: grid;
+  gap: 8px;
+}
+
+/* Add and slash commands share one picker. Block actions use a narrower list. */
+.editor-popover.block-picker,
+.editor-popover.compact-block-menu {
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.block-picker .block-menu-search {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  margin: 0 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+}
+
+.editor-popover .block-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.compact-block-menu button,
+.block-picker.editor-popover button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 7px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.block-picker button[data-active='true'] {
+  background: var(--surface-hover);
+}
+
+.compact-block-menu button svg,
+.block-picker button svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.compact-block-menu button:disabled {
+  opacity: 0.45;
+}
+
+@media (pointer: coarse) {
+  .compact-block-menu button,
+  .block-picker.editor-popover button {
+    min-height: 38px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .editor-popover {
+    animation: block-popover-in 120ms ease-out;
+  }
+}
+
+@keyframes block-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.editor-popover :is(input, button):focus-visible {
+  outline-offset: -2px;
+}

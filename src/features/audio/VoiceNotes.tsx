@@ -7,11 +7,13 @@ import { authConfig } from '../../lib/supabase/client'
 export function VoicePlayer({
   note,
   publicCopy = false,
+  compact = false,
   localSource,
 }: {
   note: VoiceNote
   localSource?: string
   publicCopy?: boolean
+  compact?: boolean
 }) {
   const { client, session } = useAuth(),
     audio = useRef<HTMLAudioElement>(null)
@@ -21,12 +23,14 @@ export function VoicePlayer({
     [loading, setLoading] = useState(false)
   return (
     <div className="voice-player">
-      <div className="row spread">
-        <span>{note.title || 'Voice note'}</span>
-        <small>
-          {audioTime(note.start)}–{audioTime(note.end)}
-        </small>
-      </div>
+      {!compact && (
+        <div className="row spread">
+          <span>{note.title || 'Voice note'}</span>
+          <small>
+            {audioTime(note.start)}–{audioTime(note.end)}
+          </small>
+        </div>
+      )}
       {!(
         (localSource || url) &&
         (localSource || publicCopy || loadedFor === session?.user.id)
@@ -107,6 +111,8 @@ export function VoiceNotes({
   disabled = false,
   publicCopy = false,
   localSources,
+  composerOnly = false,
+  onCancel,
 }: {
   notes: VoiceNote[]
   localSources?: Record<string, string>
@@ -114,8 +120,10 @@ export function VoiceNotes({
   onUpload?: (blob: Blob) => Promise<string>
   disabled?: boolean
   publicCopy?: boolean
+  composerOnly?: boolean
+  onCancel?: () => void
 }) {
-  const [open, setOpen] = useState(false),
+  const [open, setOpen] = useState(composerOnly),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [recording, setRecording] = useState(false),
@@ -194,21 +202,35 @@ export function VoiceNotes({
   if (publicCopy && !notes.length) return null
   return (
     <section className="voice-notes" aria-label="Voice notes">
-      <div className="row spread">
-        <h3>Voice notes</h3>
-        {onChange && (
+      {composerOnly ? (
+        <div className="row spread">
+          <h3>Record or upload a voice note</h3>
           <button
             type="button"
             className="text-button"
-            aria-expanded={open}
             disabled={recording || busy || !!pending}
-            onClick={() => setOpen(!open)}
+            onClick={onCancel}
           >
-            {' '}
-            {open ? 'Done' : '+ Add audio'}
+            Cancel
           </button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="row spread">
+          <h3>Voice notes</h3>
+          {onChange && (
+            <button
+              type="button"
+              className="text-button"
+              aria-expanded={open}
+              disabled={recording || busy || !!pending}
+              onClick={() => setOpen(!open)}
+            >
+              {' '}
+              {open ? 'Done' : '+ Add audio'}
+            </button>
+          )}
+        </div>
+      )}
       {notes.map((n, i) => (
         <div className="voice-note" key={n.id}>
           <VoicePlayer

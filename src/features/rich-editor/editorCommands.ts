@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core'
-import { Selection } from '@tiptap/pm/state'
+import { NodeSelection, Selection } from '@tiptap/pm/state'
 import { closeHistory } from '@tiptap/pm/history'
 export const blockCommands = [
   {
@@ -51,16 +51,22 @@ export const blockCommands = [
     keywords: 'blockquote',
   },
   {
-    id: 'divider',
-    label: 'Divider',
-    hint: 'A quiet pause',
-    keywords: 'rule line',
-  },
-  {
     id: 'image',
     label: 'Photo',
     hint: 'Upload a private image',
     keywords: 'image photo picture',
+  },
+  {
+    id: 'voice',
+    label: 'Voice note',
+    hint: 'Record or upload private audio',
+    keywords: 'voice audio recording microphone sound',
+  },
+  {
+    id: 'divider',
+    label: 'Divider',
+    hint: 'A quiet pause',
+    keywords: 'rule line',
   },
   {
     id: 'code',
@@ -75,6 +81,7 @@ export function applyBlock(
   id: BlockCommand,
   range?: { from: number; to: number },
 ) {
+  if (id === 'voice' || id === 'image') return false
   const chain = editor.chain().focus()
   if (range && range.to > range.from) chain.deleteRange(range)
   if (id === 'text') chain.clearNodes().setParagraph()
@@ -90,7 +97,7 @@ export function applyBlock(
 }
 export function currentBlock(editor: Editor) {
   const { $from } = editor.state.selection
-  const index = $from.index(0)
+  const index = Math.min($from.index(0), editor.state.doc.childCount - 1)
   let from = 0
   for (let i = 0; i < index; i++) from += editor.state.doc.child(i).nodeSize
   return { index, from, node: editor.state.doc.child(index) }
@@ -113,6 +120,7 @@ export function editBlock(
     target = from + state.doc.child(index + 1).nodeSize
     tr = tr.delete(from, from + size).insert(target, node)
   } else if (action === 'duplicate') {
+    if (node.type.name === 'journalVoice') return false
     target = from + size
     tr = tr.insert(target, node)
   } else if (action === 'add') {
@@ -126,7 +134,11 @@ export function editBlock(
     )
   else tr = tr.delete(from, from + size)
   tr = tr.setSelection(
-    Selection.near(tr.doc.resolve(Math.min(target + 1, tr.doc.content.size))),
+    action !== 'delete' && action !== 'add' && node.isAtom
+      ? NodeSelection.create(tr.doc, target)
+      : Selection.near(
+          tr.doc.resolve(Math.min(target + 1, tr.doc.content.size)),
+        ),
   )
   editor.view.dispatch(closeHistory(tr).scrollIntoView())
   editor.view.focus()
@@ -135,14 +147,29 @@ export function editBlock(
 export function menuPosition(
   rect: { left: number; bottom: number; top: number },
   height = 360,
+  preferredWidth = 276,
 ) {
-  const width = Math.min(300, window.innerWidth - 24)
+  const viewport = window.visualViewport
+  const left = viewport?.offsetLeft ?? 0
+  const top = viewport?.offsetTop ?? 0
+  const viewportWidth = viewport?.width ?? window.innerWidth
+  const viewportHeight = viewport?.height ?? window.innerHeight
+  const width = Math.min(preferredWidth, viewportWidth - 24)
+  const bottom = top + viewportHeight
+  const maxHeight = Math.max(0, Math.min(height, viewportHeight - 24))
   return {
-    left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
+    left: Math.max(
+      left + 12,
+      Math.min(rect.left, left + viewportWidth - width - 12),
+    ),
     top:
-      rect.bottom + height + 12 < window.innerHeight
+      rect.bottom + maxHeight + 20 <= bottom && rect.bottom >= top
         ? rect.bottom + 8
-        : Math.max(12, rect.top - height - 8),
+        : Math.max(
+            top + 12,
+            Math.min(rect.top - maxHeight - 8, bottom - maxHeight - 12),
+          ),
     width,
+    maxHeight,
   }
 }

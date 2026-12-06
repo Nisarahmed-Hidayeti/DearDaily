@@ -21,6 +21,8 @@ export function RichRead({
   if (!valid) return <p style={{ whiteSpace: 'pre-wrap' }}>{fallback}</p>
 
   const render = (node: JSONContent, key: number): ReactNode => {
+    // Published audio is rendered only from the separately consented voice list.
+    if (node.type === 'journalVoice') return null
     if (node.type === 'journalImage')
       return (
         <figure

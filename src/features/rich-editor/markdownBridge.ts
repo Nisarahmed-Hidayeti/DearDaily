@@ -11,7 +11,9 @@ export async function parseMarkdown(text: string) {
 export async function serializeMarkdown(content: JSONContent) {
   // Never export private Storage references or expiring access URLs into a file.
   const portable = (node: JSONContent): JSONContent =>
-    node.type === 'journalImage'
+    node.type === 'journalVoice'
+      ? { type: 'paragraph', content: [{ type: 'text', text: '[Voice note omitted]' }] }
+      : node.type === 'journalImage'
       ? {
           type: 'paragraph',
           content: [

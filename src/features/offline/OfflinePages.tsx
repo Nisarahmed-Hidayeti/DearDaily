@@ -533,6 +533,10 @@ function DeviceEditor({
               fallback={<LoadingState>Opening the editor…</LoadingState>}
             >
               <RichWriter
+                voice={{
+                  notes: draft.voice_notes ?? [],
+                  renderNote: (note) => <OfflineRecording note={note} />,
+                }}
                 value={draft.writing_document ?? documentFromText(draft.body)}
                 onChange={(document) =>
                   edit({
@@ -551,9 +555,6 @@ function DeviceEditor({
                 }
               />
             </Suspense>
-            {draft.voice_notes?.map((note) => (
-              <OfflineRecording key={note.id} note={note} />
-            ))}
           </div>
         </section>
       </div>
@@ -564,7 +565,7 @@ function DeviceEditor({
 function OfflineRecording({ note }: { note: VoiceNote }) {
   const { url } = useOfflineMedia(note.id)
   return url ? (
-    <VoicePlayer key={url} note={note} localSource={url} />
+    <VoicePlayer key={url} note={note} localSource={url} compact />
   ) : (
     <p>Recording unavailable offline.</p>
   )

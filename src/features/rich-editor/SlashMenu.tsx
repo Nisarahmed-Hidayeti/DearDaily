@@ -1,5 +1,7 @@
+import { useId } from 'react'
 import { createPortal } from 'react-dom'
 import type { blockCommands } from './editorCommands'
+import { BlockIcon } from './BlockIcon'
 export type SlashState = {
   from: number
   to: number
@@ -8,6 +10,7 @@ export type SlashState = {
   left: number
   top: number
   width: number
+  maxHeight: number
 }
 export function SlashMenu({
   state,
@@ -15,57 +18,66 @@ export function SlashMenu({
   onQuery,
   onChoose,
   onKey,
-  onClose,
+  insertion = false,
 }: {
-  state: SlashState
+  state: Pick<
+    SlashState,
+    'left' | 'top' | 'width' | 'maxHeight' | 'query' | 'index'
+  >
   items: readonly (typeof blockCommands)[number][]
   onQuery: (v: string) => void
   onChoose: (id: (typeof blockCommands)[number]['id']) => void
   onKey: (e: React.KeyboardEvent) => void
-  onClose: () => void
+  insertion?: boolean
 }) {
+  const insertionId = useId()
+  const listId = insertion ? insertionId : 'writing-block-commands'
   return createPortal(
     <div
       className="block-picker editor-popover"
-      style={{ left: state.left, top: state.top, width: state.width }}
+      style={{
+        left: state.left,
+        top: state.top,
+        width: state.width,
+        maxHeight: state.maxHeight,
+      }}
       onKeyDown={onKey}
+      role="group"
+      aria-label={insertion ? 'Insert a block' : 'Slash commands'}
     >
-      <label className="command-search">
-        Find a block
-        <input
-          aria-label="Search block commands"
-          value={state.query}
-          placeholder="Heading, list, quote…"
-          onChange={(e) => onQuery(e.target.value)}
-        />
-      </label>
+      <input
+        className="block-menu-search"
+        autoFocus={insertion}
+        aria-label="Search blocks"
+        aria-controls={listId}
+        value={state.query}
+        placeholder="Search blocks…"
+        onChange={(e) => onQuery(e.target.value)}
+      />
       <div
-        role="listbox"
+        className="block-menu-grid"
+        role={insertion ? undefined : 'listbox'}
         aria-label="Block commands"
-        id="writing-block-commands"
+        id={listId}
       >
         {items.map((item, i) => (
           <button
             key={item.id}
-            id={`block-command-${i}`}
-            role="option"
-            aria-label={`${item.label} ${item.hint}`}
-            aria-selected={i === state.index}
+            id={insertion ? undefined : `block-command-${i}`}
+            type="button"
+            role={insertion ? undefined : 'option'}
+            aria-label={insertion ? item.label : `${item.label} ${item.hint}`}
+            aria-selected={insertion ? undefined : i === state.index}
+            data-active={i === state.index}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onChoose(item.id)}
           >
+            <BlockIcon id={item.id} />
             <span>{item.label}</span>
-            <small>{item.hint}</small>
           </button>
         ))}
-        {!items.length && <p>No matching blocks. Try “list” or “heading”.</p>}
+        {!items.length && <p>No matching blocks</p>}
       </div>
-      <p className="command-help">
-        ↑ ↓ to choose · Enter to insert · Esc to close
-      </p>
-      <button className="command-close" onClick={onClose}>
-        Close block menu
-      </button>
     </div>,
     document.body,
   )
