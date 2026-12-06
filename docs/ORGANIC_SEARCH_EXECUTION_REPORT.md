@@ -80,8 +80,7 @@ Competitor product positioning checked against their own websites: [Day One](htt
 1. Grant the signed-in Google account Search Console access (or have the verified owner perform the steps), and verify Bing Webmaster Tools access. Then submit the sitemap, inspect priority URLs, and review indexing exclusions. Both webmaster datasets remain unavailable here.
 2. Decide whether GPTBot's training crawl preference should be set explicitly. Search crawler permission for OAI-SearchBot is independent.
 3. Review and authorize any analytics/consent approach. No analytics tracker was added, and no journal text, titles, IDs, voice recordings, or sensitive URLs should ever be collected.
-5. Approve any external listing, social post, or outreach before publication. The copy above is draft material only. Product Hunt and AlternativeTo require account sign-in; the user should complete or authorize that step directly.
-5. Re-run production route/header, crawler, responsive, and performance checks after the branch is deployed. Do not treat lab scores as real-user Core Web Vitals.
+4. Approve any external listing, social post, or outreach before publication. The copy above is draft material only. Product Hunt and AlternativeTo require account sign-in; the user should complete or authorize that step directly.
 
 ## Verification record
 
@@ -91,5 +90,6 @@ Competitor product positioning checked against their own websites: [Day One](htt
 - Passed: lint and `git diff --check`.
 - Passed: local Chromium responsive checks at 320px, 768px, and 1440px across six new content pages, About, the existing journal guide, and 404 (27 page/viewport checks, no horizontal overflow).
 - Passed: Netlify deploy preview is ready; header and redirect checks passed. The deployment's “Pages changed” check skipped as expected for these changes. Direct preview checks passed for all six new public pages, four consolidated redirects, five private-route noindex headers, a real HTTP 404 for an unknown path, and supplied icon/social asset MIME types.
-- Pending: production verification after merge and deploy, including IndexNow acceptance, production indexability (preview deployments are noindexed by Netlify), and production route/header checks.
+- Passed: production deploy published commit `b4d49f5` on 6 December 2026. Netlify processed 41 redirect rules and 13 header rules; its deploy summary reports the IndexNow plugin ran successfully. This confirms the notification hook executed, not that any search engine indexed the URLs.
+- Passed: production HTTP checks confirmed public pages and resources return 200, all four aliases return the expected 301, unknown paths return a real 404, private/account/auth/moderation/development/sample routes retain `noindex`, `www` redirects to the apex domain, the sitemap contains 12 public URLs and no private paths, crawler directives include OAI-SearchBot, favicon/icon/social assets have expected MIME types, and the logo/social assets match repository files byte-for-byte. Browser-rendered Privacy and Terms pages also expose unique title, description, canonical and visible H1.
 - Production indexing and webmaster query metrics remain unverified without authorized Search Console/Bing access.
