@@ -253,11 +253,9 @@ function DeviceProvider({ children }: { children: ReactNode }) {
       await unlockJournalKey(newVault.account, passphrase, key),
     )
     setJournal(target)
-    try {
-      await navigator.storage?.persist?.()
-    } catch {
-      // The browser can refuse persistent storage while still permitting writes.
-    }
+    // A browser may prompt for persistence. The download can proceed while
+    // that optional permission is pending.
+    void navigator.storage?.persist?.().catch(() => {})
     await download(target)
   }
 

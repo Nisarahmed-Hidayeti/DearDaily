@@ -1,12 +1,15 @@
-/* global process, console, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder */
+/* global process, console, window, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chromium } from 'playwright'
+import { chromium, firefox, webkit } from 'playwright'
 
+const engine = process.env.DEARDAILY_TEST_BROWSER ?? 'chromium'
+const browserType = { chromium, firefox, webkit }[engine]
+assert.ok(browserType, 'Choose chromium, firefox or webkit')
 const origin = 'http://127.0.0.1:4173'
 const account = 'aa000000-0000-4000-8000-000000000001'
 const entryId = 'bb000000-0000-4000-8000-000000000001'
@@ -237,7 +240,9 @@ try {
     'Fixture preview never started',
   )
 
-  browser = await chromium.launchPersistentContext(profile, { headless: true })
+  browser = await browserType.launchPersistentContext(profile, {
+    headless: true,
+  })
   const first = browser.pages()[0] ?? (await browser.newPage())
   await signIn(first, email)
   await first.evaluate(() => navigator.serviceWorker.ready)
@@ -349,7 +354,9 @@ try {
   )
   await browser.close()
 
-  browser = await chromium.launchPersistentContext(profile, { headless: true })
+  browser = await browserType.launchPersistentContext(profile, {
+    headless: true,
+  })
   await browser.setOffline(true)
   const second = browser.pages()[0] ?? (await browser.newPage())
   await second.goto(createdUrl)
@@ -412,6 +419,35 @@ try {
     1,
   )
   assert.equal(rows.size, 2)
+
+  await browser.setOffline(true)
+  const otherTab = await browser.newPage()
+  // Exercise the IndexedDB fallback even when cross-tab notifications are unavailable.
+  await otherTab.addInitScript(() => {
+    Object.defineProperty(window, 'BroadcastChannel', { value: undefined })
+  })
+  await otherTab.goto(createdUrl)
+  await otherTab.getByLabel('Offline passphrase').fill(passphrase)
+  await otherTab.getByRole('button', { name: 'Unlock offline journal' }).click()
+  const otherBody = otherTab.getByRole('textbox', { name: 'Journal body' })
+  await otherBody.waitFor()
+  await second.getByRole('link', { name: /Offline fixture created/ }).click()
+  await reopened.fill('First tab durable edit')
+  await second
+    .locator('[data-unsaved-writing="false"]')
+    .waitFor({ state: 'visible' })
+  await otherBody.fill('Second tab durable recovery')
+  await otherTab
+    .getByText('Another tab changed this page.', { exact: false })
+    .waitFor()
+  await otherTab.reload()
+  await otherTab.getByLabel('Offline passphrase').fill(passphrase)
+  await otherTab.getByRole('button', { name: 'Unlock offline journal' }).click()
+  await otherBody.waitFor()
+  assert.equal(await otherBody.innerText(), 'Second tab durable recovery')
+  assert.equal(await reopened.innerText(), 'First tab durable edit')
+  await otherTab.close()
+  await browser.setOffline(false)
   await signIn(second, otherEmail)
   assert.equal(
     await second
@@ -420,7 +456,9 @@ try {
     0,
   )
   console.log(
-    'PASS Chromium offline navigation, edits, restart/unlock, encryption boundary, reconnect, idempotent retry, conflict and account switching',
+    'PASS ' +
+      engine +
+      ' offline navigation, edits, restart/unlock, encrypted storage, sync retry, cloud conflict, two-tab recovery and account switching',
   )
 } finally {
   await browser?.close()
