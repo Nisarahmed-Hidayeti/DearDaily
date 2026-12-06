@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
+import { createServer as createNetServer } from 'node:net'
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,7 +11,22 @@ import { chromium, firefox, webkit } from 'playwright'
 const engine = process.env.DEARDAILY_TEST_BROWSER ?? 'chromium'
 const browserType = { chromium, firefox, webkit }[engine]
 assert.ok(browserType, 'Choose chromium, firefox or webkit')
-const origin = 'http://127.0.0.1:4173'
+async function freePort() {
+  const server = createNetServer()
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const { port } = server.address()
+  await new Promise((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  )
+  return port
+}
+
+const previewPort = await freePort()
+const origin = `http://127.0.0.1:${previewPort}`
+const backendOrigin = 'http://127.0.0.1:54321'
 const account = 'aa000000-0000-4000-8000-000000000001'
 const entryId = 'bb000000-0000-4000-8000-000000000001'
 const photoId = 'cc000000-0000-4000-8000-000000000001'
@@ -88,7 +104,7 @@ const backend = createServer(async (request, response) => {
       .writeHead(status, { 'content-type': 'application/json' })
       .end(JSON.stringify(data))
   if (request.method === 'OPTIONS') return send(200, {})
-  const uri = new URL(request.url, 'http://127.0.0.1:54321')
+  const uri = new URL(request.url, backendOrigin)
   const body = await Array.fromAsync(request)
   const json = body.length ? JSON.parse(Buffer.concat(body)) : null
   const bearer = request.headers.authorization
@@ -123,7 +139,7 @@ const backend = createServer(async (request, response) => {
     identity?.id === account &&
     [photoId, cleanupPhotoId].includes(json?.id)
   ) {
-    return send(200, { url: 'http://127.0.0.1:54321/synthetic-private-photo' })
+    return send(200, { url: `${backendOrigin}/synthetic-private-photo` })
   }
   if (!identity)
     return send(401, { message: 'Synthetic fixture authorization required' })
@@ -204,7 +220,7 @@ const build = spawnSync('npm', ['run', 'build'], {
     VITE_ENABLE_RICH_EDITOR: 'true',
     VITE_ENABLE_MEDIA: 'true',
     VITE_ALLOW_SIGNUP: 'false',
-    VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
+    VITE_SUPABASE_URL: backendOrigin,
     VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_syntheticfixturekey',
     VITE_TURNSTILE_SITE_KEY: '',
   },
@@ -229,7 +245,7 @@ try {
       '--host',
       '127.0.0.1',
       '--port',
-      '4173',
+      String(previewPort),
       '--strictPort',
     ],
     { stdio: 'inherit' },
@@ -363,7 +379,7 @@ try {
         JSON.stringify(records).includes('Private encrypted body') ||
         JSON.stringify(localStorage).includes('Private encrypted body'),
       privateCache: cacheUrls.some((url) =>
-        /54321|\/auth\/|\/rest\/|\/app\/write/.test(url),
+        /127\.0\.0\.1:54321|\/auth\/|\/rest\/|\/app\/write/.test(url),
       ),
     }
   })
@@ -691,32 +707,38 @@ try {
       { account: legacyAccount },
     )
     await migrationPage.unrouteAll()
-    await migrationPage.reload()
-    const migrated = await migrationPage.evaluate(
-      (account) =>
-        new Promise((resolve, reject) => {
-          const request = indexedDB.open('deardaily-offline-journal')
-          request.onerror = () => reject(request.error)
-          request.onsuccess = () => {
-            const db = request.result
-            const tx = db.transaction(['vaults', 'entries'], 'readonly')
-            const vaultRequest = tx.objectStore('vaults').get(account)
-            const entryRequest = tx
-              .objectStore('entries')
-              .get([account, 'legacy-entry'])
-            tx.oncomplete = () => {
-              resolve({
-                version: db.version,
-                vault: vaultRequest.result,
-                entry: entryRequest.result,
-              })
-              db.close()
+    await migrationPage.goto(origin + '/?legacy-migration-fixture=1')
+    const readMigrated = () =>
+      migrationPage.evaluate(
+        (account) =>
+          new Promise((resolve, reject) => {
+            const request = indexedDB.open('deardaily-offline-journal')
+            request.onerror = () => reject(request.error)
+            request.onsuccess = () => {
+              const db = request.result
+              const tx = db.transaction(['vaults', 'entries'], 'readonly')
+              const vaultRequest = tx.objectStore('vaults').get(account)
+              const entryRequest = tx
+                .objectStore('entries')
+                .get([account, 'legacy-entry'])
+              tx.oncomplete = () => {
+                resolve({
+                  version: db.version,
+                  vault: vaultRequest.result,
+                  entry: entryRequest.result,
+                })
+                db.close()
+              }
+              tx.onabort = () => reject(tx.error)
             }
-            tx.onabort = () => reject(tx.error)
-          }
-        }),
-      legacyAccount,
+          }),
+        legacyAccount,
+      )
+    await eventually(
+      async () => (await readMigrated()).version === 2,
+      'The app did not upgrade the legacy offline database',
     )
+    const migrated = await readMigrated()
     assert.equal(migrated.version, 2)
     assert.ok(migrated.vault.id, 'Migration assigns the legacy vault an id')
     assert.equal(migrated.entry.stamp, 'legacy-stamp')
