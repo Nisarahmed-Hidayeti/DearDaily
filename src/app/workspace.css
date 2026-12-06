@@ -485,3 +485,24 @@
     animation: none;
   }
 }
+
+/* Consistent page gutters: avoid stacking large page padding on top of
+   shell padding, while retaining the individual layouts and card spacing. */
+.studio-shell .studio-main > main > .page:not(.editor-page) {
+  padding-block: clamp(24px, 3vw, 36px) 32px;
+}
+
+@media (max-width: 767px) {
+  /* 54px tab + two 6px gutters + 1px border + device safe area. */
+  .studio-shell .studio-main main {
+    padding-bottom: calc(67px + env(safe-area-inset-bottom));
+  }
+
+  .studio-shell .studio-main > main > .page:not(.editor-page) {
+    padding-block: 16px 18px;
+  }
+
+  .studio-shell .studio-main > main > .page.explore {
+    padding-top: 14px;
+  }
+}
