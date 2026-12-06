@@ -31,7 +31,7 @@ describe('DearDaily prototype', () => {
   it('opens journal Home at the root and navigates to the editor', async () => {
     page()
     expect(
-      screen.getByRole('heading', { name: /Good (morning|afternoon|evening)/ }),
+      screen.getByRole('heading', { name: 'DearDaily — Your personal journal' }),
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Write'))
     expect(screen.getByLabelText('Entry title')).toBeInTheDocument()
@@ -44,7 +44,7 @@ describe('DearDaily prototype', () => {
     ).not.toBeInTheDocument()
     expect(
       screen.getByRole('heading', {
-        name: /Good (morning|afternoon|evening)\./,
+        name: 'DearDaily — Your personal journal',
       }),
     ).toBeInTheDocument()
     expect(screen.queryByText('24')).not.toBeInTheDocument()

@@ -43,6 +43,8 @@ for (const [file, canonical, expectedTitle] of pages) {
 }
 
 const html = await read('index.html')
+assert.match(html, /<!-- homepage-preview -->[\s\S]*<h1>DearDaily — Your personal journal<\/h1>[\s\S]*<!-- \/homepage-preview -->/, 'homepage needs a crawlable visible HTML preview')
+assert.match(html, /href="\/online-journal"/, 'homepage should link to the online journal page')
 assert.match(html, /property="og:image"\s+content="https:\/\/deardaily\.blog\/social\/deardaily-social-1200x630\.png"/s)
 assert.match(html, /sizes="96x96" href="\/brand\/deardaily-96\.png"/)
 const graph = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1]
