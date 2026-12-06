@@ -111,12 +111,14 @@ function fixtureRow(id, title, body, mediaId = photoId, version = 1) {
   }
 }
 const authenticatedWrites = []
+const backendRequests = []
 let dropNextResponse = false
 let rejectJournalWrites = false
 let interruptNextJournalDownload = false
 let interruptNextPhotoTransfer = false
 
 const backend = createServer(async (request, response) => {
+  backendRequests.push(`${request.method} ${request.url}`)
   response.setHeader('access-control-allow-origin', origin)
   response.setHeader(
     'access-control-allow-headers',
@@ -257,6 +259,13 @@ async function testOfflineUpdate(browser) {
   const context = await browser.browser().newContext()
   try {
     const page = await context.newPage()
+    const browserDiagnostics = []
+    page.on('pageerror', (error) => browserDiagnostics.push(error.message))
+    page.on('requestfailed', (request) =>
+      browserDiagnostics.push(
+        `${request.method()} ${request.url()}: ${request.failure()?.errorText}`,
+      ),
+    )
     await signIn(page, email)
     await page.evaluate(() => navigator.serviceWorker.ready)
     await page.getByLabel('Offline passphrase').fill(passphrase)
@@ -270,10 +279,18 @@ async function testOfflineUpdate(browser) {
     } catch (error) {
       console.error(
         'Offline update setup diagnostic:',
-        (await page.locator('body').innerText()).slice(-1200),
+        await page
+          .locator('section[aria-labelledby="offline-access"]')
+          .innerText(),
         await page.locator('[role="alert"]').allTextContents(),
         'navigator.onLine:',
         await page.evaluate(() => navigator.onLine),
+        'setup button disabled:',
+        await page
+          .getByRole('button', { name: 'Make my journal available offline' })
+          .isDisabled(),
+        'browser diagnostics:',
+        browserDiagnostics,
       )
       throw error
     }
@@ -903,11 +920,24 @@ try {
     ),
   )
   interruptNextJournalDownload = true
+  backendRequests.length = 0
   await refresh.click()
-  await second
-    .getByRole('alert')
-    .getByText(/Could not download the journal\. Retry/)
-    .waitFor()
+  try {
+    await second
+      .getByRole('alert')
+      .getByText(/Could not download the journal\. Retry/)
+      .waitFor({ timeout: 10000 })
+  } catch (error) {
+    console.error(
+      'Interrupted journal diagnostic:',
+      await second.locator('[role="alert"]').allTextContents(),
+      'backend requests:',
+      backendRequests,
+      'interruption still armed:',
+      interruptNextJournalDownload,
+    )
+    throw error
+  }
   const interruptedEntry = await second.evaluate(
     ({ id, account }) =>
       new Promise((resolve, reject) => {
@@ -931,9 +961,45 @@ try {
   assert.equal(interruptedEntry, undefined)
   await refresh.click()
   await eventually(
+    () => refresh.isDisabled(),
+    'Interrupted journal retry did not start',
+  )
+  await eventually(
     () => refresh.isEnabled(),
     'Interrupted journal transfer did not retry',
   )
+  const retriedEntry = await second.evaluate(
+    ({ id, account }) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('deardaily-offline-journal')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const read = db
+            .transaction('entries')
+            .objectStore('entries')
+            .get([account, id])
+          read.onsuccess = () => {
+            db.close()
+            resolve(read.result)
+          }
+          read.onerror = () => reject(read.error)
+        }
+      }),
+    { id: interruptedEntryId, account },
+  )
+  if (!retriedEntry)
+    console.error(
+      'Interrupted journal retry result:',
+      backendRequests,
+      'interruption still armed:',
+      interruptNextJournalDownload,
+      'refresh enabled:',
+      await refresh.isEnabled(),
+      'alerts:',
+      await second.locator('[role="alert"]').allTextContents(),
+    )
+  assert.ok(retriedEntry, 'Interrupted journal retry must store the new row')
   await second.getByRole('link', { name: 'Open offline journal' }).click()
   await second
     .getByRole('link', { name: /Interrupted download fixture/ })
