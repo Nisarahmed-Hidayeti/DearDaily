@@ -7,11 +7,13 @@ import { authConfig } from '../../lib/supabase/client'
 export function VoicePlayer({
   note,
   publicCopy = false,
+  compact = false,
   localSource,
 }: {
   note: VoiceNote
   localSource?: string
   publicCopy?: boolean
+  compact?: boolean
 }) {
   const { client, session } = useAuth(),
     audio = useRef<HTMLAudioElement>(null)
@@ -21,12 +23,14 @@ export function VoicePlayer({
     [loading, setLoading] = useState(false)
   return (
     <div className="voice-player">
-      <div className="row spread">
-        <span>{note.title || 'Voice note'}</span>
-        <small>
-          {audioTime(note.start)}–{audioTime(note.end)}
-        </small>
-      </div>
+      {!compact && (
+        <div className="row spread">
+          <span>{note.title || 'Voice note'}</span>
+          <small>
+            {audioTime(note.start)}–{audioTime(note.end)}
+          </small>
+        </div>
+      )}
       {!(
         (localSource || url) &&
         (localSource || publicCopy || loadedFor === session?.user.id)

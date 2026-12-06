@@ -8,7 +8,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { Mic } from 'lucide-react'
 import { VoiceNotes, VoicePlayer } from '../audio/VoiceNotes'
 import type { WritingDocument } from './document'
-import type { VoiceNote } from '../audio/audio'
+import { audioTime, type VoiceNote } from '../audio/audio'
 
 export type WritingVoice = {
   notes: VoiceNote[]
@@ -42,7 +42,8 @@ export function VoiceBlockCard({
     <div className="journal-voice-card">
       <div className="journal-voice-heading">
         <Mic size={16} aria-hidden="true" />
-        <span>Voice note</span>
+        <span className="journal-voice-name">{note.title || 'Voice note'}</span>
+        <small>{audioTime(note.end - note.start)}</small>
         {editable &&
           (voice.onRename || voice.onRemove || onDetach || onPlace) && (
             <details className="journal-voice-options">
@@ -89,7 +90,11 @@ export function VoiceBlockCard({
             </details>
           )}
       </div>
-      {voice.renderNote ? voice.renderNote(note) : <VoicePlayer note={note} />}
+      {voice.renderNote ? (
+        voice.renderNote(note)
+      ) : (
+        <VoicePlayer note={note} compact />
+      )}
     </div>
   )
 }

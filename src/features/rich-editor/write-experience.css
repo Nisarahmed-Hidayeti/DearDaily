@@ -614,6 +614,14 @@
   min-height: 0;
 }
 
+.studio-shell
+  .editor-page
+  .editor-canvas
+  > .rich-writer:has(.legacy-voice-blocks)
+  > div:has(> .tiptap) {
+  flex-grow: 0;
+}
+
 .studio-shell .editor-page .editor-canvas .rich-writer .tiptap,
 .studio-shell .editor-page .editor-canvas > #entry-body {
   flex: 1 0 auto;

@@ -565,7 +565,7 @@ function DeviceEditor({
 function OfflineRecording({ note }: { note: VoiceNote }) {
   const { url } = useOfflineMedia(note.id)
   return url ? (
-    <VoicePlayer key={url} note={note} localSource={url} />
+    <VoicePlayer key={url} note={note} localSource={url} compact />
   ) : (
     <p>Recording unavailable offline.</p>
   )

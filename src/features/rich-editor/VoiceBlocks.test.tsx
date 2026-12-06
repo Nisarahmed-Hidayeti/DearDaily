@@ -15,7 +15,7 @@ const note: VoiceNote = {
 }
 
 vi.mock('../audio/VoiceNotes', () => ({
-  VoicePlayer: ({ note }: { note: VoiceNote }) => <span>{note.title}</span>,
+  VoicePlayer: () => <span>Listen</span>,
   VoiceNotes: ({
     onChange,
     onCancel,
