@@ -1,9 +1,12 @@
 import { ImagePlus } from 'lucide-react'
+import { VoiceNotes } from '../audio/VoiceNotes'
+import { VoiceBlockCard, WritingVoiceContext, type WritingVoice } from './VoiceBlock'
 import { BlockControls } from './BlockControls'
 import { SlashMenu, type SlashState } from './SlashMenu'
 import {
   applyBlock,
   blockCommands,
+  currentBlock,
   menuPosition,
   type BlockCommand,
 } from './editorCommands'
@@ -45,6 +48,7 @@ function ValidatedRichWriter({
   onUpload,
   beforeFooter,
   footerAction,
+  voice,
 }: {
   value: WritingDocument
   onChange: (value: WritingDocument) => void
@@ -52,10 +56,14 @@ function ValidatedRichWriter({
   onUpload?: (file: File) => Promise<string>
   beforeFooter?: import('react').ReactNode
   footerAction?: import('react').ReactNode
+  voice?: WritingVoice
 }) {
   const [error, setError] = useState('')
   const [markdownBusy, setMarkdownBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [voiceOpen, setVoiceOpen] = useState(false)
+  const voicePosition = useRef<number | null>(null)
+  const canAddVoice = !!voice?.onUpload && !!voice.onAttach && !disabled && voice.notes.length < 3 && !voiceOpen
   const fileInput = useRef<HTMLInputElement>(null),
     pendingPhoto = useRef<{ from: number; to: number } | null>(null)
   const [slash, setSlashState] = useState<SlashState | null>(null)
@@ -65,8 +73,10 @@ function ValidatedRichWriter({
     setSlashState(next)
   }
   const filtered = (query: string) =>
-    blockCommands.filter((c) =>
-      (c.label + ' ' + c.keywords).toLowerCase().includes(query.toLowerCase()),
+    blockCommands.filter(
+      (c) =>
+        (c.id !== 'voice' || canAddVoice) &&
+        (c.label + ' ' + c.keywords).toLowerCase().includes(query.toLowerCase()),
     )
   const syncSlash = (current: import('@tiptap/core').Editor) => {
     const { $from } = current.state.selection
@@ -89,6 +99,14 @@ function ValidatedRichWriter({
   const choose = (current: import('@tiptap/core').Editor, id: BlockCommand) => {
     const range = slashRef.current
     setSlash(null)
+    if (id === 'voice') {
+      if (!canAddVoice) return
+      if (range) current.commands.deleteRange({ from: range.from, to: range.to })
+      const block = currentBlock(current)
+      voicePosition.current = block.from + block.node.nodeSize
+      setVoiceOpen(true)
+      return
+    }
     if (id === 'image') {
       if (!onUpload) {
         setError(
@@ -208,7 +226,14 @@ function ValidatedRichWriter({
   })
   useEffect(() => {
     editorRef.current = editor
+    if (!editor) return
+    const mapVoice = ({ transaction }: { transaction: import('@tiptap/pm/state').Transaction }) => {
+      if (voicePosition.current !== null)
+        voicePosition.current = transaction.mapping.map(voicePosition.current, 1)
+    }
+    editor.on('transaction', mapVoice)
     return () => {
+      editor.off('transaction', mapVoice)
       editorRef.current = null
     }
   }, [editor])
@@ -314,6 +339,19 @@ function ValidatedRichWriter({
       editor.off('transaction', map)
       if (!editor.isDestroyed) setUploading(false)
     }
+  }
+  const placedVoiceIds = new Set<string>()
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === 'journalVoice') placedVoiceIds.add(node.attrs.noteId)
+  })
+  const insertVoice = (id: string, position: number) => {
+    if (editor.isDestroyed) return
+    // A failed insertion never detaches or deletes an uploaded recording.
+    editor.commands.insertContentAt(
+      Math.min(position, editor.state.doc.content.size),
+      { type: 'journalVoice', attrs: { noteId: id } },
+      { updateSelection: false },
+    )
   }
   const textStyle = editor.getAttributes('textStyle')
   const highlight = editor.getAttributes('highlight')
@@ -439,7 +477,7 @@ function ValidatedRichWriter({
       onMouseDown={(event) => {
         if (
           (event.target as Element).closest('button') &&
-          !(event.target as Element).closest('[draggable="true"]')
+          !(event.target as Element).closest('[draggable="true"], .journal-voice-block, .inline-voice-compose, .legacy-voice-blocks')
         )
           event.preventDefault()
       }}
@@ -476,6 +514,7 @@ function ValidatedRichWriter({
         editor={editor}
         disabled={disabled}
         onPhoto={onUpload ? () => choose(editor, 'image') : undefined}
+        onVoice={canAddVoice ? () => choose(editor, 'voice') : undefined}
       />
       {slash && (
         <SlashMenu
@@ -551,7 +590,53 @@ function ValidatedRichWriter({
           </button>
         </form>
       )}
-      <EditorContent editor={editor} />
+      <WritingVoiceContext.Provider value={voice}>
+        <EditorContent editor={editor} />
+      </WritingVoiceContext.Provider>
+      {voiceOpen && voice?.onUpload && voice.onAttach && (
+        <div className="inline-voice-compose">
+          <VoiceNotes
+            composerOnly
+            notes={[]}
+            disabled={disabled || voice.notes.length >= 3}
+            onUpload={voice.onUpload}
+            onCancel={() => {
+              voicePosition.current = null
+              setVoiceOpen(false)
+            }}
+            onChange={(notes) => {
+              const note = notes[0]
+              if (!note) return
+              // Retain the recording even if the editor or its position changed.
+              voice.onAttach?.(note)
+              const position = voicePosition.current
+              voicePosition.current = null
+              if (position !== null) insertVoice(note.id, position)
+              setVoiceOpen(false)
+            }}
+          />
+        </div>
+      )}
+      {!!voice?.notes.some((note) => !placedVoiceIds.has(note.id)) && (
+        <section className="legacy-voice-blocks" aria-label="Unplaced recordings">
+          {voice.notes.filter((note) => !placedVoiceIds.has(note.id)).map((note) => (
+            <VoiceBlockCard
+              key={note.id}
+              note={note}
+              voice={voice}
+              editable={!disabled && !!voice.onRemove}
+              onPlace={
+                !disabled && voice.onRemove
+                  ? () => {
+                      const block = currentBlock(editor)
+                      insertVoice(note.id, block.from + block.node.nodeSize)
+                    }
+                  : undefined
+              }
+            />
+          ))}
+        </section>
+      )}
       {onUpload && (
         <button
           type="button"

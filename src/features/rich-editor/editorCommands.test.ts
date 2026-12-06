@@ -198,3 +198,33 @@ it('moves a block to either document boundary without losing formatting and undo
     e.destroy()
   }
 })
+
+it('round trips a private voice block and exports without recording IDs', async () => {
+  const id = '81000000-0000-4000-8000-000000000001'
+  const editor = new Editor({
+    extensions: writingExtensions(),
+    content: {
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Before' }] },
+        { type: 'journalVoice', attrs: { noteId: id } },
+        { type: 'paragraph', content: [{ type: 'text', text: 'After' }] },
+      ],
+    },
+  })
+  try {
+    const document = validateDocument({ version: 1, content: editor.getJSON() })
+    expect(document.content.content?.[1]).toMatchObject({
+      type: 'journalVoice',
+      attrs: { noteId: id },
+    })
+    const { serializeMarkdown } = await import('./markdownBridge')
+    const markdown = await serializeMarkdown(document.content)
+    expect(markdown).toContain('Voice note omitted')
+    expect(markdown).not.toContain(id)
+    expect(markdown).toContain('Before')
+    expect(markdown).toContain('After')
+  } finally {
+    editor.destroy()
+  }
+})

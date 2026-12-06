@@ -506,6 +506,10 @@ function DeviceEditor({
               fallback={<LoadingState>Opening the editor…</LoadingState>}
             >
               <RichWriter
+                voice={{
+                  notes: draft.voice_notes ?? [],
+                  renderNote: (note) => <OfflineRecording note={note} />,
+                }}
                 value={draft.writing_document ?? documentFromText(draft.body)}
                 onChange={(document) =>
                   edit({
@@ -524,9 +528,6 @@ function DeviceEditor({
                 }
               />
             </Suspense>
-            {draft.voice_notes?.map((note) => (
-              <OfflineRecording key={note.id} note={note} />
-            ))}
           </div>
         </section>
       </div>

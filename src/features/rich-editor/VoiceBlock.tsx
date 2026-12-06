@@ -1,0 +1,132 @@
+import { Node } from '@tiptap/core'
+import {
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  type NodeViewProps,
+} from '@tiptap/react'
+import { createContext, useContext, type ReactNode } from 'react'
+import { Mic } from 'lucide-react'
+import { VoicePlayer } from '../audio/VoiceNotes'
+import type { VoiceNote } from '../audio/audio'
+
+export type WritingVoice = {
+  notes: VoiceNote[]
+  onUpload?: (blob: Blob) => Promise<string>
+  onAttach?: (note: VoiceNote) => void
+  onRename?: (id: string, title: string) => void
+  onRemove?: (id: string) => void
+  renderNote?: (note: VoiceNote) => ReactNode
+}
+
+export const WritingVoiceContext = createContext<WritingVoice | undefined>(
+  undefined,
+)
+
+export function VoiceBlockCard({
+  note,
+  voice,
+  onPlace,
+  onDetach,
+  editable,
+}: {
+  note: VoiceNote
+  voice: WritingVoice
+  onPlace?: () => void
+  onDetach?: () => void
+  editable: boolean
+}) {
+  return (
+    <div className="journal-voice-card">
+      <div className="journal-voice-heading">
+        <Mic size={16} aria-hidden="true" />
+        <span>Voice note</span>
+        {editable && (voice.onRename || voice.onRemove || onDetach || onPlace) && (
+          <details className="journal-voice-options">
+            <summary aria-label="Voice note options">⋯</summary>
+            {voice.onRename && (
+              <label>
+                Name
+                <input
+                  value={note.title}
+                  maxLength={80}
+                  onChange={(event) => voice.onRename?.(note.id, event.target.value)}
+                />
+              </label>
+            )}
+            {onPlace && (
+              <button type="button" onClick={onPlace}>
+                Place in writing
+              </button>
+            )}
+            {onDetach && (
+              <button type="button" onClick={onDetach}>
+                Remove block only
+              </button>
+            )}
+            {voice.onRemove && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!window.confirm('Remove this recording from your journal?')) return
+                  onDetach?.()
+                  voice.onRemove?.(note.id)
+                }}
+              >
+                Remove recording
+              </button>
+            )}
+          </details>
+        )}
+      </div>
+      {voice.renderNote ? voice.renderNote(note) : <VoicePlayer note={note} />}
+    </div>
+  )
+}
+
+function VoiceBlock({ node, editor, deleteNode }: NodeViewProps) {
+  const voice = useContext(WritingVoiceContext)
+  const note = voice?.notes.find((item) => item.id === node.attrs.noteId)
+  return (
+    <NodeViewWrapper className="journal-voice-block" contentEditable={false}>
+      {voice && note ? (
+        <VoiceBlockCard
+          note={note}
+          voice={voice}
+          editable={editor.isEditable && !!voice.onRemove}
+          onDetach={deleteNode}
+        />
+      ) : (
+        <div className="journal-voice-card">
+          <span>Voice note unavailable on this device.</span>
+          {editor.isEditable && (
+            <button type="button" onClick={deleteNode}>
+              Remove block only
+            </button>
+          )}
+        </div>
+      )}
+    </NodeViewWrapper>
+  )
+}
+
+// The document stores only an opaque reference. The actual recording metadata
+// and publication consent remain in the existing entry.voice_notes collection.
+export const JournalVoice = Node.create({
+  name: 'journalVoice',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return { noteId: { default: null } }
+  },
+  parseHTML() {
+    return []
+  },
+  renderHTML() {
+    // Copy/paste HTML must never contain private recording IDs or URLs.
+    return ['div', { 'data-journal-voice': '' }, 'Voice note']
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(VoiceBlock)
+  },
+})

@@ -107,6 +107,8 @@ export function VoiceNotes({
   disabled = false,
   publicCopy = false,
   localSources,
+  composerOnly = false,
+  onCancel,
 }: {
   notes: VoiceNote[]
   localSources?: Record<string, string>
@@ -114,8 +116,10 @@ export function VoiceNotes({
   onUpload?: (blob: Blob) => Promise<string>
   disabled?: boolean
   publicCopy?: boolean
+  composerOnly?: boolean
+  onCancel?: () => void
 }) {
-  const [open, setOpen] = useState(false),
+  const [open, setOpen] = useState(composerOnly),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [recording, setRecording] = useState(false),
@@ -194,6 +198,19 @@ export function VoiceNotes({
   if (publicCopy && !notes.length) return null
   return (
     <section className="voice-notes" aria-label="Voice notes">
+      {composerOnly ? (
+        <div className="row spread">
+          <h3>Record or upload a voice note</h3>
+          <button
+            type="button"
+            className="text-button"
+            disabled={recording || busy || !!pending}
+            onClick={onCancel}
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
       <div className="row spread">
         <h3>Voice notes</h3>
         {onChange && (
@@ -209,6 +226,7 @@ export function VoiceNotes({
           </button>
         )}
       </div>
+      )}
       {notes.map((n, i) => (
         <div className="voice-note" key={n.id}>
           <VoicePlayer

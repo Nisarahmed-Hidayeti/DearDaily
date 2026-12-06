@@ -15,10 +15,12 @@ export function BlockControls({
   editor,
   disabled,
   onPhoto,
+  onVoice,
 }: {
   editor: Editor
   disabled: boolean
   onPhoto?: () => void
+  onVoice?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const [indicator, setIndicator] = useState<DropIndicator | null>(null)
@@ -160,6 +162,17 @@ export function BlockControls({
                 Insert photo…
               </button>
             )}
+            {onVoice && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  onVoice()
+                }}
+              >
+                Insert voice note…
+              </button>
+            )}
             <label>
               Convert to
               <select
@@ -175,7 +188,7 @@ export function BlockControls({
                   Choose a block type
                 </option>
                 {blockCommands
-                  .filter((c) => c.id !== 'divider')
+                  .filter((c) => c.id !== 'divider' && c.id !== 'voice')
                   .map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.label}
@@ -188,6 +201,7 @@ export function BlockControls({
                 <button
                   key={action}
                   disabled={
+                    (action === 'duplicate' && block.node.type.name === 'journalVoice') ||
                     (action === 'up' && !block.index) ||
                     (action === 'down' &&
                       block.index === editor.state.doc.childCount - 1)

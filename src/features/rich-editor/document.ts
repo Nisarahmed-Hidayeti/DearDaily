@@ -121,6 +121,7 @@ export function validateDocument(value: unknown): WritingDocument {
       'blockquote',
       'horizontalRule',
       'journalImage',
+      'journalVoice',
       'codeBlock',
     ],
     paragraph: ['text', 'hardBreak'],
@@ -134,6 +135,7 @@ export function validateDocument(value: unknown): WritingDocument {
       'orderedList',
       'taskList',
       'journalImage',
+      'journalVoice',
     ],
     taskItem: [
       'paragraph',
@@ -141,6 +143,7 @@ export function validateDocument(value: unknown): WritingDocument {
       'orderedList',
       'taskList',
       'journalImage',
+      'journalVoice',
     ],
     blockquote: [
       'paragraph',
@@ -150,6 +153,7 @@ export function validateDocument(value: unknown): WritingDocument {
       'taskList',
       'blockquote',
       'journalImage',
+      'journalVoice',
       'codeBlock',
     ],
     codeBlock: ['text'],
@@ -157,6 +161,7 @@ export function validateDocument(value: unknown): WritingDocument {
     hardBreak: [],
     horizontalRule: [],
     journalImage: [],
+    journalVoice: [],
   }
   function visit(node: JSONContent, depth: number) {
     if (
@@ -181,7 +186,9 @@ export function validateDocument(value: unknown): WritingDocument {
     const allowed =
       node.type === 'journalImage'
         ? ['assetId', 'publicId', 'alt', 'width', 'align']
-        : node.type === 'heading'
+        : node.type === 'journalVoice'
+          ? ['noteId']
+          : node.type === 'heading'
           ? ['level']
           : node.type === 'orderedList'
             ? ['start', 'type']
@@ -202,6 +209,8 @@ export function validateDocument(value: unknown): WritingDocument {
         !['left', 'center', 'right'].includes(attrs.align))
     )
       throw new Error('Invalid photo block.')
+    if (node.type === 'journalVoice' && !isMediaId(attrs.noteId))
+      throw new Error('Invalid voice note block.')
     if (node.type === 'journalImage') {
       if (++imageCount > 10)
         throw new Error('A page can contain at most 10 photos.')
@@ -333,5 +342,12 @@ export function documentText(document: WritingDocument): string {
 export function publicWritingDocument(value: unknown): WritingDocument {
   const { publication: _privatePlan, ...document } = validateDocument(value)
   void _privatePlan
-  return document
+  const stripPrivateVoice = (node: JSONContent): JSONContent =>
+    node.type === 'journalVoice'
+      ? { type: 'paragraph' }
+      : {
+          ...node,
+          ...(node.content ? { content: node.content.map(stripPrivateVoice) } : {}),
+        }
+  return { ...document, content: stripPrivateVoice(document.content) }
 }

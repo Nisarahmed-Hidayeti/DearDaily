@@ -63,6 +63,12 @@ export const blockCommands = [
     keywords: 'image photo picture',
   },
   {
+    id: 'voice',
+    label: 'Voice note',
+    hint: 'Record or upload private audio',
+    keywords: 'voice audio recording microphone sound',
+  },
+  {
     id: 'code',
     label: 'Code block',
     hint: 'Plain, precise, monospace',
@@ -75,6 +81,7 @@ export function applyBlock(
   id: BlockCommand,
   range?: { from: number; to: number },
 ) {
+  if (id === 'voice' || id === 'image') return false
   const chain = editor.chain().focus()
   if (range && range.to > range.from) chain.deleteRange(range)
   if (id === 'text') chain.clearNodes().setParagraph()
@@ -113,6 +120,7 @@ export function editBlock(
     target = from + state.doc.child(index + 1).nodeSize
     tr = tr.delete(from, from + size).insert(target, node)
   } else if (action === 'duplicate') {
+    if (node.type.name === 'journalVoice') return false
     target = from + size
     tr = tr.insert(target, node)
   } else if (action === 'add') {

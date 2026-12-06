@@ -1,6 +1,6 @@
 import { VoiceNotes } from '../audio/VoiceNotes'
 import { AudioReservationEstimate } from '../settings/StorageUsage'
-import { voiceNotesEnabled } from '../audio/audio'
+import { voiceNotesEnabled, type VoiceNote } from '../audio/audio'
 import { uploadVoice } from '../audio/audioApi'
 import { MoodPicker } from './MoodPicker'
 import { journalCategories } from './entryMetadata'
@@ -236,25 +236,27 @@ function EntryForm({
   const detailsTrigger = (
     <DetailsTrigger open={detailsOpen} onToggle={toggleDetails} />
   )
-  const voiceNotes = voiceNotesEnabled ? (
+  const uploadRecording = client && online
+    ? async (blob: Blob) => {
+        const confirmed = row ?? (await state.save())
+        if (!confirmed)
+          throw Error('Your entry could not sync. Reconnect before adding audio.')
+        return uploadVoice(client, confirmed.id, blob)
+      }
+    : undefined
+  const voiceNotes = voiceNotesEnabled && !richEditorEnabled ? (
     <VoiceNotes
       notes={draft.voice_notes ?? []}
       disabled={!ready}
       onChange={(voice_notes) => patch({ voice_notes })}
-      onUpload={
-        client
-          ? async (blob) => {
-              const confirmed = row ?? (await state.save())
-              if (!confirmed)
-                throw Error(
-                  'Your entry could not sync. Reconnect before adding audio.',
-                )
-              return uploadVoice(client, confirmed.id, blob)
-            }
-          : undefined
-      }
+      onUpload={uploadRecording}
     />
   ) : null
+  const attachRecording = (note: VoiceNote) =>
+    setDraft((current) => ({
+      ...current,
+      voice_notes: [...(current.voice_notes ?? []), note],
+    }))
   return (
     <div
       className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${detailsOpen ? 'details-open' : ''}`}
@@ -399,7 +401,23 @@ function EntryForm({
                 }
               >
                 <RichWriter
-                  beforeFooter={voiceNotes}
+                  voice={voiceNotesEnabled ? {
+                    notes: draft.voice_notes ?? [],
+                    onUpload: uploadRecording,
+                    onAttach: attachRecording,
+                    onRename: (id, title) =>
+                      setDraft((current) => ({
+                        ...current,
+                        voice_notes: (current.voice_notes ?? []).map((note) =>
+                          note.id === id ? { ...note, title } : note,
+                        ),
+                      })),
+                    onRemove: (id) =>
+                      setDraft((current) => ({
+                        ...current,
+                        voice_notes: (current.voice_notes ?? []).filter((note) => note.id !== id),
+                      })),
+                  } : undefined}
                   footerAction={detailsTrigger}
                   onUpload={
                     mediaEnabled && client
