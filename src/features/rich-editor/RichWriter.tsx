@@ -353,26 +353,28 @@ function ValidatedRichWriter({
     }
   }
   const placedVoiceIds = new Set<string>()
-  editor.state.doc.descendants((node) => {
-    if (node.type.name === 'journalVoice') placedVoiceIds.add(node.attrs.noteId)
-  })
+  const collectVoiceIds = (node: import('@tiptap/core').JSONContent) => {
+    if (node.type === 'journalVoice' && typeof node.attrs?.noteId === 'string')
+      placedVoiceIds.add(node.attrs.noteId)
+    node.content?.forEach(collectVoiceIds)
+  }
+  collectVoiceIds(value.content)
   const insertVoice = (id: string, position: number) => {
     if (editor.isDestroyed) return
-    // A failed insertion never detaches or deletes an uploaded recording.
-    const inserted = editor.commands.insertContentAt(
-      Math.min(position, editor.state.doc.content.size),
-      { type: 'journalVoice', attrs: { noteId: id } },
-      { updateSelection: false },
-    )
-    if (!inserted) {
-      setError('Recording saved. Use Place in writing to insert it again.')
-      return
-    }
+    // Persist the exact proposed transaction, rather than reading a potentially
+    // stale editor snapshot immediately after a React node-view update.
     try {
-      onChange(validateDocument({ ...value, content: editor.getJSON() }))
+      const state = editor.view.state
+      const target = state.doc.resolve(Math.max(0, Math.min(position, state.doc.content.size)))
+      const boundary = target.depth ? target.after(1) : target.pos
+      const node = state.schema.nodes.journalVoice.create({ noteId: id })
+      const transaction = state.tr.insert(boundary, node)
+      const document = validateDocument({ ...value, content: transaction.doc.toJSON() })
+      editor.view.dispatch(transaction)
+      onChange(document)
       setError('')
     } catch {
-      setError('Recording saved, but placement was not confirmed. Your recording remains available.')
+      setError('Recording saved, but placement was not confirmed. Use Place in writing to insert it again.')
     }
   }
   const textStyle = editor.getAttributes('textStyle')
