@@ -66,7 +66,12 @@ async function buildOfflineShell() {
     '/offline-app.html',
     '/offline.html',
     '/icons/icon-192.png',
+    '/icons/icon-512.png',
+    '/brand/deardaily-maskable-512.png',
+    '/brand/deardaily-64.png',
+    '/brand/deardaily-96.png',
     '/favicon.svg',
+    '/favicon.ico',
     ...assets.sort().map((name) => '/assets/' + name),
     ...thumbnails.sort().map((name) => '/covers/' + name),
   ]

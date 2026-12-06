@@ -135,8 +135,12 @@ select {
   letter-spacing: -1px;
   white-space: nowrap;
 }
-.logo svg {
-  color: var(--accent);
+.logo img {
+  display: block;
+  flex: 0 0 25px;
+  width: 25px;
+  height: 25px;
+  object-fit: contain;
 }
 .button {
   display: inline-flex;

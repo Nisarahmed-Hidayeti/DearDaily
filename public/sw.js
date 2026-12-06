@@ -1,5 +1,5 @@
 /* global self, caches, fetch, URL, Request */
-const cacheName = 'deardaily-static-v2'
+const cacheName = 'deardaily-static-v3-hollow-logo'
 const shellRelease = null
 const shellPrefix = 'deardaily-shell-'
 const shellCache = shellRelease && shellPrefix + shellRelease.version

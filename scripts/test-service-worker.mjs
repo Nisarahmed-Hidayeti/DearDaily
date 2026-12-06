@@ -24,7 +24,7 @@ vm.runInNewContext(
       return live
     },
     caches: {
-      keys: async () => ['deardaily-static-v1', 'deardaily-static-v2', 'another-app'],
+      keys: async () => ['deardaily-static-v1', 'deardaily-static-v2', 'deardaily-static-v3-hollow-logo', 'another-app'],
       delete: async (name) => deletedCaches.push(name),
       open: async () => ({
         match: async (path) => {
@@ -62,7 +62,7 @@ assert.equal(request(origin + '/icons/icon-192.png', 'cors', new Map([['authoriz
 let activation
 handlers.get('activate')({ waitUntil: (work) => { activation = work } })
 await activation
-assert.deepEqual(deletedCaches, ['deardaily-static-v1'])
+assert.deepEqual(deletedCaches, ['deardaily-static-v1', 'deardaily-static-v2'])
 console.log(
   'PASS service worker navigation fallback, reconnect, and cache isolation',
 )

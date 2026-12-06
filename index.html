@@ -20,14 +20,64 @@
     />
     <meta
       property="og:image"
-      content="https://deardaily.blog/icons/icon-512.png"
+      content="https://deardaily.blog/social/deardaily-social-1200x630.png"
     />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:alt" content="DearDaily — Life happens once. Remember it forever." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DearDaily — Free Online Journal & Diary" />
+    <meta name="twitter:description" content="Life happens once. Remember it forever." />
+    <meta name="twitter:image" content="https://deardaily.blog/social/deardaily-social-1200x630.png" />
+    <meta name="twitter:image:alt" content="DearDaily — Life happens once. Remember it forever." />
     <title>DearDaily — Free Online Journal & Diary</title>
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/brand/deardaily-16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/deardaily-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/brand/deardaily-48.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
-    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/brand/deardaily-180.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://deardaily.blog/#organization",
+            "name": "DearDaily",
+            "url": "https://deardaily.blog/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://deardaily.blog/icons/icon-512.png",
+              "width": 512,
+              "height": 512
+            },
+            "slogan": "Life happens once. Remember it forever."
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://deardaily.blog/#website",
+            "name": "DearDaily",
+            "url": "https://deardaily.blog/",
+            "publisher": { "@id": "https://deardaily.blog/#organization" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://deardaily.blog/#app",
+            "name": "DearDaily",
+            "url": "https://deardaily.blog/",
+            "description": "A browser journal for private writing and optional public storytelling.",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "Web browser",
+            "slogan": "Life happens once. Remember it forever.",
+            "publisher": { "@id": "https://deardaily.blog/#organization" },
+            "isPartOf": { "@id": "https://deardaily.blog/#website" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
