@@ -1,4 +1,4 @@
-/* global process, console, window, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response */
+/* global process, console, window, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response, Event */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -369,6 +369,15 @@ try {
       ({ draft }) => draft.body === 'Private encrypted body 🪶',
     ),
   )
+  const authKeys = await first.evaluate(() =>
+    Object.keys(localStorage).filter((key) => key.endsWith('-auth-token')),
+  )
+  assert.ok(authKeys.length, 'Synthetic authenticated session was persisted')
+  // Simulate an expired/revoked live session without touching the offline vault.
+  await first.evaluate(
+    (keys) => keys.forEach((key) => localStorage.removeItem(key)),
+    authKeys,
+  )
   await browser.close()
 
   browser = await browserType.launchPersistentContext(profile, {
@@ -401,18 +410,25 @@ try {
   dropNextResponse = true
   await browser.setOffline(false)
   await second.bringToFront()
-  if (engine === 'firefox') {
-    // Firefox does not retain this synthetic auth session across the browser
-    // restart. Reauthenticate as the same fixture account before syncing.
-    await signIn(second, email)
-    await second.getByLabel('Offline passphrase').fill(passphrase)
-    await second.getByRole('button', { name: 'Unlock offline journal' }).click()
-    await second.getByRole('link', { name: 'Open offline journal' }).click()
-    await second.getByRole('link', { name: /Offline fixture created/ }).click()
-    await second.getByRole('textbox', { name: 'Journal body' }).waitFor()
-  }
+  await second.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const signInLink = second.getByRole('link', {
+    name: 'Sign in to sync this page',
+  })
+  await signInLink.waitFor()
+  await signInLink.click()
+  await second.getByLabel('Email address').fill(email)
+  await second.getByLabel('Password', { exact: true }).fill(password)
+  await second.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await second.waitForURL('**/app/settings')
+  await second.getByRole('link', { name: 'Open offline journal' }).click()
+  await second.getByRole('link', { name: /Offline fixture created/ }).click()
+  await second.getByRole('textbox', { name: 'Journal body' }).waitFor()
   try {
-    await eventually(() => rows.has(offlineId), 'Offline entry did not upload')
+    await eventually(
+      () => rows.has(offlineId),
+      'Offline entry did not upload',
+      25_000,
+    )
   } catch (error) {
     console.error(
       'Sync diagnostic:',
