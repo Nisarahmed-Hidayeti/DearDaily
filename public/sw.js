@@ -16,6 +16,7 @@ function prepareShell() {
             cache: 'reload',
             credentials: 'omit',
             redirect: 'error',
+            integrity: shellRelease.integrity[path],
           }),
       ),
     )
@@ -60,21 +61,34 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((names) =>
-        Promise.all(
-          names
-            .filter(
-              (name) =>
-                (name.startsWith('deardaily-static-') && name !== cacheName) ||
-                (shellRelease &&
-                  name.startsWith(shellPrefix) &&
-                  name !== shellCache),
-            )
-            .map((name) => caches.delete(name)),
-        ),
-      ),
+    (async () => {
+      const names = await caches.keys()
+      await Promise.all(
+        names
+          .filter(
+            (name) =>
+              name.startsWith('deardaily-static-') && name !== cacheName,
+          )
+          .map((name) => caches.delete(name)),
+      )
+      // A still-open old app may lazy-load a hashed editor chunk after this
+      // worker activates. Keep prior release caches while any tab is open.
+      // They are reclaimed on a later activation with no window clients.
+      if (shellRelease && 'clients' in self) {
+        const windows = await self.clients.matchAll({
+          type: 'window',
+          includeUncontrolled: true,
+        })
+        if (!windows.length)
+          await Promise.all(
+            names
+              .filter(
+                (name) => name.startsWith(shellPrefix) && name !== shellCache,
+              )
+              .map((name) => caches.delete(name)),
+          )
+      }
+    })(),
   )
 })
 
@@ -103,11 +117,12 @@ self.addEventListener('fetch', (event) => {
     return
   }
   if (url.search || request.headers.has('authorization')) return
-  if (shellRelease?.assets.includes(url.pathname)) {
+  const shellAsset =
+    url.pathname.startsWith('/assets/') ||
+    (url.pathname.startsWith('/covers/') && /-thumb\.jpg$/.test(url.pathname))
+  if (shellRelease && shellAsset) {
     event.respondWith(
-      caches
-        .match(url.pathname, { cacheName: shellCache })
-        .then((asset) => asset ?? fetch(request)),
+      caches.match(url.pathname).then((asset) => asset ?? fetch(request)),
     )
     return
   }
