@@ -13,6 +13,9 @@ VITE_ENABLE_YOUTUBE_MUSIC = "true"
 VITE_ENABLE_PUBLIC_RHYTHM = "true"
 VITE_ENABLE_LIVE_RHYTHM = "true"
 
+[[plugins]]
+  package = "./netlify/plugins/indexnow"
+
 # Move public pages while keeping legacy auth and browser-local writing reachable.
 [[redirects]]
   from = "https://deardailyy.netlify.app/explore"
@@ -56,9 +59,177 @@ VITE_ENABLE_LIVE_RHYTHM = "true"
   status = 301
   force = true
 
-# Preserve static assets; route all other paths through React Router.
+# Consolidate matching search intents on one canonical resource.
 [[redirects]]
-  from = "/*"
+  from = "/online-diary"
+  to = "/online-journal"
+  status = 301
+
+[[redirects]]
+  from = "/journal-without-account"
+  to = "/online-journal"
+  status = 301
+
+[[redirects]]
+  from = "/guides/how-to-journal"
+  to = "/journal-guide.html"
+  status = 301
+
+[[redirects]]
+  from = "/guides/daily-journal-routine"
+  to = "/journal-guide.html"
+  status = 301
+
+# Keep one extensionless, canonical route for each static resource page.
+[[redirects]]
+  from = "/online-journal.html"
+  to = "/online-journal"
+  status = 301
+
+[[redirects]]
+  from = "/journal-prompts.html"
+  to = "/journal-prompts"
+  status = 301
+
+[[redirects]]
+  from = "/journal-entry-examples.html"
+  to = "/journal-entry-examples"
+  status = 301
+
+[[redirects]]
+  from = "/guides/journaling-for-students.html"
+  to = "/guides/journaling-for-students"
+  status = 301
+
+[[redirects]]
+  from = "/guides/gratitude-journaling.html"
+  to = "/guides/gratitude-journaling"
+  status = 301
+
+[[redirects]]
+  from = "/guides/travel-journal.html"
+  to = "/guides/travel-journal"
+  status = 301
+
+[[redirects]]
+  from = "/online-journal/"
+  to = "/online-journal"
+  status = 301
+
+[[redirects]]
+  from = "/journal-prompts/"
+  to = "/journal-prompts"
+  status = 301
+
+[[redirects]]
+  from = "/journal-entry-examples/"
+  to = "/journal-entry-examples"
+  status = 301
+
+[[redirects]]
+  from = "/guides/journaling-for-students/"
+  to = "/guides/journaling-for-students"
+  status = 301
+
+[[redirects]]
+  from = "/guides/gratitude-journaling/"
+  to = "/guides/gratitude-journaling"
+  status = 301
+
+[[redirects]]
+  from = "/guides/travel-journal/"
+  to = "/guides/travel-journal"
+  status = 301
+
+[[redirects]]
+  from = "/online-journal"
+  to = "/online-journal.html"
+  status = 200
+
+[[redirects]]
+  from = "/journal-prompts"
+  to = "/journal-prompts.html"
+  status = 200
+
+[[redirects]]
+  from = "/journal-entry-examples"
+  to = "/journal-entry-examples.html"
+  status = 200
+
+[[redirects]]
+  from = "/guides/journaling-for-students"
+  to = "/guides/journaling-for-students.html"
+  status = 200
+
+[[redirects]]
+  from = "/guides/gratitude-journaling"
+  to = "/guides/gratitude-journaling.html"
+  status = 200
+
+[[redirects]]
+  from = "/guides/travel-journal"
+  to = "/guides/travel-journal.html"
+  status = 200
+
+# Route only existing React application paths through the SPA so unknown URLs
+# receive the platform's real 404 instead of a soft 404 with HTTP 200.
+[[redirects]]
+  from = "/privacy"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/terms"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/explore"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/explore/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/auth/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/u/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/account"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/account/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/app"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/app/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/moderation"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/dev/*"
   to = "/index.html"
   status = 200
 

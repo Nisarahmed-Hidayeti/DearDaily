@@ -128,6 +128,8 @@ function GuestHome() {
         {' · '}
         <a href="/journal-guide.html">Journaling guide</a>
         {' · '}
+        <a href="/journal-prompts">Journal prompts</a>
+        {' · '}
         <Link to="/privacy">Privacy</Link>
         {' · '}
         <Link to="/terms">Terms</Link>

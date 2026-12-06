@@ -1,7 +1,23 @@
 import { Link } from 'react-router-dom'
 import { Logo } from '../../components/Shared'
+import { usePublicMetadata } from '../../app/usePublicMetadata'
 
 export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
+  usePublicMetadata(
+    kind === 'privacy'
+      ? {
+          title: 'Privacy | DearDaily',
+          description:
+            'Read how DearDaily handles browser-local guest writing, account information, public stories, exports and deletion requests.',
+          path: '/privacy',
+        }
+      : {
+          title: 'Terms | DearDaily',
+          description:
+            'Read the current terms for using DearDaily, keeping private writing, and choosing whether to publish a separate public story.',
+          path: '/terms',
+        },
+  )
   return (
     <main id="main" tabIndex={-1} className="auth-layout legal-layout">
       <div className="auth-brand">

@@ -9,31 +9,81 @@
     <meta name="theme-color" content="#0d0918" />
     <meta
       name="description"
-      content="Write a daily journal in your browser without creating an account. Keep entries on this device, find writing prompts, and explore stories people choose to share."
+      content="Write your thoughts, preserve your memories and discover meaningful stories. Start your free online journal without creating an account."
     />
     <meta property="og:site_name" content="DearDaily" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="DearDaily — Free Online Journal & Diary" />
     <meta
       property="og:description"
-      content="Write a daily journal in your browser without creating an account. Keep entries on this device, find writing prompts, and explore stories people choose to share."
+      content="Write your thoughts, preserve your memories and discover meaningful stories. Start your free online journal without creating an account."
     />
+    <meta property="og:url" content="https://deardaily.blog/" />
     <meta
       property="og:image"
       content="https://deardaily.blog/icons/icon-512.png"
     />
     <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="DearDaily — Free Online Journal & Diary" />
+    <meta
+      name="twitter:description"
+      content="Write your thoughts, preserve your memories and discover meaningful stories. Start your free online journal without creating an account."
+    />
+    <meta name="twitter:image" content="https://deardaily.blog/icons/icon-512.png" />
     <title>DearDaily — Free Online Journal & Diary</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="canonical" href="https://deardaily.blog/" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://deardaily.blog/#organization",
+            "name": "DearDaily",
+            "url": "https://deardaily.blog/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://deardaily.blog/icons/icon-512.png",
+              "width": 512,
+              "height": 512
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://deardaily.blog/#website",
+            "url": "https://deardaily.blog/",
+            "name": "DearDaily",
+            "alternateName": "Dear Daily",
+            "publisher": { "@id": "https://deardaily.blog/#organization" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://deardaily.blog/#app",
+            "name": "DearDaily",
+            "url": "https://deardaily.blog/",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "Web browser",
+            "browserRequirements": "Requires JavaScript to write entries",
+            "description": "A free browser journal with guest writing saved in the current browser profile and public stories that writers choose to share.",
+            "isAccessibleForFree": true,
+            "isPartOf": { "@id": "https://deardaily.blog/#website" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
     <noscript>
       <h1>DearDaily</h1>
-      <p>Write a daily journal in your browser without creating an account. The editor requires JavaScript.</p>
+      <p>Life happens once. Remember it forever.</p>
+      <p>Write your thoughts, preserve your memories and discover meaningful stories. Start your free online journal without creating an account. The editor requires JavaScript.</p>
+      <a href="/online-journal">Learn about the free online journal</a>
+      <a href="/journal-prompts">Browse original journal prompts</a>
       <a href="/about.html">About DearDaily</a>
       <a href="/journal-guide.html">How to start journaling</a>
     </noscript>
