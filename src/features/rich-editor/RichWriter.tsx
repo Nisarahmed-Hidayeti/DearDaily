@@ -19,7 +19,7 @@ import { writingExtensions } from './extensions'
 import { LoadingState } from '../../components/Shared'
 import { useEffect, useState, useRef } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { TextSelection } from '@tiptap/pm/state'
+import { NodeSelection } from '@tiptap/pm/state'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { safeWritingLink, validateDocument } from './document'
 import type { WritingDocument } from './document'
@@ -513,7 +513,7 @@ function ValidatedRichWriter({
         editor={editor}
         shouldShow={({ state }) =>
           !disabled &&
-          state.selection instanceof TextSelection &&
+          !(state.selection instanceof NodeSelection) &&
           !state.selection.empty
         }
         options={{ placement: 'top', offset: 8 }}
