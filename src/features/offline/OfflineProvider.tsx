@@ -133,14 +133,20 @@ function DeviceProvider({ children }: { children: ReactNode }) {
       }
     window.addEventListener('online', update)
     window.addEventListener('offline', update)
-    window.addEventListener('focus', read)
+    function resume() {
+      update()
+      read()
+    }
+    window.addEventListener('focus', resume)
+    window.addEventListener('pageshow', resume)
     return () => {
       active = false
       channel.current = undefined
       changes?.close()
       window.removeEventListener('online', update)
       window.removeEventListener('offline', update)
-      window.removeEventListener('focus', read)
+      window.removeEventListener('focus', resume)
+      window.removeEventListener('pageshow', resume)
     }
   }, [])
 

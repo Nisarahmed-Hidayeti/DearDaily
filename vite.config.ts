@@ -70,19 +70,28 @@ async function buildOfflineShell() {
     ...assets.sort().map((name) => '/assets/' + name),
     ...thumbnails.sort().map((name) => '/covers/' + name),
   ]
-  const hash = createHash('sha256')
-    .update(shell)
-    .update(JSON.stringify(manifest))
-  for (const path of manifest.slice(1))
-    hash.update(await readFile('dist' + path))
-  const version = hash.digest('hex').slice(0, 24)
+  const integrity = Object.fromEntries(
+    await Promise.all(
+      manifest.map(async (path) => {
+        const content =
+          path === '/offline-app.html' ? shell : await readFile('dist' + path)
+        const digest = createHash('sha256').update(content).digest('base64')
+        return [path, 'sha256-' + digest]
+      }),
+    ),
+  )
+  const version = createHash('sha256')
+    .update(JSON.stringify(integrity))
+    .digest('hex')
+    .slice(0, 24)
   const worker = await readFile('dist/sw.js', 'utf8')
   await writeFile('dist/offline-app.html', shell)
   await writeFile(
     'dist/sw.js',
     worker.replace(
       'const shellRelease = null',
-      'const shellRelease = ' + JSON.stringify({ version, assets: manifest }),
+      'const shellRelease = ' +
+        JSON.stringify({ version, assets: manifest, integrity }),
     ),
   )
 }
