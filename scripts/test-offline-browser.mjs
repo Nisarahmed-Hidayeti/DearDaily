@@ -1,4 +1,4 @@
-/* global process, console, window, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder */
+/* global process, console, window, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
