@@ -1,5 +1,5 @@
 /* global self, caches, fetch, URL */
-const cacheName = 'deardaily-static-v1'
+const cacheName = 'deardaily-static-v2'
 const offlineAssets = ['/offline.html', '/icons/icon-192.png']
 
 self.addEventListener('install', (event) => {
