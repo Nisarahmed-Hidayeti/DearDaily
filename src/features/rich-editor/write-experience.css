@@ -203,7 +203,7 @@
 }
 
 .editor-page.notion-editor .editor-canvas .title-input {
-  font: 400 clamp(38px, 5.4vw, 58px)/1.1 var(--serif);
+  font: 400 clamp(34px, 4.9vw, 52px)/1.1 var(--serif);
 }
 
 .editor-page .title-input::placeholder {
@@ -419,7 +419,7 @@
   .editor-page .editor-canvas .title-input,
   .editor-page.notion-editor .editor-canvas .title-input {
     padding-bottom: 6px;
-    font-size: clamp(23px, 7.2vw, 30px);
+    font-size: clamp(21px, 6.6vw, 27px);
     line-height: 1.08;
     letter-spacing: -0.04em;
   }
