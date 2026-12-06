@@ -149,7 +149,7 @@
   max-width: min(100%, 980px);
   min-height: 0;
   margin: 0 auto;
-  padding: clamp(18px, 3.8vw, 42px) 0 20px;
+  padding: clamp(22px, 4vw, 46px) 0 20px;
   overflow: visible;
   border: 0;
   border-radius: 0;
@@ -407,7 +407,7 @@
   }
 
   .editor-page .writing-paper {
-    padding: 20px 0 8px;
+    padding: 24px 0 8px;
   }
 
   .editor-page .writing-paper > .writer-cover {
@@ -654,7 +654,7 @@
   }
 
   .studio-shell[data-writing='true'] .editor-page .writing-paper {
-    padding-top: 0;
+    padding-top: 8px;
   }
 }
 
