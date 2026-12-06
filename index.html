@@ -41,7 +41,7 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/brand/deardaily-96.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/deardaily-180.png" />
-    <link rel="canonical" href="https://deardaily.blog/" />
+    <!-- homepage-canonical --><link rel="canonical" href="https://deardaily.blog/" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -85,16 +85,17 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
-    <noscript>
-      <h1>DearDaily</h1>
-      <p>Life happens once. Remember it forever.</p>
-      <p>Write your thoughts, preserve your memories and discover meaningful stories. Start your free online journal without creating an account. The editor requires JavaScript.</p>
-      <a href="/online-journal">Learn about the free online journal</a>
-      <a href="/journal-prompts">Browse original journal prompts</a>
-      <a href="/about.html">About DearDaily</a>
-      <a href="/journal-guide.html">How to start journaling</a>
-    </noscript>
+    <div id="root"><!-- homepage-preview -->
+      <main class="page dashboard guest-sanctuary">
+        <section class="home-welcome">
+          <h1>DearDaily — Your personal journal</h1>
+          <p class="home-subtitle">Life happens once. Remember it forever.</p>
+          <p>Write your thoughts, preserve your memories and discover meaningful stories. Start your free online journal without creating an account.</p>
+          <a class="button" href="/app/write">Write today</a>
+          <p><a href="/online-journal">Online journal</a> · <a href="/explore">Explore stories</a> · <a href="/journal-prompts">Journal prompts</a> · <a href="/journal-guide.html">Journaling guide</a> · <a href="/about.html">About DearDaily</a></p>
+        </section>
+      </main>
+    <!-- /homepage-preview --></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

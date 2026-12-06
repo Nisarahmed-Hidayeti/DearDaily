@@ -43,6 +43,8 @@ for (const [file, canonical, expectedTitle] of pages) {
 }
 
 const html = await read('index.html')
+assert.match(html, /<!-- homepage-preview -->[\s\S]*<h1>DearDaily — Your personal journal<\/h1>[\s\S]*<!-- \/homepage-preview -->/, 'homepage needs a crawlable visible HTML preview')
+assert.match(html, /href="\/online-journal"/, 'homepage should link to the online journal page')
 assert.match(html, /property="og:image"\s+content="https:\/\/deardaily\.blog\/social\/deardaily-social-1200x630\.png"/s)
 assert.match(html, /sizes="96x96" href="\/brand\/deardaily-96\.png"/)
 const graph = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1]
@@ -71,7 +73,10 @@ assert.ok((await read('public/72c2c1639547f56bd8ff3904172066e7.txt')).includes('
 const headers = await read('netlify.toml')
 for (const route of ['/app/*', '/auth/*', '/account/*', '/dev/*']) assert.ok(headers.includes(`for = "${route}"`), `missing privacy headers for ${route}`)
 assert.doesNotMatch(headers, /from = "\/\*"\s+to = "\/index\.html"/, 'unknown paths must not fall through to the SPA')
-for (const route of ['/explore/*', '/u/*', '/account/*', '/app/*', '/auth/*']) assert.match(headers, new RegExp(`from = "${route.replaceAll('*', '\\*')}"[\\s\\S]*?to = "/index.html"`), `missing SPA route ${route}`)
+for (const route of ['/explore/*', '/u/*', '/privacy', '/terms']) assert.match(headers, new RegExp(`from = "${route.replaceAll('*', '\\*')}"[\\s\\S]*?to = "/app-shell.html"`), `missing public SPA route ${route}`)
+for (const route of ['/explore/samples/*', '/account/*', '/app/*', '/auth/*', '/dev/*']) assert.match(headers, new RegExp(`from = "${route.replaceAll('*', '\\*')}"[\\s\\S]*?to = "/private-app-shell.html"`), `missing private SPA route ${route}`)
+assert.match(headers, /from = "\/app-shell\.html"[\s\S]*?to = "\/404\.html"[\s\S]*?status = 404[\s\S]*?force = true/, 'direct app shell access must not create a duplicate public URL')
+assert.match(headers, /for = "\/private-app-shell\.html"[\s\S]*?X-Robots-Tag = "noindex, nofollow"/, 'private app shell must remain noindexed')
 const notFound = await read('public/404.html')
 assert.match(notFound, /name="robots" content="noindex, follow"/)
 assert.match(notFound, /<title>Page not found \| DearDaily<\/title>/)

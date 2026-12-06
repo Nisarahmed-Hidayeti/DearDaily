@@ -12,11 +12,17 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     {
-      name: 'deardaily-offline-shell',
+      name: 'deardaily-page-shells',
       apply: 'build',
       async closeBundle() {
+        const homepage = await readFile('dist/index.html', 'utf8')
+        const appShell = homepage
+          .replace(/<!-- homepage-preview -->[\s\S]*?<!-- \/homepage-preview -->/, '')
+          .replace(/<!-- homepage-canonical --><link [^>]+>/, '')
+        await writeFile('dist/app-shell.html', appShell)
+        await writeFile('dist/private-app-shell.html', appShell)
         if (loadEnv(mode, process.cwd()).VITE_ENABLE_OFFLINE_JOURNAL === 'true')
-          await buildOfflineShell()
+          await buildOfflineShell(appShell)
       },
     },
     {
@@ -50,8 +56,7 @@ export default defineConfig(({ mode }) => ({
   },
 }))
 
-async function buildOfflineShell() {
-  const index = await readFile('dist/index.html', 'utf8')
+async function buildOfflineShell(index: string) {
   const shell = index.replace(
     '</head>',
     '<meta name="deardaily-offline-shell" content="true"></head>',

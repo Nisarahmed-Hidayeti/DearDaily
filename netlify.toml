@@ -174,63 +174,74 @@ VITE_ENABLE_LIVE_RHYTHM = "true"
 # Route only existing React application paths through the SPA so unknown URLs
 # receive the platform's real 404 instead of a soft 404 with HTTP 200.
 [[redirects]]
+  from = "/app-shell.html"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
   from = "/privacy"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/terms"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/explore"
-  to = "/index.html"
+  to = "/app-shell.html"
+  status = 200
+
+[[redirects]]
+  from = "/explore/samples/*"
+  to = "/private-app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/explore/*"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/auth/*"
-  to = "/index.html"
+  to = "/private-app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/u/*"
-  to = "/index.html"
+  to = "/app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/account"
-  to = "/index.html"
+  to = "/private-app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/account/*"
-  to = "/index.html"
+  to = "/private-app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/app"
-  to = "/index.html"
+  to = "/private-app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/app/*"
-  to = "/index.html"
+  to = "/private-app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/moderation"
-  to = "/index.html"
+  to = "/private-app-shell.html"
   status = 200
 
 [[redirects]]
   from = "/dev/*"
-  to = "/index.html"
+  to = "/private-app-shell.html"
   status = 200
 
 [[headers]]
@@ -299,5 +310,10 @@ VITE_ENABLE_LIVE_RHYTHM = "true"
 
 [[headers]]
   for = "/offline-app.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/private-app-shell.html"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
