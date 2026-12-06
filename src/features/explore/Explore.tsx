@@ -429,6 +429,26 @@ function PublicStories() {
           aria-label="Explore topics and story order"
           onSubmit={(e) => e.preventDefault()}
         >
+          <div className="explore-sort-row">
+            <label>
+              <SlidersHorizontal size={15} aria-hidden="true" />
+              <span className="sr-only">Sort public stories</span>
+              <select
+                value={sort}
+                onChange={(e) => {
+                  setRows([])
+                  pendingScrollRestore.current = null
+                  setSort(e.target.value as 'random' | 'latest' | 'oldest')
+                  setPage(0)
+                  setStatus('loading')
+                }}
+              >
+                <option value="random">Random</option>
+                <option value="latest">Latest</option>
+                <option value="oldest">Oldest</option>
+              </select>
+            </label>
+          </div>
           <div
             className="explore-topics"
             role="group"
@@ -466,24 +486,6 @@ function PublicStories() {
               </button>
             ))}
           </div>
-          <label>
-            <SlidersHorizontal size={15} aria-hidden="true" />
-            <span className="sr-only">Sort public stories</span>
-            <select
-              value={sort}
-              onChange={(e) => {
-                setRows([])
-                pendingScrollRestore.current = null
-                setSort(e.target.value as 'random' | 'latest' | 'oldest')
-                setPage(0)
-                setStatus('loading')
-              }}
-            >
-              <option value="random">Random</option>
-              <option value="latest">Latest</option>
-              <option value="oldest">Oldest</option>
-            </select>
-          </label>
         </form>
       )}
       {status === 'ready' && !rows.length && (
