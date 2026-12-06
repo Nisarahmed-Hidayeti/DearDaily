@@ -1,5 +1,7 @@
 # DearDaily account security model
 
+The [Web 1.0 investigation](FINAL_WEB_1_0_REPORT.md) records the December 6 release decision and current acceptance gaps. Earlier checkpoints below retain their original scope.
+
 Status: Phase 2 account foundation with an approved hosted schema in `deardaily-dev`; not a verified live authentication service or production release. Development connectivity, disabled hosted signup, enabled/forced RLS and anonymous HTTP read denial are verified. Real two-account authentication and isolation remain pending. Do not put real journal content into the temporary editor.
 
 ## Boundaries and assumptions

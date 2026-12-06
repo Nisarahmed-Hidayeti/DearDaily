@@ -144,3 +144,27 @@ it('preserves the newer local checkpoint if storage rejects the first entry hand
     expect.stringContaining('Newer private revision'),
   )
 })
+
+it('keeps another tab’s recovery copy when the clean editor loads or edits offline', async () => {
+  vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+  const first = renderHook(() => useJournalEntry())
+  const second = renderHook(() => useJournalEntry())
+  await act(async () => {
+    first.result.current.setDraft((draft) => ({
+      ...draft,
+      body: 'First tab’s unsynced writing',
+    }))
+  })
+  await act(async () => {
+    second.result.current.setDraft((draft) => ({
+      ...draft,
+      body: 'Second tab’s unsynced writing',
+    }))
+  })
+  expect(first.result.current.savedLocally).toBe(true)
+  expect(second.result.current.savedLocally).toBe(false)
+  expect(second.result.current.draft.body).toBe('Second tab’s unsynced writing')
+  expect(Object.values(localStorage)).toContainEqual(
+    expect.stringContaining('First tab’s unsynced writing'),
+  )
+})

@@ -1,5 +1,7 @@
 # Current activation — December 5, 2026
 
+The [Web 1.0 investigation](FINAL_WEB_1_0_REPORT.md) records the December 6 release decision and current acceptance gaps. Earlier checkpoints below retain their original scope.
+
 **Public registration is CLOSED. Do not enable it until the critical launch gates below have current evidence.** Older checkpoints in this file record historical verification and do not override this status.
 
 The production migration reconciliation completed on December 5. The guarded script repaired history for 28 migrations whose effects matched the deployed schema, applied only the two pending migrations from PRs #139 and #155, and reported `MIGRATIONS_PASS: 30 tracked`. An independent read-only SQL Editor query confirmed 30 production ledger records. The ownership-scoped repair reported `owned=26 attributed=26 anonymous=0` for @ahmedhidayeti; the live public profile showed 26 stories with visible byline links. These facts do not verify repeated profile hide/show behavior, which remains a hosted disposable-account test.

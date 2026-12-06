@@ -1,6 +1,6 @@
 # DearDaily
 
-**Every day has a story.** DearDaily is a journal for writing privately and sharing selected stories when you choose.
+**Life happens once. Remember it forever.** DearDaily is a journal for writing privately and sharing selected stories when you choose.
 
 ## Open the website
 

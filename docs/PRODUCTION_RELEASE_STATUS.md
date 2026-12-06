@@ -1,5 +1,7 @@
 # DearDaily production and Android status
 
+The [Web 1.0 investigation](FINAL_WEB_1_0_REPORT.md) records the December 6 release decision and current acceptance gaps. Earlier checkpoints below retain their original scope.
+
 ## Recovery
 
 The project's last recorded backup inspection found no managed backups on its Free plan. Supabase recommends regular off-site logical exports for Free projects. Supabase database backups include Storage metadata, while the actual files require a separate copy. See [database backups](https://supabase.com/docs/guides/platform/backups) and [Storage downloads](https://supabase.com/docs/guides/storage/management/download-objects).
