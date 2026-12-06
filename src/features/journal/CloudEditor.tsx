@@ -236,8 +236,9 @@ function EntryForm({
   const detailsTrigger = (
     <DetailsTrigger open={detailsOpen} onToggle={toggleDetails} />
   )
-  const uploadRecording = client && online
+  const uploadRecording = client
     ? async (blob: Blob) => {
+        if (!navigator.onLine) throw Error('Reconnect to add this recording. You can download a backup now.')
         const confirmed = row ?? (await state.save())
         if (!confirmed)
           throw Error('Your entry could not sync. Reconnect before adding audio.')
@@ -404,6 +405,7 @@ function EntryForm({
                   voice={voiceNotesEnabled ? {
                     notes: draft.voice_notes ?? [],
                     onUpload: uploadRecording,
+                    uploadAvailable: online,
                     onAttach: attachRecording,
                     onRename: (id, title) =>
                       setDraft((current) => ({

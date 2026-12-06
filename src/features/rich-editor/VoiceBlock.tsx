@@ -12,6 +12,7 @@ import type { VoiceNote } from '../audio/audio'
 export type WritingVoice = {
   notes: VoiceNote[]
   onUpload?: (blob: Blob) => Promise<string>
+  uploadAvailable?: boolean
   onAttach?: (note: VoiceNote) => void
   onRename?: (id: string, title: string) => void
   onRemove?: (id: string) => void

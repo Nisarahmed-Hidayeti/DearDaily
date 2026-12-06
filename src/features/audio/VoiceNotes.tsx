@@ -211,21 +211,21 @@ export function VoiceNotes({
           </button>
         </div>
       ) : (
-      <div className="row spread">
-        <h3>Voice notes</h3>
-        {onChange && (
-          <button
-            type="button"
-            className="text-button"
-            aria-expanded={open}
-            disabled={recording || busy || !!pending}
-            onClick={() => setOpen(!open)}
-          >
-            {' '}
-            {open ? 'Done' : '+ Add audio'}
-          </button>
-        )}
-      </div>
+        <div className="row spread">
+          <h3>Voice notes</h3>
+          {onChange && (
+            <button
+              type="button"
+              className="text-button"
+              aria-expanded={open}
+              disabled={recording || busy || !!pending}
+              onClick={() => setOpen(!open)}
+            >
+              {' '}
+              {open ? 'Done' : '+ Add audio'}
+            </button>
+          )}
+        </div>
       )}
       {notes.map((n, i) => (
         <div className="voice-note" key={n.id}>

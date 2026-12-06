@@ -63,7 +63,17 @@ function ValidatedRichWriter({
   const [uploading, setUploading] = useState(false)
   const [voiceOpen, setVoiceOpen] = useState(false)
   const voicePosition = useRef<number | null>(null)
-  const canAddVoice = !!voice?.onUpload && !!voice.onAttach && !disabled && voice.notes.length < 3 && !voiceOpen
+  const voiceComposer = useRef<HTMLDivElement>(null)
+  const canAddVoice =
+    !!voice?.onUpload &&
+    !!voice.onAttach &&
+    voice.uploadAvailable !== false &&
+    !disabled &&
+    voice.notes.length < 3 &&
+    !voiceOpen
+  useEffect(() => {
+    if (voiceOpen) voiceComposer.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [voiceOpen])
   const fileInput = useRef<HTMLInputElement>(null),
     pendingPhoto = useRef<{ from: number; to: number } | null>(null)
   const [slash, setSlashState] = useState<SlashState | null>(null)
@@ -594,11 +604,11 @@ function ValidatedRichWriter({
         <EditorContent editor={editor} />
       </WritingVoiceContext.Provider>
       {voiceOpen && voice?.onUpload && voice.onAttach && (
-        <div className="inline-voice-compose">
+        <div className="inline-voice-compose" ref={voiceComposer}>
           <VoiceNotes
             composerOnly
             notes={[]}
-            disabled={disabled || voice.notes.length >= 3}
+            disabled={disabled || voice.uploadAvailable === false || voice.notes.length >= 3}
             onUpload={voice.onUpload}
             onCancel={() => {
               voicePosition.current = null
