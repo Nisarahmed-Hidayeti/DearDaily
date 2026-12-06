@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
 import type { blockCommands } from './editorCommands'
+import { BlockIcon } from './BlockIcon'
 export type SlashState = {
   from: number
   to: number
@@ -54,15 +55,13 @@ export function SlashMenu({
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onChoose(item.id)}
           >
+            <BlockIcon id={item.id} />
             <span>{item.label}</span>
-            <small>{item.hint}</small>
           </button>
         ))}
         {!items.length && <p>No matching blocks. Try “list” or “heading”.</p>}
       </div>
-      <p className="command-help">
-        ↑ ↓ to choose · Enter to insert · Esc to close
-      </p>
+
       <button className="command-close" onClick={onClose}>
         Close block menu
       </button>

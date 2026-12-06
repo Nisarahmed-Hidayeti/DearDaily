@@ -2,14 +2,14 @@ import { startBlockDrag, type DropIndicator } from './blockDrag'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Editor } from '@tiptap/core'
-import { GripVertical, Plus } from 'lucide-react'
+import { GripVertical, Plus, ArrowUp, ArrowDown, Copy, Trash2, X, ChevronRight, Type } from 'lucide-react'
+import { BlockIcon } from './BlockIcon'
 import {
   applyBlock,
   blockCommands,
   currentBlock,
   editBlock,
   menuPosition,
-  type BlockCommand,
 } from './editorCommands'
 export function BlockControls({
   editor,
@@ -22,7 +22,9 @@ export function BlockControls({
   onPhoto?: () => void
   onVoice?: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<'insert' | 'actions' | null>(null)
+  const [convert, setConvert] = useState(false)
+  const [query, setQuery] = useState('')
   const [indicator, setIndicator] = useState<DropIndicator | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const dragCleanup = useRef<(() => void) | null>(null)
@@ -54,13 +56,13 @@ export function BlockControls({
     const close = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        setOpen(false)
+        setOpen(null)
         editor.commands.focus()
       }
     }
     const outside = (e: PointerEvent) => {
-      if (!(e.target as Element).closest('.block-actions-menu,.block-handle'))
-        setOpen(false)
+      if (!(e.target as Element).closest('.block-actions-menu,.block-gutter'))
+        setOpen(null)
     }
     document.addEventListener('keydown', close)
     document.addEventListener('pointerdown', outside)
@@ -115,28 +117,30 @@ export function BlockControls({
             )
           }}
           aria-label="Block actions"
-          aria-expanded={open}
+          aria-expanded={open === 'actions'}
           onClick={(e) => {
             if (suppressClick.current) {
               suppressClick.current = false
               return
             }
             setPosition(menuPosition(e.currentTarget.getBoundingClientRect()))
-            setOpen(!open)
+            setConvert(false)
+            setOpen(open === 'actions' ? null : 'actions')
           }}
         >
           <GripVertical size={17} />
         </button>
         <button
           aria-label="Add a block"
-          aria-expanded={open}
+          aria-expanded={open === 'insert'}
           onMouseDown={(e) => e.preventDefault()}
           onClick={(event) => {
-            editBlock(editor, 'add')
             setPosition(
               menuPosition(event.currentTarget.getBoundingClientRect()),
             )
-            setOpen(true)
+            setQuery('')
+            setConvert(false)
+            setOpen(open === 'insert' ? null : 'insert')
           }}
         >
           <Plus size={15} />
@@ -145,86 +149,96 @@ export function BlockControls({
       {open &&
         createPortal(
           <div
-            className="block-actions-menu editor-popover"
+            className="block-actions-menu editor-popover compact-block-menu"
             role="group"
-            aria-label="Current block actions"
+            aria-label={open === 'insert' ? 'Insert a block' : 'Current block actions'}
             style={position}
           >
-            <p className="eyebrow">This block</p>
-            {onPhoto && (
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false)
-                  onPhoto()
-                }}
-              >
-                Insert photo…
+            <div className="block-menu-heading">
+              <span>{open === 'insert' ? 'Add a block' : 'Block actions'}</span>
+              <button type="button" aria-label="Close block actions" onClick={() => setOpen(null)}>
+                <X size={16} />
               </button>
-            )}
-            {onVoice && (
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false)
-                  onVoice()
-                }}
-              >
-                Insert voice note…
-              </button>
-            )}
-            <label>
-              Convert to
-              <select
-                aria-label="Convert this block"
-                defaultValue=""
-                onChange={(e) => {
-                  if (e.target.value === 'image') onPhoto?.()
-                  else applyBlock(editor, e.target.value as BlockCommand)
-                  setOpen(false)
-                }}
-              >
-                <option value="" disabled>
-                  Choose a block type
-                </option>
-                {blockCommands
-                  .filter((c) => c.id !== 'divider' && c.id !== 'voice')
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
+            </div>
+            {open === 'insert' ? (
+              <>
+                <input
+                  className="block-menu-search"
+                  aria-label="Find a block"
+                  placeholder="Search blocks…"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+                <div className="block-menu-grid">
+                  {blockCommands.filter((command) =>
+                    (command.label + ' ' + command.keywords).toLowerCase().includes(query.toLowerCase()),
+                  ).map((command) => (
+                    <button
+                      type="button"
+                      key={command.id}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        setOpen(null)
+                        if (command.id === 'voice') onVoice?.()
+                        else if (command.id === 'image') onPhoto?.()
+                        else {
+                          if (block.node.type.name !== 'paragraph' || block.node.content.size)
+                            editBlock(editor, 'add')
+                          applyBlock(editor, command.id)
+                        }
+                      }}
+                    >
+                      <BlockIcon id={command.id} />
+                      <span>{command.label}</span>
+                    </button>
                   ))}
-              </select>
-            </label>
-            {(['up', 'down', 'duplicate', 'add', 'delete'] as const).map(
-              (action) => (
+                </div>
+              </>
+            ) : (
+              <>
                 <button
-                  key={action}
-                  disabled={
-                    (action === 'duplicate' && block.node.type.name === 'journalVoice') ||
-                    (action === 'up' && !block.index) ||
-                    (action === 'down' &&
-                      block.index === editor.state.doc.childCount - 1)
-                  }
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    editBlock(editor, action)
-                    setOpen(false)
-                  }}
+                  type="button"
+                  aria-expanded={convert}
+                  onClick={() => setConvert(!convert)}
                 >
-                  {
-                    {
-                      up: 'Move up',
-                      down: 'Move down',
-                      duplicate: 'Duplicate block',
-                      add: 'Add paragraph below',
-                      delete: 'Delete block',
-                    }[action]
-                  }
+                  <Type size={16} /> <span>Convert to</span> <ChevronRight size={14} />
                 </button>
-              ),
+                {convert && (
+                  <div className="block-menu-grid">
+                    {blockCommands.filter((command) =>
+                      command.id !== 'divider' && command.id !== 'image' && command.id !== 'voice',
+                    ).map((command) => (
+                      <button type="button" key={command.id}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => { applyBlock(editor, command.id); setOpen(null) }}>
+                        <BlockIcon id={command.id} /> <span>{command.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {([
+                  ['up', 'Move up', ArrowUp],
+                  ['down', 'Move down', ArrowDown],
+                  ['duplicate', 'Duplicate block', Copy],
+                  ['add', 'Add paragraph below', Plus],
+                  ['delete', 'Delete block', Trash2],
+                ] as const).map(([action, label, Icon]) => (
+                  <button
+                    type="button"
+                    key={action}
+                    disabled={
+                      (action === 'duplicate' && block.node.type.name === 'journalVoice') ||
+                      (action === 'up' && !block.index) ||
+                      (action === 'down' && block.index === editor.state.doc.childCount - 1)
+                    }
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => { editBlock(editor, action); setOpen(null) }}
+                  >
+                    <Icon size={16} /> <span>{label}</span>
+                  </button>
+                ))}
+              </>
             )}
-            <button onClick={() => setOpen(false)}>Close block actions</button>
           </div>,
           document.body,
         )}

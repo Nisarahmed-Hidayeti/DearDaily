@@ -85,7 +85,6 @@ function ValidatedRichWriter({
   const filtered = (query: string) =>
     blockCommands.filter(
       (c) =>
-        (c.id !== 'voice' || canAddVoice) &&
         (c.label + ' ' + c.keywords).toLowerCase().includes(query.toLowerCase()),
     )
   const syncSlash = (current: import('@tiptap/core').Editor) => {
@@ -110,7 +109,10 @@ function ValidatedRichWriter({
     const range = slashRef.current
     setSlash(null)
     if (id === 'voice') {
-      if (!canAddVoice) return
+      if (!canAddVoice) {
+        setError(!voice?.onUpload ? 'Sign in to a journal account to record or upload voice notes.' : voice.uploadAvailable === false ? 'Reconnect to add a voice note. Your writing is still available.' : voice.notes.length >= 3 ? 'This page already has three recordings.' : 'Finish the current recording first.')
+        return
+      }
       if (range) current.commands.deleteRange({ from: range.from, to: range.to })
       const block = currentBlock(current)
       voicePosition.current = block.from + block.node.nodeSize
@@ -357,11 +359,21 @@ function ValidatedRichWriter({
   const insertVoice = (id: string, position: number) => {
     if (editor.isDestroyed) return
     // A failed insertion never detaches or deletes an uploaded recording.
-    editor.commands.insertContentAt(
+    const inserted = editor.commands.insertContentAt(
       Math.min(position, editor.state.doc.content.size),
       { type: 'journalVoice', attrs: { noteId: id } },
       { updateSelection: false },
     )
+    if (!inserted) {
+      setError('Recording saved. Use Place in writing to insert it again.')
+      return
+    }
+    try {
+      onChange(validateDocument({ ...value, content: editor.getJSON() }))
+      setError('')
+    } catch {
+      setError('Recording saved, but placement was not confirmed. Your recording remains available.')
+    }
   }
   const textStyle = editor.getAttributes('textStyle')
   const highlight = editor.getAttributes('highlight')
@@ -523,8 +535,8 @@ function ValidatedRichWriter({
       <BlockControls
         editor={editor}
         disabled={disabled}
-        onPhoto={onUpload ? () => choose(editor, 'image') : undefined}
-        onVoice={canAddVoice ? () => choose(editor, 'voice') : undefined}
+        onPhoto={() => choose(editor, 'image')}
+        onVoice={() => choose(editor, 'voice')}
       />
       {slash && (
         <SlashMenu

@@ -1,4 +1,4 @@
-/* global process, console, window, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder */
+/* global process, console, window, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -261,8 +261,25 @@ try {
     .waitFor()
   await first.getByRole('link', { name: 'Open offline journal' }).click()
   await first.getByRole('link', { name: /Downloaded fixture/ }).waitFor()
+  await first.evaluate(async () => {
+    const previous = await caches.open('deardaily-shell-previous-fixture')
+    await previous.put(
+      '/assets/previous-release-editor.js',
+      new Response('previous editor release', {
+        headers: { 'content-type': 'text/javascript' },
+      }),
+    )
+  })
   await browser.setOffline(true)
   await first.goto(origin + '/')
+  assert.equal(
+    await first.evaluate(() =>
+      fetch('/assets/previous-release-editor.js').then((response) =>
+        response.text(),
+      ),
+    ),
+    'previous editor release',
+  )
   await first.getByLabel('Offline passphrase').fill(passphrase)
   await first.getByRole('button', { name: 'Unlock offline journal' }).click()
   await first.getByRole('link', { name: /Downloaded fixture/ }).waitFor()
@@ -383,7 +400,32 @@ try {
   })
   dropNextResponse = true
   await browser.setOffline(false)
-  await eventually(() => rows.has(offlineId), 'Offline entry did not upload')
+  await second.bringToFront()
+  if (engine === 'firefox') {
+    // Firefox does not retain this synthetic auth session across the browser
+    // restart. Reauthenticate as the same fixture account before syncing.
+    await signIn(second, email)
+    await second.getByLabel('Offline passphrase').fill(passphrase)
+    await second.getByRole('button', { name: 'Unlock offline journal' }).click()
+    await second.getByRole('link', { name: 'Open offline journal' }).click()
+    await second.getByRole('link', { name: /Offline fixture created/ }).click()
+    await second.getByRole('textbox', { name: 'Journal body' }).waitFor()
+  }
+  try {
+    await eventually(() => rows.has(offlineId), 'Offline entry did not upload')
+  } catch (error) {
+    console.error(
+      'Sync diagnostic:',
+      (await second.locator('body').innerText()).slice(-1800),
+      'navigator.onLine:',
+      await second.evaluate(() => navigator.onLine),
+      'sync status:',
+      await second.locator('[role="status"]').allTextContents(),
+      'writes:',
+      authenticatedWrites.length,
+    )
+    throw error
+  }
   await second
     .getByRole('link', { name: 'My Journal', exact: true })
     .last()

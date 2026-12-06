@@ -50,9 +50,10 @@ it('offers a voice block through the block menu and places it in the document', 
   render(<Writing />)
   await screen.findByRole('textbox', { name: 'Journal body' })
   await userEvent.click(screen.getByRole('button', { name: 'Add a block' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Insert voice note…' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Voice note' }))
   await userEvent.click(screen.getByRole('button', { name: 'Attach synthetic recording' }))
   await waitFor(() => {
+    expect(save).toHaveBeenCalled()
     const saved = save.mock.calls.at(-1)?.[0] as WritingDocument
     expect(saved.content.content?.some((node) =>
       node.type === 'journalVoice' && node.attrs?.noteId === note.id,
@@ -73,4 +74,12 @@ it('keeps a legacy recording accessible without a permanent add-audio footer', a
   expect(await screen.findByText(note.title)).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Unplaced recordings' })).toBeVisible()
   expect(screen.queryByRole('button', { name: '+ Add audio' })).toBeNull()
+})
+
+it('shows a voice-note choice for guests without attempting an upload', async () => {
+  render(<RichWriter value={documentFromText('')} onChange={vi.fn()} />)
+  await screen.findByRole('textbox', { name: 'Journal body' })
+  await userEvent.click(screen.getByRole('button', { name: 'Add a block' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Voice note' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Sign in')
 })
