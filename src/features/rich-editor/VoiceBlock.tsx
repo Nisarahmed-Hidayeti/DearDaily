@@ -6,14 +6,16 @@ import {
 } from '@tiptap/react'
 import { createContext, useContext, type ReactNode } from 'react'
 import { Mic } from 'lucide-react'
-import { VoicePlayer } from '../audio/VoiceNotes'
+import { VoiceNotes, VoicePlayer } from '../audio/VoiceNotes'
+import type { WritingDocument } from './document'
 import type { VoiceNote } from '../audio/audio'
 
 export type WritingVoice = {
   notes: VoiceNote[]
   onUpload?: (blob: Blob) => Promise<string>
   uploadAvailable?: boolean
-  onAttach?: (note: VoiceNote) => void
+  onAttach?: (note: VoiceNote, document?: WritingDocument) => void
+  attachVoice?: (note: VoiceNote, pos?: number) => void
   onRename?: (id: string, title: string) => void
   onRemove?: (id: string) => void
   renderNote?: (note: VoiceNote) => ReactNode
@@ -41,54 +43,76 @@ export function VoiceBlockCard({
       <div className="journal-voice-heading">
         <Mic size={16} aria-hidden="true" />
         <span>Voice note</span>
-        {editable && (voice.onRename || voice.onRemove || onDetach || onPlace) && (
-          <details className="journal-voice-options">
-            <summary aria-label="Voice note options">⋯</summary>
-            {voice.onRename && (
-              <label>
-                Name
-                <input
-                  value={note.title}
-                  maxLength={80}
-                  onChange={(event) => voice.onRename?.(note.id, event.target.value)}
-                />
-              </label>
-            )}
-            {onPlace && (
-              <button type="button" onClick={onPlace}>
-                Place in writing
-              </button>
-            )}
-            {onDetach && (
-              <button type="button" onClick={onDetach}>
-                Remove block only
-              </button>
-            )}
-            {voice.onRemove && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (!window.confirm('Remove this recording from your journal?')) return
-                  onDetach?.()
-                  voice.onRemove?.(note.id)
-                }}
-              >
-                Remove recording
-              </button>
-            )}
-          </details>
-        )}
+        {editable &&
+          (voice.onRename || voice.onRemove || onDetach || onPlace) && (
+            <details className="journal-voice-options">
+              <summary aria-label="Voice note options">⋯</summary>
+              {voice.onRename && (
+                <label>
+                  Name
+                  <input
+                    value={note.title}
+                    maxLength={80}
+                    onChange={(event) =>
+                      voice.onRename?.(note.id, event.target.value)
+                    }
+                  />
+                </label>
+              )}
+              {onPlace && (
+                <button type="button" onClick={onPlace}>
+                  Place in writing
+                </button>
+              )}
+              {onDetach && (
+                <button type="button" onClick={onDetach}>
+                  Remove block only
+                </button>
+              )}
+              {voice.onRemove && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        'Remove this recording from your journal?',
+                      )
+                    )
+                      return
+                    onDetach?.()
+                    voice.onRemove?.(note.id)
+                  }}
+                >
+                  Remove recording
+                </button>
+              )}
+            </details>
+          )}
       </div>
       {voice.renderNote ? voice.renderNote(note) : <VoicePlayer note={note} />}
     </div>
   )
 }
 
-function VoiceBlock({ node, editor, deleteNode }: NodeViewProps) {
+function VoiceBlock({ node, editor, deleteNode, getPos }: NodeViewProps) {
   const voice = useContext(WritingVoiceContext)
   const note = voice?.notes.find((item) => item.id === node.attrs.noteId)
   return (
-    <NodeViewWrapper className="journal-voice-block" contentEditable={false}>
+    <NodeViewWrapper
+      className="journal-voice-block"
+      contentEditable={false}
+      onClick={(event: React.MouseEvent) => {
+        if (
+          (event.target as Element).closest(
+            'button, input, audio, a, summary, label',
+          )
+        )
+          return
+        const position = getPos()
+        if (editor.isEditable && position !== undefined)
+          editor.commands.setNodeSelection(position)
+      }}
+    >
       {voice && note ? (
         <VoiceBlockCard
           note={note}
@@ -96,9 +120,30 @@ function VoiceBlock({ node, editor, deleteNode }: NodeViewProps) {
           editable={editor.isEditable && !!voice.onRemove}
           onDetach={deleteNode}
         />
+      ) : node.attrs.noteId === null && voice?.onUpload && voice.attachVoice ? (
+        <div className="inline-voice-compose">
+          <VoiceNotes
+            composerOnly
+            notes={[]}
+            disabled={
+              !editor.isEditable ||
+              voice.uploadAvailable === false ||
+              voice.notes.length >= 3
+            }
+            onUpload={voice.onUpload}
+            onCancel={deleteNode}
+            onChange={(notes) => {
+              if (notes[0]) voice.attachVoice?.(notes[0], getPos())
+            }}
+          />
+        </div>
       ) : (
         <div className="journal-voice-card">
-          <span>Voice note unavailable on this device.</span>
+          <span>
+            {node.attrs.noteId === null
+              ? 'Reconnect to record or upload audio.'
+              : 'Voice note unavailable on this device.'}
+          </span>
           {editor.isEditable && (
             <button type="button" onClick={deleteNode}>
               Remove block only

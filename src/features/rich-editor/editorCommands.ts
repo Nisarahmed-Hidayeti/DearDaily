@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core'
-import { Selection } from '@tiptap/pm/state'
+import { NodeSelection, Selection } from '@tiptap/pm/state'
 import { closeHistory } from '@tiptap/pm/history'
 export const blockCommands = [
   {
@@ -51,12 +51,6 @@ export const blockCommands = [
     keywords: 'blockquote',
   },
   {
-    id: 'divider',
-    label: 'Divider',
-    hint: 'A quiet pause',
-    keywords: 'rule line',
-  },
-  {
     id: 'image',
     label: 'Photo',
     hint: 'Upload a private image',
@@ -67,6 +61,12 @@ export const blockCommands = [
     label: 'Voice note',
     hint: 'Record or upload private audio',
     keywords: 'voice audio recording microphone sound',
+  },
+  {
+    id: 'divider',
+    label: 'Divider',
+    hint: 'A quiet pause',
+    keywords: 'rule line',
   },
   {
     id: 'code',
@@ -97,7 +97,7 @@ export function applyBlock(
 }
 export function currentBlock(editor: Editor) {
   const { $from } = editor.state.selection
-  const index = $from.index(0)
+  const index = Math.min($from.index(0), editor.state.doc.childCount - 1)
   let from = 0
   for (let i = 0; i < index; i++) from += editor.state.doc.child(i).nodeSize
   return { index, from, node: editor.state.doc.child(index) }
@@ -134,7 +134,11 @@ export function editBlock(
     )
   else tr = tr.delete(from, from + size)
   tr = tr.setSelection(
-    Selection.near(tr.doc.resolve(Math.min(target + 1, tr.doc.content.size))),
+    action !== 'delete' && action !== 'add' && node.isAtom
+      ? NodeSelection.create(tr.doc, target)
+      : Selection.near(
+          tr.doc.resolve(Math.min(target + 1, tr.doc.content.size)),
+        ),
   )
   editor.view.dispatch(closeHistory(tr).scrollIntoView())
   editor.view.focus()
@@ -143,14 +147,21 @@ export function editBlock(
 export function menuPosition(
   rect: { left: number; bottom: number; top: number },
   height = 360,
+  preferredWidth = 276,
 ) {
-  const width = Math.min(300, window.innerWidth - 24)
+  const width = Math.min(preferredWidth, window.innerWidth - 24)
+  const viewportBottom = window.visualViewport?.height ?? window.innerHeight
+  const maxHeight = Math.max(0, Math.min(height, viewportBottom - 24))
   return {
     left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
     top:
-      rect.bottom + height + 12 < window.innerHeight
+      rect.bottom + maxHeight + 20 <= viewportBottom
         ? rect.bottom + 8
-        : Math.max(12, rect.top - height - 8),
+        : Math.max(
+            12,
+            Math.min(rect.top - maxHeight - 8, viewportBottom - maxHeight - 12),
+          ),
     width,
+    maxHeight,
   }
 }

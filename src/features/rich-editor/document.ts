@@ -189,14 +189,14 @@ export function validateDocument(value: unknown): WritingDocument {
         : node.type === 'journalVoice'
           ? ['noteId']
           : node.type === 'heading'
-          ? ['level']
-          : node.type === 'orderedList'
-            ? ['start', 'type']
-            : node.type === 'taskItem'
-              ? ['checked']
-              : node.type === 'codeBlock'
-                ? ['language']
-                : []
+            ? ['level']
+            : node.type === 'orderedList'
+              ? ['start', 'type']
+              : node.type === 'taskItem'
+                ? ['checked']
+                : node.type === 'codeBlock'
+                  ? ['language']
+                  : []
     if (Object.keys(attrs).some((k) => !allowed.includes(k)))
       throw new Error('Unsupported block attributes.')
     if (
@@ -209,7 +209,11 @@ export function validateDocument(value: unknown): WritingDocument {
         !['left', 'center', 'right'].includes(attrs.align))
     )
       throw new Error('Invalid photo block.')
-    if (node.type === 'journalVoice' && !isMediaId(attrs.noteId))
+    if (
+      node.type === 'journalVoice' &&
+      attrs.noteId !== null &&
+      !isMediaId(attrs.noteId)
+    )
       throw new Error('Invalid voice note block.')
     if (node.type === 'journalImage') {
       if (++imageCount > 10)
@@ -347,7 +351,9 @@ export function publicWritingDocument(value: unknown): WritingDocument {
       ? { type: 'paragraph' }
       : {
           ...node,
-          ...(node.content ? { content: node.content.map(stripPrivateVoice) } : {}),
+          ...(node.content
+            ? { content: node.content.map(stripPrivateVoice) }
+            : {}),
         }
   return { ...document, content: stripPrivateVoice(document.content) }
 }
