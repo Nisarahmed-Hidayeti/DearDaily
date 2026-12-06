@@ -1,2 +1,9 @@
+# Public informational pages and explicitly published stories are crawlable.
+# Private app and authentication routes remain protected by server-side noindex headers.
+User-agent: OAI-SearchBot
+Allow: /
+
+# GPTBot is a separate model-training preference; no specific override is set here.
 User-agent: *
+Allow: /
 Sitemap: https://deardaily.blog/sitemap.xml

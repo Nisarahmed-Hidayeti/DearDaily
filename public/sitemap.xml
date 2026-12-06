@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://deardaily.blog/</loc></url>
+  <url><loc>https://deardaily.blog/</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://deardaily.blog/online-journal</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://deardaily.blog/journal-prompts</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://deardaily.blog/journal-entry-examples</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://deardaily.blog/guides/journaling-for-students</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://deardaily.blog/guides/gratitude-journaling</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://deardaily.blog/guides/travel-journal</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://deardaily.blog/journal-guide.html</loc><lastmod>2026-12-06</lastmod></url>
+  <url><loc>https://deardaily.blog/about.html</loc><lastmod>2026-12-06</lastmod></url>
   <url><loc>https://deardaily.blog/explore</loc></url>
   <url><loc>https://deardaily.blog/privacy</loc></url>
   <url><loc>https://deardaily.blog/terms</loc></url>
-  <url><loc>https://deardaily.blog/journal-guide.html</loc></url>
-  <url><loc>https://deardaily.blog/about.html</loc></url>
 </urlset>
