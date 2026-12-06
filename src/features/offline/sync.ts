@@ -115,6 +115,16 @@ export async function downloadJournal(
       if (!(error instanceof DeviceEntryChanged)) throw error
     }
   }
+  const mediaInUse = new Set<string>()
+  for (const { copy } of await vault.list()) {
+    for (const id of documentAssetIds(copy.draft.writing_document))
+      mediaInUse.add(id)
+    for (const note of copy.draft.voice_notes ?? []) mediaInUse.add(note.id)
+  }
+  for (const id of await vault.listMediaIds()) {
+    signal.throwIfAborted()
+    if (!mediaInUse.has(id)) await vault.removeMedia(id)
+  }
   await markDownloadComplete(vault.account, vault.vaultId)
 }
 

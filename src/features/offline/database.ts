@@ -219,6 +219,20 @@ export class OfflineJournal {
     return new Blob([bytes.subarray(newline + 1)], { type })
   }
 
+  async listMediaIds() {
+    const keys: IDBValidKey[] = await transaction('media', 'readonly', (tx) =>
+      result(tx.objectStore('media').index('account').getAllKeys(this.account)),
+    )
+    return keys.map((key) => (key as IDBValidKey[])[1] as string)
+  }
+
+  async removeMedia(id: string) {
+    await transaction(['vaults', 'media'], 'readwrite', async (tx) => {
+      await this.checkVault(tx)
+      await result(tx.objectStore('media').delete([this.account, id]))
+    })
+  }
+
   async storeMedia(id: string, blob: Blob) {
     const contents = await new Blob([blob.type + '\n', blob]).arrayBuffer()
     const encrypted = await encrypt(
