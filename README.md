@@ -1,5 +1,7 @@
 # DearDaily
 
+![DearDaily hollow purple sparkle](public/brand/deardaily-96.png)
+
 **Life happens once. Remember it forever.** DearDaily is a journal for writing privately and sharing selected stories when you choose.
 
 ## Open the website
