@@ -263,9 +263,20 @@ async function testOfflineUpdate(browser) {
     await page
       .getByRole('button', { name: 'Make my journal available offline' })
       .click()
-    await page
-      .getByText('Journal text downloaded.', { exact: false })
-      .waitFor({ timeout: 45000 })
+    try {
+      await page
+        .getByText('Journal text downloaded.', { exact: false })
+        .waitFor({ timeout: 45000 })
+    } catch (error) {
+      console.error(
+        'Offline update setup diagnostic:',
+        (await page.locator('body').innerText()).slice(-1200),
+        await page.locator('[role="alert"]').allTextContents(),
+        'navigator.onLine:',
+        await page.evaluate(() => navigator.onLine),
+      )
+      throw error
+    }
     await page.getByRole('link', { name: 'Open offline journal' }).click()
     await page.getByRole('link', { name: 'Write a page' }).click()
     await page.getByLabel('Entry title').waitFor()
@@ -449,9 +460,20 @@ try {
   await first
     .getByRole('button', { name: 'Make my journal available offline' })
     .click()
-  await first
-    .getByText('Journal text downloaded.', { exact: false })
-    .waitFor({ timeout: 45000 })
+  try {
+    await first
+      .getByText('Journal text downloaded.', { exact: false })
+      .waitFor({ timeout: 45000 })
+  } catch (error) {
+    console.error(
+      'Initial offline setup diagnostic:',
+      (await first.locator('body').innerText()).slice(-1200),
+      await first.locator('[role="alert"]').allTextContents(),
+      'navigator.onLine:',
+      await first.evaluate(() => navigator.onLine),
+    )
+    throw error
+  }
   await first.getByText(/Persistent storage was not granted/).waitFor()
   await first
     .getByRole('button', { name: 'Download photos and recordings' })
