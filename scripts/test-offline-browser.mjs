@@ -609,10 +609,96 @@ try {
     [photoId],
     'Remote deletion must remove orphaned encrypted device media',
   )
+  await second.getByRole('link', { name: 'Offline settings' }).click()
+  await second.getByRole('button', { name: 'Lock journal' }).click()
+  await second
+    .getByLabel('Offline passphrase')
+    .fill('incorrect test passphrase')
+  await second.getByRole('button', { name: 'Unlock offline journal' }).click()
+  await second.getByRole('alert').waitFor()
+  assert.equal(
+    await second.getByRole('link', { name: 'Open offline journal' }).count(),
+    0,
+    'An incorrect offline passphrase must not unlock journal content',
+  )
+  await second.getByLabel('Offline passphrase').fill(passphrase)
+  await second.getByRole('button', { name: 'Unlock offline journal' }).click()
+  await second.getByRole('link', { name: 'Open offline journal' }).waitFor()
+
+  const migrationContext = await browser.browser().newContext()
+  try {
+    const migrationPage = await migrationContext.newPage()
+    await migrationPage.route('**/assets/**', (route) => route.abort())
+    await migrationPage.goto(origin)
+    const legacyAccount = 'ff000000-0000-4000-8000-000000000001'
+    await migrationPage.evaluate(
+      ({ account }) =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open('deardaily-offline-journal', 1)
+          request.onupgradeneeded = () => {
+            const db = request.result
+            db.createObjectStore('vaults', { keyPath: 'account' })
+            db.createObjectStore('entries', {
+              keyPath: ['account', 'id'],
+            }).createIndex('account', 'account')
+          }
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => {
+            const db = request.result
+            const tx = db.transaction(['vaults', 'entries'], 'readwrite')
+            tx.objectStore('vaults').put({ account, complete: true })
+            tx.objectStore('entries').put({
+              account,
+              id: 'legacy-entry',
+              stamp: 'legacy-stamp',
+              encrypted: {},
+            })
+            tx.oncomplete = () => {
+              db.close()
+              resolve()
+            }
+            tx.onabort = () => reject(tx.error)
+          }
+        }),
+      { account: legacyAccount },
+    )
+    await migrationPage.unrouteAll()
+    await migrationPage.reload()
+    const migrated = await migrationPage.evaluate(
+      (account) =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open('deardaily-offline-journal')
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => {
+            const db = request.result
+            const tx = db.transaction(['vaults', 'entries'], 'readonly')
+            const vaultRequest = tx.objectStore('vaults').get(account)
+            const entryRequest = tx
+              .objectStore('entries')
+              .get([account, 'legacy-entry'])
+            tx.oncomplete = () => {
+              resolve({
+                version: db.version,
+                vault: vaultRequest.result,
+                entry: entryRequest.result,
+              })
+              db.close()
+            }
+            tx.onabort = () => reject(tx.error)
+          }
+        }),
+      legacyAccount,
+    )
+    assert.equal(migrated.version, 2)
+    assert.ok(migrated.vault.id, 'Migration assigns the legacy vault an id')
+    assert.equal(migrated.entry.stamp, 'legacy-stamp')
+  } finally {
+    await migrationContext.close()
+  }
   console.log(
     'PASS ' +
       engine +
-      ' offline navigation, edits, restart/unlock, encrypted storage, sync retry, cloud conflict, two-tab recovery, account switching and deletion cleanup',
+      ' offline navigation, edits, restart/unlock, encrypted storage, wrong-passphrase lockout, schema migration, sync retry, cloud conflict, two-tab recovery, account switching and deletion cleanup',
   )
 } finally {
   await browser?.close()
