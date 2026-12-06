@@ -22,8 +22,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node scripts/test-service-worker.mjs
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:offline-browser
+      - run: DEARDAILY_TEST_BROWSER=firefox npm run test:offline-browser
+      - run: DEARDAILY_TEST_BROWSER=webkit npm run test:offline-browser
       - name: Isolate CI Supabase ports and project
         id: ci_supabase
         run: node scripts/configure-ci-supabase.mjs
