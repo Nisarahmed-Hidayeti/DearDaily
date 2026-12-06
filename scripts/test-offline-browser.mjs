@@ -547,7 +547,19 @@ try {
   await signIn(second, email)
   await second.getByLabel('Offline passphrase').fill(passphrase)
   await second.getByRole('button', { name: 'Unlock offline journal' }).click()
-  await second.getByRole('link', { name: 'Open offline journal' }).click()
+  const openJournal = second.getByRole('link', {
+    name: 'Open offline journal',
+  })
+  try {
+    await openJournal.waitFor({ state: 'visible', timeout: 25000 })
+  } catch (error) {
+    console.error(
+      'Account-switch offline restore diagnostic:',
+      (await second.locator('body').innerText()).slice(-2400),
+    )
+    throw error
+  }
+  await openJournal.click()
   await second.getByRole('link', { name: 'Offline settings' }).click()
   rows.set(cleanupEntryId, {
     id: cleanupEntryId,
