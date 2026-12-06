@@ -7,8 +7,6 @@ import {
   BookOpen,
   PenLine,
   Compass,
-  PanelLeftClose,
-  PanelLeftOpen,
   ChevronUp,
   Settings,
   UserRound,
@@ -25,15 +23,6 @@ const navigation = [
   { to: '/app/write', label: 'Write', icon: PenLine },
   { to: '/explore', label: 'Explore', icon: Compass },
 ]
-export const sidebarPreferenceKey = 'deardaily.sidebar-layout'
-function savedSidebar(): 'expanded' | 'collapsed' | null {
-  try {
-    const v = localStorage.getItem(sidebarPreferenceKey)
-    return v === 'expanded' || v === 'collapsed' ? v : null
-  } catch {
-    return null
-  }
-}
 export default function Shell() {
   const { session, signOut, loading } = useAuth()
   const { pathname } = useLocation()
@@ -41,14 +30,6 @@ export default function Shell() {
     pathname === '/app/write' ||
     pathname.startsWith('/app/write/') ||
     pathname === '/dev/editor-workshop'
-  const [preference, setPreference] = useState(savedSidebar)
-  const [wasWriting, setWasWriting] = useState(writing)
-  const [expandedWhileWriting, setExpandedWhileWriting] = useState(false)
-  if (wasWriting !== writing) {
-    setWasWriting(writing)
-    setExpandedWhileWriting(false)
-  }
-  const collapsed = writing ? !expandedWhileWriting : preference === 'collapsed'
   const [previewTheme, setPreviewTheme] = useState<ThemeId>()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -59,31 +40,13 @@ export default function Shell() {
       pathname.startsWith('/u/') ||
       (pathname.startsWith('/explore/') &&
         !pathname.startsWith('/explore/samples')))
-  function toggleSidebar() {
-    if (writing) {
-      setExpandedWhileWriting(collapsed)
-      return
-    }
-    const next = collapsed ? 'expanded' : 'collapsed'
-    setPreference(next)
-    try {
-      localStorage.setItem(sidebarPreferenceKey, next)
-    } catch {
-      /* Layout still works when browser storage is unavailable. */
-    }
-  }
   useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === sidebarPreferenceKey) setPreference(savedSidebar())
-    }
     const outside = (event: PointerEvent) => {
       if (account.current && !account.current.contains(event.target as Node))
         account.current.open = false
     }
-    window.addEventListener('storage', onStorage)
     document.addEventListener('pointerdown', outside)
     return () => {
-      window.removeEventListener('storage', onStorage)
       document.removeEventListener('pointerdown', outside)
     }
   }, [])
@@ -99,7 +62,6 @@ export default function Shell() {
           to={to}
           key={to}
           aria-label={label}
-          data-tooltip={label}
           onClick={closeMenus}
         >
           <Icon size={19} aria-hidden="true" />
@@ -157,7 +119,6 @@ export default function Shell() {
   return (
     <div
       className="app-shell studio-shell"
-      data-collapsed={collapsed}
       data-writing={writing}
       data-theme={
         import.meta.env.DEV && pathname === '/dev/editor-workshop'
@@ -168,19 +129,6 @@ export default function Shell() {
       <aside className="studio-sidebar" aria-label="Workspace sidebar">
         <div className="studio-brand">
           <Logo />
-          <button
-            className="sidebar-toggle"
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!collapsed}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={toggleSidebar}
-          >
-            {collapsed ? (
-              <PanelLeftOpen size={17} />
-            ) : (
-              <PanelLeftClose size={17} />
-            )}
-          </button>
         </div>
         {primaryLinks}
         <details

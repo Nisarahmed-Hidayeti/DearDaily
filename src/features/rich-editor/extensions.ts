@@ -29,7 +29,7 @@ export function writingExtensions() {
     FontFamily,
     Highlight.configure({ multicolor: true }),
     Placeholder.configure({
-      placeholder: '',
+      placeholder: '/ for commands',
     }),
   ]
 }

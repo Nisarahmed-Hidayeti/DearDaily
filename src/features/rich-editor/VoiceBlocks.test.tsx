@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, expect, it, vi } from 'vitest'
 import { RichWriter } from './RichWriter'
 import { documentFromText, type WritingDocument } from './document'
 import type { VoiceNote } from '../audio/audio'
@@ -34,7 +34,50 @@ vi.mock('../audio/VoiceNotes', () => ({
   ),
 }))
 
-it('offers a voice block through the block menu and places it in the document', async () => {
+const originalRangeBounds = Object.getOwnPropertyDescriptor(
+  Range.prototype,
+  'getBoundingClientRect',
+)
+const originalRangeRects = Object.getOwnPropertyDescriptor(
+  Range.prototype,
+  'getClientRects',
+)
+const rangeRect = {
+  left: 30,
+  right: 30,
+  top: 100,
+  bottom: 120,
+  width: 0,
+  height: 20,
+  x: 30,
+  y: 100,
+  toJSON: () => ({}),
+}
+afterAll(() => {
+  if (originalRangeBounds)
+    Object.defineProperty(
+      Range.prototype,
+      'getBoundingClientRect',
+      originalRangeBounds,
+    )
+  else Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+  if (originalRangeRects)
+    Object.defineProperty(Range.prototype, 'getClientRects', originalRangeRects)
+  else Reflect.deleteProperty(Range.prototype, 'getClientRects')
+})
+function enableEditorGeometry() {
+  Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => rangeRect,
+  })
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    configurable: true,
+    value: () => [rangeRect],
+  })
+}
+beforeEach(enableEditorGeometry)
+
+it('offers a voice block through slash commands and places it in the document', async () => {
   const save = vi.fn()
   const upload = vi.fn(async () => note.id)
   function Writing() {
@@ -62,9 +105,13 @@ it('offers a voice block through the block menu and places it in the document', 
     )
   }
   render(<Writing />)
-  await screen.findByRole('textbox', { name: 'Journal body' })
-  await userEvent.click(screen.getByRole('button', { name: 'Add a block' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Voice note' }))
+  expect(screen.queryByRole('button', { name: 'Add a block' })).toBeNull()
+  const editor = await screen.findByRole('textbox', { name: 'Journal body' })
+  editor.focus()
+  await userEvent.keyboard('/')
+  await userEvent.click(
+    await screen.findByRole('option', { name: /Voice note Record or upload/ }),
+  )
   const composer = screen.getByRole('button', {
     name: 'Attach synthetic recording',
   })
@@ -82,7 +129,7 @@ it('offers a voice block through the block menu and places it in the document', 
             ? node.attrs?.noteId
             : node.content?.[0]?.text,
         ),
-    ).toEqual(['Before', note.id, 'After'])
+    ).toEqual([note.id, 'Before', 'After'])
     expect(document.querySelector('.journal-voice-block')).toHaveTextContent(
       note.title,
     )
@@ -109,8 +156,28 @@ it('keeps a legacy recording accessible without a permanent add-audio footer', a
 
 it('shows a voice-note choice for guests without attempting an upload', async () => {
   render(<RichWriter value={documentFromText('')} onChange={vi.fn()} />)
-  await screen.findByRole('textbox', { name: 'Journal body' })
-  await userEvent.click(screen.getByRole('button', { name: 'Add a block' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Voice note' }))
+  const editor = await screen.findByRole('textbox', { name: 'Journal body' })
+  editor.focus()
+  await userEvent.keyboard('/')
+  await userEvent.click(
+    await screen.findByRole('option', { name: /Voice note Record or upload/ }),
+  )
   expect(screen.getByRole('alert')).toHaveTextContent('Sign in')
+})
+
+it('converts the selected block from the six-dot menu without inserting a block', async () => {
+  render(
+    <RichWriter
+      value={documentFromText('First paragraph\nSecond paragraph')}
+      onChange={vi.fn()}
+    />,
+  )
+  const editor = await screen.findByRole('textbox', { name: 'Journal body' })
+  fireEvent.click(screen.getByRole('button', { name: 'Block actions' }))
+  await userEvent.click(screen.getByRole('button', { name: /Convert to/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Heading 1' }))
+  expect(editor.querySelectorAll('h1')).toHaveLength(1)
+  expect(editor.querySelector('h1')).toHaveTextContent('First paragraph')
+  expect(editor.querySelectorAll('p')).toHaveLength(1)
+  expect(editor).toHaveTextContent('Second paragraph')
 })

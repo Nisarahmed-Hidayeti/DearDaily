@@ -104,7 +104,7 @@ export function currentBlock(editor: Editor) {
 }
 export function editBlock(
   editor: Editor,
-  action: 'up' | 'down' | 'duplicate' | 'delete' | 'add',
+  action: 'up' | 'down' | 'duplicate' | 'delete',
 ) {
   const { index, from, node } = currentBlock(editor),
     size = node.nodeSize
@@ -123,9 +123,6 @@ export function editBlock(
     if (node.type.name === 'journalVoice') return false
     target = from + size
     tr = tr.insert(target, node)
-  } else if (action === 'add') {
-    target = from + size
-    tr = tr.insert(target, state.schema.nodes.paragraph.create())
   } else if (state.doc.childCount === 1)
     tr = tr.replaceWith(
       from,
@@ -134,7 +131,7 @@ export function editBlock(
     )
   else tr = tr.delete(from, from + size)
   tr = tr.setSelection(
-    action !== 'delete' && action !== 'add' && node.isAtom
+    action !== 'delete' && node.isAtom
       ? NodeSelection.create(tr.doc, target)
       : Selection.near(
           tr.doc.resolve(Math.min(target + 1, tr.doc.content.size)),
