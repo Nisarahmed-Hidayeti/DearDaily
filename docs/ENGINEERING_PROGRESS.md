@@ -1,5 +1,7 @@
 # Engineering progress
 
+The [Web 1.0 investigation](FINAL_WEB_1_0_REPORT.md) records the December 6 release decision and current acceptance gaps. Earlier checkpoints below retain their original scope.
+
 ## 01 · Production baseline (2026-11-26)
 
 - **Implemented:** Reused the loopback-only voice integration fixture in CI and extended it with edit/reopen, signed-out story snapshot, and unpublish checks. Added a read-only hosted probe. No product, schema, or production configuration changes.

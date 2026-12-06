@@ -54,7 +54,12 @@ isolated restore procedure first.
   with Storage again before it is treated as a recovery point.
 - No scheduled backup, off-device retention, or recurring restore drill has been
   established. Do not claim those protections are active.
-- The current production migration ledger is absent. Do not run `supabase db push`,
-  reset production, create a partial ledger, or mark migrations applied by hand.
-  First authenticate and link the CLI, inventory deployed objects against every
-  historical migration, and produce a reviewed reconciliation plan.
+- On December 5 the production migration ledger was reconciled and independently
+  verified at 30 tracked migrations. Review the live ledger and migration diff
+  before any further migration. Never reset production.
+- At the start of each maintenance cycle and before a high-risk production change,
+  select a coordinated window for both archives, check both checksums, reconcile
+  the database and media object sets, and copy the encrypted pair and checksums
+  to owner-controlled off-device storage. Keep the last verified pair until a
+  replacement has passed isolated checks. Verify off-device copies by checksum
+  and keep the decryption phrase separate.

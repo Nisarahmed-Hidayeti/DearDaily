@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 
 const site = new URL(process.argv[2] ?? 'https://deardaily.blog')
+const expectedRevision = process.argv[3]
+if (expectedRevision !== undefined) assert.match(expectedRevision, /^[a-f0-9]{40}$/)
 assert.equal(site.protocol, 'https:')
 assert.equal(site.href, site.origin + '/')
 const get = (path) => fetch(new URL(path, site), {
@@ -28,6 +30,11 @@ const html = await Promise.all(routes.map(async (path) => {
   console.log('PASS HTTP shell', path)
   return body
 }))
+if (expectedRevision) {
+  const revision = /<meta name="deardaily-revision" content="([a-f0-9]{40})"/.exec(html[0])?.[1]
+  assert.equal(revision, expectedRevision, 'The hosted HTML revision must match the intended commit')
+  console.log('PASS deployed revision', revision)
+}
 const assets = [...new Set([
   ...[...html[0].matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]),
   '/manifest.webmanifest', '/icons/icon-192.png', '/offline.html', '/sw.js',

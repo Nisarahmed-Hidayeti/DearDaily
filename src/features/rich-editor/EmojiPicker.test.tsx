@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { PageAppearance } from './PageAppearance'
@@ -23,14 +23,12 @@ it('offers hundreds of unique searchable icons and preserves legacy database com
   expect(publicWritingDocument(doc).icon).toBe('🐱')
   expect(() => validateDocument({ ...doc, icon: '<script>' })).toThrow()
 })
-it('searches and applies a new emoji in structured content without changing legacy column constraints', async () => {
+it('applies a new emoji in structured content without changing legacy column constraints', () => {
   const onApply = vi.fn(),
     doc = documentFromText('Original words')
   const view = render(<PageAppearance document={doc} onApply={onApply} />)
-  await userEvent.click(
-    screen.getByRole('button', { name: /Cover & page icon/ }),
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Use 🐱' }))
+  fireEvent.click(screen.getByRole('button', { name: /Cover & page icon/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Use 🐱' }))
   const saved = onApply.mock.calls[0][0]
   expect(saved.icon).toBeNull()
   expect(saved.document.icon).toBe('🐱')
@@ -72,7 +70,7 @@ it('waits for cover upload confirmation before applying a new private image', as
   expect(onApply).not.toHaveBeenCalled()
   expect(screen.getByRole('button', { name: 'Use 🐱' })).toBeDisabled()
   finish('81000000-0000-4000-8000-000000000001')
-  await screen.findByText('Upload cover from computer')
+  await waitFor(() => expect(onApply).toHaveBeenCalledOnce())
   expect(onApply).toHaveBeenCalledWith(
     expect.objectContaining({
       document: expect.objectContaining({

@@ -77,37 +77,46 @@ export function useJournalEntry(
     userId,
     loadInitially || row || importingDeviceDraft ? id : 'new',
   )
-  const [recovery, setRecovery] = useState<Recovery | null>(() => {
+  const [initialCheckpoint] = useState(() => {
     try {
-      const stored = JSON.parse(
-        localStorage.getItem(recoveryKey) ?? 'null',
-      ) as Recovery | null
-      return stored?.draft && typeof stored.draft.body === 'string'
-        ? stored
+      const value = localStorage.getItem(recoveryKey)
+      if (value === null) return null
+      const recovery = JSON.parse(value) as Recovery | null
+      return recovery?.draft && typeof recovery.draft.body === 'string'
+        ? { key: recoveryKey, value, recovery }
         : null
     } catch {
       return null
     }
   })
+  const [recovery, setRecovery] = useState(initialCheckpoint?.recovery ?? null)
   const [savedLocally, setSavedLocally] = useState(false)
-  const lastCheckpoint = useRef<{ key: string; value: string } | null>(null)
+  const lastCheckpoint = useRef<{ key: string; value: string } | null>(
+    initialCheckpoint,
+  )
   useLayoutEffect(() => {
     if (!ready || recovery) return
     let stored = false
     try {
       const previous = lastCheckpoint.current
       if (dirty) {
-        const value = JSON.stringify({ draft, version: row?.version ?? null })
-        localStorage.setItem(recoveryKey, value)
-        lastCheckpoint.current = { key: recoveryKey, value }
-        stored = true
+        const existing = localStorage.getItem(recoveryKey)
+        // Another editor can hold unsynced writing for the same entry.
+        if (
+          existing === null ||
+          (previous?.key === recoveryKey && existing === previous.value)
+        ) {
+          const value = JSON.stringify({ draft, version: row?.version ?? null })
+          localStorage.setItem(recoveryKey, value)
+          lastCheckpoint.current = { key: recoveryKey, value }
+          stored = true
+        }
       } else {
-        localStorage.removeItem(recoveryKey)
         lastCheckpoint.current = null
       }
       if (
         previous &&
-        previous.key !== recoveryKey &&
+        (!dirty || (stored && previous.key !== recoveryKey)) &&
         localStorage.getItem(previous.key) === previous.value
       )
         localStorage.removeItem(previous.key)
@@ -145,7 +154,13 @@ export function useJournalEntry(
   }, [ready, recovery, row?.version])
   const discardRecovery = () => {
     try {
-      localStorage.removeItem(recoveryKey)
+      const checkpoint = lastCheckpoint.current
+      if (
+        checkpoint &&
+        localStorage.getItem(checkpoint.key) === checkpoint.value
+      )
+        localStorage.removeItem(checkpoint.key)
+      lastCheckpoint.current = null
     } catch {
       // Storage can be disabled.
     }

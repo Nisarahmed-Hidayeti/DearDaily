@@ -1,5 +1,7 @@
 # DearDaily working development MVP — October 28, 2026
 
+The [Web 1.0 investigation](FINAL_WEB_1_0_REPORT.md) records the December 6 release decision and current acceptance gaps. Earlier checkpoints below retain their original scope.
+
 ## Result
 
 Private journaling and deliberate public publishing work locally against deardaily-dev. Public registration remains disabled. User A is signed in at /app/write with a clean editor ready for a real entry. No website deployment was performed. This is a controlled development MVP, not a production-readiness certification.
