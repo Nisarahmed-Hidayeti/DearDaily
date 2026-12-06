@@ -30,7 +30,6 @@ export function createIndexNowRequest(urls, key) {
 }
 
 export default {
-  name: 'deardaily-indexnow',
   onSuccess: async ({ utils, constants }) => {
     if (process.env.CONTEXT !== 'production') return
     let changed = []

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import { createIndexNowRequest, publicUrlsForChangedFiles } from '../netlify/plugins/indexnow/index.mjs'
+import indexNowPlugin, { createIndexNowRequest, publicUrlsForChangedFiles } from '../netlify/plugins/indexnow/index.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (file) => readFile(path.join(root, file), 'utf8')
@@ -58,6 +58,8 @@ assert.deepEqual(publicUrlsForChangedFiles([
   'public/account.html',
 ]), ['https://deardaily.blog/journal-prompts'])
 assert.deepEqual(createIndexNowRequest([], 'unused'), null)
+assert.equal(Object.hasOwn(indexNowPlugin, 'name'), false, 'Netlify plugin lifecycle object must only contain recognized event hooks')
+assert.equal(typeof indexNowPlugin.onSuccess, 'function')
 assert.ok((await read('public/72c2c1639547f56bd8ff3904172066e7.txt')).includes('72c2c1639547f56bd8ff3904172066e7'))
 const headers = await read('netlify.toml')
 for (const route of ['/app/*', '/auth/*', '/account/*', '/dev/*']) assert.ok(headers.includes(`for = "${route}"`), `missing privacy headers for ${route}`)
