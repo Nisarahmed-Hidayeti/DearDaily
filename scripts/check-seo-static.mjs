@@ -44,10 +44,11 @@ for (const [file, canonical, expectedTitle] of pages) {
 
 const html = await read('index.html')
 assert.match(html, /property="og:image"\s+content="https:\/\/deardaily\.blog\/social\/deardaily-social-1200x630\.png"/s)
+assert.match(html, /sizes="96x96" href="\/brand\/deardaily-96\.png"/)
 const graph = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1]
 assert.ok(graph, 'homepage structured data missing')
 assert.deepEqual(JSON.parse(graph)['@graph'].map((item) => item['@type']), ['Organization', 'WebSite', 'WebApplication'])
-for (const [file, size] of [['public/icons/icon-192.png', '192 x 192'], ['public/icons/icon-512.png', '512 x 512']]) {
+for (const [file, size] of [['public/brand/deardaily-48.png', '48 x 48'], ['public/brand/deardaily-96.png', '96 x 96'], ['public/icons/icon-192.png', '192 x 192'], ['public/icons/icon-512.png', '512 x 512']]) {
   const header = (await readFile(path.join(root, file))).subarray(0, 24).toString('hex')
   assert.ok(header.startsWith('89504e470d0a1a0a'), `${file} must be PNG`)
   const dimensions = `${parseInt(header.slice(32, 40), 16)} x ${parseInt(header.slice(40, 48), 16)}`
