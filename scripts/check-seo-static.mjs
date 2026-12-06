@@ -71,7 +71,7 @@ assert.ok((await read('public/72c2c1639547f56bd8ff3904172066e7.txt')).includes('
 const headers = await read('netlify.toml')
 for (const route of ['/app/*', '/auth/*', '/account/*', '/dev/*']) assert.ok(headers.includes(`for = "${route}"`), `missing privacy headers for ${route}`)
 assert.doesNotMatch(headers, /from = "\/\*"\s+to = "\/index\.html"/, 'unknown paths must not fall through to the SPA')
-for (const route of ['/explore/*', '/u/*', '/account/*', '/app/*', '/auth/*']) assert.match(headers, new RegExp(`from = "${route.replaceAll('*', '\\*')}"[\\s\\S]*?to = "/index.html"`), `missing SPA route ${route}`)
+for (const route of ['/explore/*', '/u/*', '/account/*', '/app/*', '/auth/*']) assert.match(headers, new RegExp(`from = "${route.replaceAll('*', '\\*')}"[\\s\\S]*?to = "/app-shell.html"`), `missing SPA route ${route}`)
 const notFound = await read('public/404.html')
 assert.match(notFound, /name="robots" content="noindex, follow"/)
 assert.match(notFound, /<title>Page not found \| DearDaily<\/title>/)

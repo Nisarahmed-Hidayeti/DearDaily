@@ -120,11 +120,15 @@ function GuestHome() {
       <HomeSanctuary memories={drafts} total={drafts.length} words={words} />
       <DeviceJournal drafts={drafts} />
       <p className="home-local-note">
+        Write your thoughts, preserve your memories and discover meaningful stories.
+        Start your free online journal without creating an account.
+      </p>
+      <p className="home-local-note">
         Private by default · Saved only in this browser ·{' '}
         <Link to="/app/journal">Your device journal</Link> ·{' '}
         <Link to="/auth/sign-in">Sign in</Link>
         {' · '}
-        <a href="/about.html">About DearDaily</a>
+        <a href="/online-journal">Online journal</a> · <Link to="/explore">Explore stories</Link> · <a href="/about.html">About DearDaily</a>
         {' · '}
         <a href="/journal-guide.html">Journaling guide</a>
         {' · '}

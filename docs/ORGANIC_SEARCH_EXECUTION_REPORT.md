@@ -93,3 +93,33 @@ Competitor product positioning checked against their own websites: [Day One](htt
 - Passed: production deploy published commit `b4d49f5` on 6 December 2026. Netlify processed 41 redirect rules and 13 header rules; its deploy summary reports the IndexNow plugin ran successfully. This confirms the notification hook executed, not that any search engine indexed the URLs.
 - Passed: production HTTP checks confirmed public pages and resources return 200, all four aliases return the expected 301, unknown paths return a real 404, private/account/auth/moderation/development/sample routes retain `noindex`, `www` redirects to the apex domain, the sitemap contains 12 public URLs and no private paths, crawler directives include OAI-SearchBot, favicon/icon/social assets have expected MIME types, and the logo/social assets match repository files byte-for-byte. Browser-rendered Privacy and Terms pages also expose unique title, description, canonical and visible H1.
 - Production indexing and webmaster query metrics remain unverified without authorized Search Console/Bing access.
+
+## Homepage follow-up
+
+PRs #197 and #198 were already merged when this follow-up began. Production served
+the #197 merge, with the public homepage description available in a noscript
+element and the homepage canonical repeated in initial SPA responses. These
+observations identify technical differences between Home and About. Google's
+reason for selecting About remains unverified.
+
+The follow-up gives Home a visible, public HTML preview and a matching guest
+heading and description in the interactive app. Other routes use a separate
+shell without the homepage canonical. About remains independently indexable.
+The deployment does not include personal content in generated HTML.
+
+Record the supplied mobile screenshots as a user observation: spelling
+suggestions, unrelated AI associations, About as the landing URL, domain as
+site name, and the official favicon appearing. Record future observations with
+query, device, locale, region, and date. At 7, 30, 60 and 90 days, compare branded
+impressions, clicks, average position and landing URL using Search Console.
+The baseline metrics and Google-selected canonicals remain unavailable until
+an owner grants access. Prefer granting Search Console property access to an
+authorized account. If the owner needs to verify the property first, select
+Domain in Search Console, copy the generated TXT value, add it at the apex
+without replacing existing records, and verify after DNS propagation.
+
+Google's site-name and generative AI documentation recommends consistent
+homepage naming, crawlable content and standard search eligibility. No special
+AI markup or autocomplete configuration is required. Existing launch materials
+are for owner review. Prioritize a hands-on demo and independent reviews from
+relevant journaling and software communities over broad directory submissions.
