@@ -1,0 +1,430 @@
+/* global process, console, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder */
+import assert from 'node:assert/strict'
+import { spawn, spawnSync } from 'node:child_process'
+import { createServer } from 'node:http'
+import { mkdtemp, rm, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+
+const origin = 'http://127.0.0.1:4173'
+const account = 'aa000000-0000-4000-8000-000000000001'
+const entryId = 'bb000000-0000-4000-8000-000000000001'
+const photoId = 'cc000000-0000-4000-8000-000000000001'
+const photo = Buffer.from(
+  'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==',
+  'base64',
+)
+const email = 'offline-fixture@example.test'
+const password = 'synthetic-password-only'
+const passphrase = 'synthetic trail aubergine window'
+const token = 'synthetic-fixture-access-token'
+const otherEmail = 'other-fixture@example.test'
+const otherToken = 'other-fixture-access-token'
+const otherAccount = 'aa000000-0000-4000-8000-000000000002'
+const user = (id = account, address = email) => ({
+  id,
+  email: address,
+  aud: 'authenticated',
+  role: 'authenticated',
+  app_metadata: { provider: 'email' },
+  user_metadata: {},
+  created_at: '2026-01-01T00:00:00Z',
+})
+const rows = new Map([
+  [
+    entryId,
+    {
+      id: entryId,
+      user_id: account,
+      title: 'Downloaded fixture',
+      body: 'Original cloud writing',
+      mood: 'Calm',
+      tags: [],
+      category: 'Personal',
+      entry_date: '2026-01-01',
+      status: 'saved',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      writing_document: {
+        version: 1,
+        page: { cover: 'upload', assetId: photoId, position: 50 },
+        content: {
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'Original cloud writing' }],
+            },
+          ],
+        },
+      },
+      cover_preset: null,
+      page_icon: null,
+    },
+  ],
+])
+const authenticatedWrites = []
+let dropNextResponse = false
+
+const backend = createServer(async (request, response) => {
+  response.setHeader('access-control-allow-origin', origin)
+  response.setHeader(
+    'access-control-allow-headers',
+    'authorization, apikey, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer, range',
+  )
+  response.setHeader(
+    'access-control-allow-methods',
+    'GET, POST, PATCH, OPTIONS',
+  )
+  const send = (status, data) =>
+    response
+      .writeHead(status, { 'content-type': 'application/json' })
+      .end(JSON.stringify(data))
+  if (request.method === 'OPTIONS') return send(200, {})
+  const uri = new URL(request.url, 'http://127.0.0.1:54321')
+  const body = await Array.fromAsync(request)
+  const json = body.length ? JSON.parse(Buffer.concat(body)) : null
+  const bearer = request.headers.authorization
+  const identity =
+    bearer === 'Bearer ' + token
+      ? user()
+      : bearer === 'Bearer ' + otherToken
+        ? user(otherAccount, otherEmail)
+        : undefined
+
+  if (uri.pathname === '/auth/v1/token') {
+    if (
+      uri.searchParams.get('grant_type') !== 'password' ||
+      json?.password !== password ||
+      ![email, otherEmail].includes(json?.email)
+    )
+      return send(400, { code: 'invalid_credentials' })
+    const second = json.email === otherEmail
+    return send(200, {
+      access_token: second ? otherToken : token,
+      refresh_token: 'unused-synthetic-refresh',
+      expires_in: 3600,
+      token_type: 'bearer',
+      user: second ? user(otherAccount, otherEmail) : user(),
+    })
+  }
+  if (uri.pathname === '/synthetic-private-photo') {
+    return response.writeHead(200, { 'content-type': 'image/webp' }).end(photo)
+  }
+  if (
+    uri.pathname === '/functions/v1/media-gateway' &&
+    identity?.id === account &&
+    json?.id === photoId
+  ) {
+    return send(200, { url: 'http://127.0.0.1:54321/synthetic-private-photo' })
+  }
+  if (!identity)
+    return send(401, { message: 'Synthetic fixture authorization required' })
+  if (uri.pathname === '/auth/v1/user') return send(200, { user: identity })
+  if (uri.pathname !== '/rest/v1/journal_entries') return send(200, [])
+  const value = (key) => uri.searchParams.get(key)?.slice(3)
+  const id = value('id')
+  const version = value('version')
+  const owner = value('user_id')
+  const matches = [...rows.values()].filter(
+    (row) =>
+      row.user_id === identity.id &&
+      (!owner || owner === identity.id) &&
+      (!id ||
+        (uri.searchParams.get('id').startsWith('gt.')
+          ? row.id > id
+          : id === row.id)) &&
+      (!version || Number(version) === row.version),
+  )
+
+  if (request.method === 'GET') {
+    if (!request.headers.accept?.includes('object+json'))
+      return send(200, matches)
+    return matches.length
+      ? send(200, matches[0])
+      : send(406, { code: 'PGRST116' })
+  }
+  if (request.method === 'POST') {
+    if (json.user_id !== identity.id) return send(403, {})
+    if (rows.has(json.id)) return send(409, { code: '23505' })
+  } else if (request.method === 'PATCH' && !matches.length)
+    return send(406, { code: 'PGRST116' })
+  const updated =
+    request.method === 'POST'
+      ? {
+          ...json,
+          version: 1,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }
+      : {
+          ...matches[0],
+          ...json,
+          version: matches[0].version + 1,
+          updated_at: new Date().toISOString(),
+        }
+  rows.set(updated.id, updated)
+  authenticatedWrites.push([identity.id, updated.id, updated.version])
+  if (dropNextResponse) {
+    dropNextResponse = false
+    return response.destroy()
+  }
+  return send(200, updated)
+})
+
+async function eventually(condition, message, limit = 25000) {
+  for (const deadline = Date.now() + limit; Date.now() < deadline;) {
+    if (await condition()) return
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+  throw new Error(message)
+}
+
+async function signIn(page, address) {
+  await page.goto(origin + '/auth/sign-in?next=/app/settings')
+  await page.getByLabel('Email address').fill(address)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.waitForURL('**/app/settings')
+}
+
+const build = spawnSync('npm', ['run', 'build'], {
+  stdio: 'inherit',
+  env: {
+    ...process.env,
+    VITE_ENABLE_OFFLINE_JOURNAL: 'true',
+    VITE_ENABLE_JOURNALS: 'true',
+    VITE_ENABLE_RICH_EDITOR: 'true',
+    VITE_ENABLE_MEDIA: 'true',
+    VITE_ALLOW_SIGNUP: 'false',
+    VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
+    VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_syntheticfixturekey',
+    VITE_TURNSTILE_SITE_KEY: '',
+  },
+})
+assert.equal(build.status, 0, 'Offline browser fixture build failed')
+
+const profile = await mkdtemp(join(tmpdir(), 'deardaily-offline-fixture-'))
+let browser
+let preview
+try {
+  const html = await readFile('dist/index.html', 'utf8')
+  assert.ok(html.includes('/assets/'), 'Build the production fixture first')
+  await new Promise((resolve, reject) => {
+    backend.once('error', reject)
+    backend.listen(54321, '127.0.0.1', resolve)
+  })
+  preview = spawn(
+    'node',
+    [
+      'node_modules/vite/bin/vite.js',
+      'preview',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      '4173',
+      '--strictPort',
+    ],
+    { stdio: 'inherit' },
+  )
+  await eventually(
+    async () =>
+      fetch(origin)
+        .then((res) => res.ok)
+        .catch(() => false),
+    'Fixture preview never started',
+  )
+
+  browser = await chromium.launchPersistentContext(profile, { headless: true })
+  const first = browser.pages()[0] ?? (await browser.newPage())
+  await signIn(first, email)
+  await first.evaluate(() => navigator.serviceWorker.ready)
+  await first.getByLabel('Offline passphrase').fill(passphrase)
+  await first
+    .getByRole('button', { name: 'Make my journal available offline' })
+    .click()
+  await first
+    .getByText('Journal text downloaded.', { exact: false })
+    .waitFor({ timeout: 45000 })
+  await first
+    .getByRole('button', { name: 'Download photos and recordings' })
+    .click()
+  await first
+    .getByText('Downloaded photos and recordings are available offline.')
+    .waitFor()
+  await first.getByRole('link', { name: 'Open offline journal' }).click()
+  await first.getByRole('link', { name: /Downloaded fixture/ }).waitFor()
+  await browser.setOffline(true)
+  await first.goto(origin + '/')
+  await first.getByLabel('Offline passphrase').fill(passphrase)
+  await first.getByRole('button', { name: 'Unlock offline journal' }).click()
+  await first.getByRole('link', { name: /Downloaded fixture/ }).waitFor()
+  await first.getByRole('link', { name: /Downloaded fixture/ }).click()
+  await first.locator('.writer-cover img[src^="blob:"]').waitFor()
+  const body = first.getByRole('textbox', { name: 'Journal body' })
+  await body.fill('Downloaded fixture edited offline')
+  await first
+    .locator('[data-unsaved-writing="false"]')
+    .waitFor({ state: 'visible' })
+  await first
+    .getByRole('link', { name: 'My Journal', exact: true })
+    .last()
+    .click()
+  await first.getByRole('link', { name: 'Write a page' }).click()
+  await first.getByLabel('Entry title').fill('Offline fixture created')
+  await body.fill('Private encrypted body 🪶')
+  await first.getByRole('button', { name: /Cover & page icon/ }).click()
+  await first.getByRole('button', { name: 'Use 🐱', exact: true }).click()
+  await first.getByRole('button', { name: 'Close dialog' }).click()
+  await first.waitForURL(/\/app\/write\/[0-9a-f-]{36}$/)
+  await first
+    .locator('[data-unsaved-writing="false"]')
+    .waitFor({ state: 'visible' })
+  const createdUrl = first.url()
+  const offlineId = createdUrl.split('/').at(-1)
+  assert.equal(rows.has(offlineId), false)
+
+  const privatePlaintext = await first.evaluate(async () => {
+    const records = await new Promise((resolve, reject) => {
+      const open = indexedDB.open('deardaily-offline-journal')
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        const db = open.result
+        const read = db
+          .transaction(['entries', 'vaults'])
+          .objectStore('entries')
+          .getAll()
+        read.onsuccess = () => {
+          db.close()
+          resolve(read.result)
+        }
+        read.onerror = () => reject(read.error)
+      }
+    })
+    const cacheUrls = (
+      await Promise.all(
+        (await caches.keys()).map(async (key) =>
+          (await (await caches.open(key)).keys()).map((request) => request.url),
+        ),
+      )
+    ).flat()
+    return {
+      records: records.length,
+      plaintext:
+        records.some(
+          ({ encrypted }) =>
+            new TextDecoder()
+              .decode(encrypted.ciphertext)
+              .includes('Private encrypted body') ||
+            JSON.stringify(encrypted).includes('Private encrypted body'),
+        ) ||
+        JSON.stringify(records).includes('Private encrypted body') ||
+        JSON.stringify(localStorage).includes('Private encrypted body'),
+      privateCache: cacheUrls.some((url) =>
+        /54321|\/auth\/|\/rest\/|\/app\/write/.test(url),
+      ),
+    }
+  })
+  assert.equal(privatePlaintext.records, 2)
+  assert.equal(privatePlaintext.plaintext, false)
+  assert.equal(privatePlaintext.privateCache, false)
+  await first
+    .getByRole('link', { name: 'My Journal', exact: true })
+    .last()
+    .click()
+  await first.getByRole('link', { name: 'Offline settings' }).click()
+  const download = first.waitForEvent('download')
+  await first
+    .getByRole('button', { name: 'Export downloaded writing (JSON)' })
+    .click()
+  const saved = await download
+  const exported = JSON.parse(await readFile(await saved.path(), 'utf8'))
+  assert.equal(exported.includes_media, false)
+  assert.ok(
+    exported.entries.some(
+      ({ draft }) => draft.body === 'Private encrypted body 🪶',
+    ),
+  )
+  await browser.close()
+
+  browser = await chromium.launchPersistentContext(profile, { headless: true })
+  await browser.setOffline(true)
+  const second = browser.pages()[0] ?? (await browser.newPage())
+  await second.goto(createdUrl)
+  await second
+    .getByLabel('Offline passphrase')
+    .fill('synthetic incorrect passphrase')
+  await second.getByRole('button', { name: 'Unlock offline journal' }).click()
+  await second
+    .getByText('Could not open or update the offline journal.', {
+      exact: false,
+    })
+    .waitFor()
+  await second.getByLabel('Offline passphrase').fill(passphrase)
+  await second.getByRole('button', { name: 'Unlock offline journal' }).click()
+  const reopened = second.getByRole('textbox', { name: 'Journal body' })
+  await reopened.waitFor()
+  assert.equal(await reopened.innerText(), 'Private encrypted body 🪶')
+  await second.getByRole('button', { name: '🐱 Cover & page icon' }).waitFor()
+
+  rows.set(entryId, {
+    ...rows.get(entryId),
+    body: 'Concurrent cloud revision',
+    version: 2,
+  })
+  dropNextResponse = true
+  await browser.setOffline(false)
+  await eventually(() => rows.has(offlineId), 'Offline entry did not upload')
+  await second
+    .getByRole('link', { name: 'My Journal', exact: true })
+    .last()
+    .click()
+  const downloaded = second.getByRole('link', { name: /Downloaded fixture/ })
+  await downloaded
+    .getByText('Review conflicting versions')
+    .waitFor({ timeout: 30000 })
+  await downloaded.click()
+  await second
+    .getByText('The cloud entry changed while you were editing.', {
+      exact: false,
+    })
+    .waitFor()
+  assert.equal(await reopened.innerText(), 'Downloaded fixture edited offline')
+  assert.equal(rows.get(entryId).body, 'Concurrent cloud revision')
+  await second.getByText('Read the cloud version', { exact: true }).click()
+  await second.getByText('Concurrent cloud revision', { exact: true }).waitFor()
+
+  await second
+    .getByRole('link', { name: 'My Journal', exact: true })
+    .last()
+    .click()
+  await eventually(
+    async () =>
+      (await second.getByRole('status').allTextContents()).some((text) =>
+        text.includes('1 change to sync'),
+      ),
+    'Accepted save was not acknowledged after retry',
+  )
+  assert.equal(
+    authenticatedWrites.filter(([, id]) => id === offlineId).length,
+    1,
+  )
+  assert.equal(rows.size, 2)
+  await signIn(second, otherEmail)
+  assert.equal(
+    await second
+      .getByRole('button', { name: 'Unlock offline journal' })
+      .count(),
+    0,
+  )
+  console.log(
+    'PASS Chromium offline navigation, edits, restart/unlock, encryption boundary, reconnect, idempotent retry, conflict and account switching',
+  )
+} finally {
+  await browser?.close()
+  preview?.kill()
+  backend.close()
+  await rm(profile, { recursive: true, force: true })
+}

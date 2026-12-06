@@ -1,3 +1,4 @@
+import { useOfflineMedia } from '../offline/OfflineMedia'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { authConfig } from '../../lib/supabase/client'
@@ -15,6 +16,7 @@ export function MediaImage({
   position?: number
   fallback?: React.ReactNode
 }) {
+  const offline = useOfflineMedia(assetId)
   const { client, session } = useAuth(),
     who = session?.user.id
   const [loaded, setLoaded] = useState<{
@@ -26,7 +28,7 @@ export function MediaImage({
     [retry, setRetry] = useState(0)
   useEffect(() => {
     let active = true
-    if (!assetId || !client || !who || !mediaEnabled) return
+    if (offline.local || !assetId || !client || !who || !mediaEnabled) return
     void privatePhotoUrl(client, assetId)
       .then((url) => {
         if (active) {
@@ -40,7 +42,26 @@ export function MediaImage({
     return () => {
       active = false
     }
-  }, [assetId, client, who, retry])
+  }, [assetId, client, who, retry, offline.local])
+  if (offline.local)
+    return offline.url ? (
+      <img
+        src={offline.url}
+        alt={alt}
+        loading="lazy"
+        style={
+          position === undefined
+            ? undefined
+            : { objectPosition: `50% ${position}%` }
+        }
+      />
+    ) : (
+      <>
+        {fallback ?? (
+          <span className="media-placeholder">Photo unavailable offline.</span>
+        )}
+      </>
+    )
   const source =
     isMediaId(publicId) && mediaEnabled && authConfig
       ? `${authConfig.url}/functions/v1/media-gateway?public=${publicId}`

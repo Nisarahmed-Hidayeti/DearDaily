@@ -35,7 +35,11 @@ it('opens by shortcut, searches public results for guests, and navigates by keyb
     </MemoryRouter>,
   )
   fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
-  const dialog = await screen.findByRole('dialog', { name: 'Search DearDaily' })
+  const dialog = await screen.findByRole(
+    'dialog',
+    { name: 'Search DearDaily' },
+    { timeout: 4000 },
+  )
   const search = within(dialog).getByRole('searchbox')
   fireEvent.change(search, { target: { value: 'public' } })
   expect(

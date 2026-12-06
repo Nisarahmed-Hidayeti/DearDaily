@@ -1,3 +1,4 @@
+import { useOffline } from '../offline/OfflineProvider'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowRight, BookOpen } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -16,6 +17,11 @@ import { PageCover } from '../rich-editor/PageCover'
 import { entryIcon } from '../rich-editor/emojis'
 import { HomeSanctuary } from './HomeSanctuary'
 
+const OfflineDashboard = lazy(() =>
+  import('../offline/OfflinePages').then((module) => ({
+    default: module.OfflineDashboard,
+  })),
+)
 const CloudDashboard = lazy(() => import('./CloudDashboard'))
 
 function DeviceJournal({
@@ -162,6 +168,11 @@ function DeviceJournalPage() {
 
 export default function Dashboard({ library = false }: { library?: boolean }) {
   const { session, loading } = useAuth()
+  const offline = useOffline()
+  if (offline?.localMode && !offline.ready)
+    return <LoadingState>Opening your offline journal…</LoadingState>
+  if (offline?.localMode && offline.device)
+    return <OfflineDashboard key={offline.device.account} library={library} />
   if (loading) return <LoadingState>Restoring your account…</LoadingState>
   if (session && !journalEnabled) return <CloudUnavailable />
   if (session)

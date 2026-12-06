@@ -1,3 +1,4 @@
+import { OfflineAccess } from '../offline/OfflineAccess'
 import { useAppearance } from '../appearance/AppearanceProvider'
 import { MediaMaintenance } from '../media/MediaMaintenance'
 import { StorageUsage } from './StorageUsage'
@@ -37,6 +38,7 @@ export default function Settings() {
       <p className="page-subtitle">
         A familiar space, in the colors that feel like you.
       </p>
+      <OfflineAccess />
       <section
         className="appearance-section"
         aria-labelledby="appearance-title"

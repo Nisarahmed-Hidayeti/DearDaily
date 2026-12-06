@@ -1,13 +1,24 @@
+import { createHash } from 'node:crypto'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vitest/config'
 const deployRevision =
   process.env.NETLIFY === 'true' ? process.env.COMMIT_REF : undefined
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    {
+      name: 'deardaily-offline-shell',
+      apply: 'build',
+      async closeBundle() {
+        if (loadEnv(mode, process.cwd()).VITE_ENABLE_OFFLINE_JOURNAL === 'true')
+          await buildOfflineShell()
+      },
+    },
     {
       name: 'deardaily-deploy-revision',
       transformIndexHtml() {
@@ -37,4 +48,41 @@ export default defineConfig({
     css: false,
     maxWorkers: 4,
   },
-})
+}))
+
+async function buildOfflineShell() {
+  const index = await readFile('dist/index.html', 'utf8')
+  const shell = index.replace(
+    '</head>',
+    '<meta name="deardaily-offline-shell" content="true"></head>',
+  )
+  const assets = (await readdir('dist/assets')).filter((name) =>
+    /\.(?:js|css|woff2?)$/.test(name),
+  )
+  const thumbnails = (await readdir('dist/covers')).filter((name) =>
+    name.endsWith('-thumb.jpg'),
+  )
+  const manifest = [
+    '/offline-app.html',
+    '/offline.html',
+    '/icons/icon-192.png',
+    '/favicon.svg',
+    ...assets.sort().map((name) => '/assets/' + name),
+    ...thumbnails.sort().map((name) => '/covers/' + name),
+  ]
+  const hash = createHash('sha256')
+    .update(shell)
+    .update(JSON.stringify(manifest))
+  for (const path of manifest.slice(1))
+    hash.update(await readFile('dist' + path))
+  const version = hash.digest('hex').slice(0, 24)
+  const worker = await readFile('dist/sw.js', 'utf8')
+  await writeFile('dist/offline-app.html', shell)
+  await writeFile(
+    'dist/sw.js',
+    worker.replace(
+      'const shellRelease = null',
+      'const shellRelease = ' + JSON.stringify({ version, assets: manifest }),
+    ),
+  )
+}
