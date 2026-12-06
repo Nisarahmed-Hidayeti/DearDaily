@@ -1,4 +1,4 @@
-/* global process, console, window, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response */
+/* global process, console, window, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response, Event */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -14,6 +14,8 @@ const origin = 'http://127.0.0.1:4173'
 const account = 'aa000000-0000-4000-8000-000000000001'
 const entryId = 'bb000000-0000-4000-8000-000000000001'
 const photoId = 'cc000000-0000-4000-8000-000000000001'
+const cleanupEntryId = 'dd000000-0000-4000-8000-000000000001'
+const cleanupPhotoId = 'ee000000-0000-4000-8000-000000000001'
 const photo = Buffer.from(
   'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==',
   'base64',
@@ -119,7 +121,7 @@ const backend = createServer(async (request, response) => {
   if (
     uri.pathname === '/functions/v1/media-gateway' &&
     identity?.id === account &&
-    json?.id === photoId
+    [photoId, cleanupPhotoId].includes(json?.id)
   ) {
     return send(200, { url: 'http://127.0.0.1:54321/synthetic-private-photo' })
   }
@@ -369,6 +371,15 @@ try {
       ({ draft }) => draft.body === 'Private encrypted body 🪶',
     ),
   )
+  const authKeys = await first.evaluate(() =>
+    Object.keys(localStorage).filter((key) => key.endsWith('-auth-token')),
+  )
+  assert.ok(authKeys.length, 'Synthetic authenticated session was persisted')
+  // Simulate an expired/revoked live session without touching the offline vault.
+  await first.evaluate(
+    (keys) => keys.forEach((key) => localStorage.removeItem(key)),
+    authKeys,
+  )
   await browser.close()
 
   browser = await browserType.launchPersistentContext(profile, {
@@ -396,23 +407,42 @@ try {
   rows.set(entryId, {
     ...rows.get(entryId),
     body: 'Concurrent cloud revision',
+    writing_document: {
+      ...rows.get(entryId).writing_document,
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'Concurrent cloud revision' }],
+          },
+        ],
+      },
+    },
     version: 2,
   })
   dropNextResponse = true
   await browser.setOffline(false)
   await second.bringToFront()
-  if (engine === 'firefox') {
-    // Firefox does not retain this synthetic auth session across the browser
-    // restart. Reauthenticate as the same fixture account before syncing.
-    await signIn(second, email)
-    await second.getByLabel('Offline passphrase').fill(passphrase)
-    await second.getByRole('button', { name: 'Unlock offline journal' }).click()
-    await second.getByRole('link', { name: 'Open offline journal' }).click()
-    await second.getByRole('link', { name: /Offline fixture created/ }).click()
-    await second.getByRole('textbox', { name: 'Journal body' }).waitFor()
-  }
+  await second.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const signInLink = second.getByRole('link', {
+    name: 'Sign in to sync this page',
+  })
+  await signInLink.waitFor()
+  await signInLink.click()
+  await second.getByLabel('Email address').fill(email)
+  await second.getByLabel('Password', { exact: true }).fill(password)
+  await second.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await second.waitForURL('**/app/settings')
+  await second.getByRole('link', { name: 'Open offline journal' }).click()
+  await second.getByRole('link', { name: /Offline fixture created/ }).click()
+  await second.getByRole('textbox', { name: 'Journal body' }).waitFor()
   try {
-    await eventually(() => rows.has(offlineId), 'Offline entry did not upload')
+    await eventually(
+      () => rows.has(offlineId),
+      'Offline entry did not upload',
+      25_000,
+    )
   } catch (error) {
     console.error(
       'Sync diagnostic:',
@@ -444,18 +474,19 @@ try {
   assert.equal(rows.get(entryId).body, 'Concurrent cloud revision')
   await second.getByText('Read the cloud version', { exact: true }).click()
   await second.getByText('Concurrent cloud revision', { exact: true }).waitFor()
+  second.once('dialog', (dialog) => dialog.accept())
+  await second
+    .getByRole('button', { name: 'Use cloud version on this device' })
+    .click()
+  await eventually(
+    async () => (await reopened.innerText()) === 'Concurrent cloud revision',
+    'The chosen cloud version did not replace the local entry',
+  )
 
   await second
     .getByRole('link', { name: 'My Journal', exact: true })
     .last()
     .click()
-  await eventually(
-    async () =>
-      (await second.getByRole('status').allTextContents()).some((text) =>
-        text.includes('1 change to sync'),
-      ),
-    'Accepted save was not acknowledged after retry',
-  )
   assert.equal(
     authenticatedWrites.filter(([, id]) => id === offlineId).length,
     1,
@@ -497,10 +528,91 @@ try {
       .count(),
     0,
   )
+  await signIn(second, email)
+  await second.getByLabel('Offline passphrase').fill(passphrase)
+  await second.getByRole('button', { name: 'Unlock offline journal' }).click()
+  await second.getByRole('link', { name: 'Open offline journal' }).click()
+  await second.getByRole('link', { name: 'Offline settings' }).click()
+  rows.set(cleanupEntryId, {
+    id: cleanupEntryId,
+    user_id: account,
+    title: 'Media cleanup fixture',
+    body: 'A separate attachment tests deletion cleanup.',
+    mood: 'Calm',
+    tags: [],
+    category: 'Personal',
+    entry_date: '2026-01-02',
+    status: 'saved',
+    version: 1,
+    created_at: '2026-01-02T00:00:00Z',
+    updated_at: '2026-01-02T00:00:00Z',
+    writing_document: {
+      version: 1,
+      page: { cover: 'upload', assetId: cleanupPhotoId, position: 50 },
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'A separate attachment tests deletion cleanup.',
+              },
+            ],
+          },
+        ],
+      },
+    },
+    cover_preset: null,
+    page_icon: null,
+  })
+  const refresh = second.getByRole('button', {
+    name: 'Refresh journal download',
+  })
+  await refresh.click()
+  await eventually(() => refresh.isEnabled(), 'Journal refresh did not finish')
+  await second
+    .getByRole('button', { name: 'Download photos and recordings' })
+    .click()
+  await second
+    .getByText('Downloaded photos and recordings are available offline.')
+    .waitFor()
+  const mediaRecords = () =>
+    second.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open('deardaily-offline-journal')
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => {
+            const db = request.result
+            const read = db.transaction('media').objectStore('media').getAll()
+            read.onsuccess = () => {
+              db.close()
+              resolve(read.result.map(({ id }) => id).sort())
+            }
+            read.onerror = () => reject(read.error)
+          }
+        }),
+    )
+  assert.deepEqual(await mediaRecords(), [photoId, cleanupPhotoId].sort())
+  rows.delete(cleanupEntryId)
+  await refresh.click()
+  await eventually(() => refresh.isEnabled(), 'Deletion refresh did not finish')
+  await second.getByRole('link', { name: 'Open offline journal' }).click()
+  assert.equal(
+    await second.getByRole('link', { name: /Media cleanup fixture/ }).count(),
+    0,
+  )
+  assert.deepEqual(
+    await mediaRecords(),
+    [photoId],
+    'Remote deletion must remove orphaned encrypted device media',
+  )
   console.log(
     'PASS ' +
       engine +
-      ' offline navigation, edits, restart/unlock, encrypted storage, sync retry, cloud conflict, two-tab recovery and account switching',
+      ' offline navigation, edits, restart/unlock, encrypted storage, sync retry, cloud conflict, two-tab recovery, account switching and deletion cleanup',
   )
 } finally {
   await browser?.close()

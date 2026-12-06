@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { LoadingState } from '../../components/Shared'
+import { useAuth } from '../auth/AuthProvider'
 import { HomeSanctuary } from '../dashboard/HomeSanctuary'
 import { JournalTitle } from '../journal/JournalTitle'
 import {
@@ -38,6 +39,7 @@ const RichWriter = lazy(() =>
 
 export function OfflineDashboard({ library }: { library: boolean }) {
   const offline = useOffline()!
+  const { session } = useAuth()
   const { journal, changed } = offline
   const [entries, setEntries] = useState<
     Awaited<ReturnType<OfflineJournal['list']>>
@@ -93,6 +95,18 @@ export function OfflineDashboard({ library }: { library: boolean }) {
             (pending === 1 ? ' change to sync' : ' changes to sync')
           : ''}
       </p>
+      {pending > 0 && !session && (
+        <p role="status">
+          {offline.online ? (
+            <Link to="/auth/sign-in?next=/app/settings">
+              Sign in to sync your saved writing
+            </Link>
+          ) : (
+            'Reconnect and sign in to sync your saved writing.'
+          )}{' '}
+          Your changes remain encrypted on this device.
+        </p>
+      )}
       {failed && <p role="alert">Could not read all downloaded entries.</p>}
       <div className="row">
         <Link to="/app/write" className="button">
@@ -181,6 +195,7 @@ function DeviceEditor({
   existingId?: string
 }) {
   const { notifySaved, changed, online, message } = useOffline()!
+  const { session } = useAuth()
   const writeGuard = useContext(OfflineWriteGuard)
   const [id] = useState(() => existingId ?? crypto.randomUUID())
   const [draft, setDraft] = useState(newDraft)
@@ -429,6 +444,18 @@ function DeviceEditor({
         <span>{online ? 'Offline journal' : 'Offline'}</span>
       </header>
       {(error || message) && <p role="alert">{error || message}</p>}
+      {entry?.copy.dirty && !session && (
+        <p role="status">
+          {online ? (
+            <Link to="/auth/sign-in?next=/app/settings">
+              Sign in to sync this page
+            </Link>
+          ) : (
+            'Reconnect and sign in to sync this page.'
+          )}{' '}
+          Your writing remains encrypted on this device.
+        </p>
+      )}
       {entry?.copy.conflict && (
         <section className="panel" aria-label="Conflicting versions">
           <p>
