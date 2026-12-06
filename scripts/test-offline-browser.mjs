@@ -246,6 +246,21 @@ try {
     headless: true,
   })
   const first = browser.pages()[0] ?? (await browser.newPage())
+  await first.addInitScript(() => {
+    if (!navigator.storage)
+      Object.defineProperty(navigator, 'storage', {
+        configurable: true,
+        value: {},
+      })
+    Object.defineProperty(navigator.storage, 'persist', {
+      configurable: true,
+      value: async () => false,
+    })
+    Object.defineProperty(navigator.storage, 'persisted', {
+      configurable: true,
+      value: async () => false,
+    })
+  })
   await signIn(first, email)
   await first.evaluate(() => navigator.serviceWorker.ready)
   await first.getByLabel('Offline passphrase').fill(passphrase)
@@ -255,6 +270,7 @@ try {
   await first
     .getByText('Journal text downloaded.', { exact: false })
     .waitFor({ timeout: 45000 })
+  await first.getByText(/Persistent storage was not granted/).waitFor()
   await first
     .getByRole('button', { name: 'Download photos and recordings' })
     .click()
@@ -698,7 +714,7 @@ try {
   console.log(
     'PASS ' +
       engine +
-      ' offline navigation, edits, restart/unlock, encrypted storage, wrong-passphrase lockout, schema migration, sync retry, cloud conflict, two-tab recovery, account switching and deletion cleanup',
+      ' offline navigation, edits, restart/unlock, encrypted storage, persistence status, wrong-passphrase lockout, schema migration, sync retry, cloud conflict, two-tab recovery, account switching and deletion cleanup',
   )
 } finally {
   await browser?.close()
