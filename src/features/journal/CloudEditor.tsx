@@ -473,7 +473,7 @@ function EntryForm({
             ) : (
               <textarea
                 id="entry-body"
-                placeholder="What’s on your mind today? Take your time. This space is yours."
+                placeholder="/ for commands"
                 value={draft.body}
                 maxLength={100000}
                 disabled={!ready}

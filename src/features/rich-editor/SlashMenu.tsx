@@ -1,4 +1,3 @@
-import { useId } from 'react'
 import { createPortal } from 'react-dom'
 import type { blockCommands } from './editorCommands'
 import { BlockIcon } from './BlockIcon'
@@ -18,7 +17,6 @@ export function SlashMenu({
   onQuery,
   onChoose,
   onKey,
-  insertion = false,
 }: {
   state: Pick<
     SlashState,
@@ -28,10 +26,7 @@ export function SlashMenu({
   onQuery: (v: string) => void
   onChoose: (id: (typeof blockCommands)[number]['id']) => void
   onKey: (e: React.KeyboardEvent) => void
-  insertion?: boolean
 }) {
-  const insertionId = useId()
-  const listId = insertion ? insertionId : 'writing-block-commands'
   return createPortal(
     <div
       className="block-picker editor-popover"
@@ -43,31 +38,30 @@ export function SlashMenu({
       }}
       onKeyDown={onKey}
       role="group"
-      aria-label={insertion ? 'Insert a block' : 'Slash commands'}
+      aria-label="Slash commands"
     >
       <input
         className="block-menu-search"
-        autoFocus={insertion}
         aria-label="Search blocks"
-        aria-controls={listId}
+        aria-controls="writing-block-commands"
         value={state.query}
         placeholder="Search blocks…"
         onChange={(e) => onQuery(e.target.value)}
       />
       <div
         className="block-menu-grid"
-        role={insertion ? undefined : 'listbox'}
+        role="listbox"
         aria-label="Block commands"
-        id={listId}
+        id="writing-block-commands"
       >
         {items.map((item, i) => (
           <button
             key={item.id}
-            id={insertion ? undefined : `block-command-${i}`}
+            id={`block-command-${i}`}
             type="button"
-            role={insertion ? undefined : 'option'}
-            aria-label={insertion ? item.label : `${item.label} ${item.hint}`}
-            aria-selected={insertion ? undefined : i === state.index}
+            role="option"
+            aria-label={`${item.label} ${item.hint}`}
+            aria-selected={i === state.index}
             data-active={i === state.index}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onChoose(item.id)}

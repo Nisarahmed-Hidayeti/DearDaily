@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom'
 import type { Editor } from '@tiptap/core'
 import {
   GripVertical,
-  Plus,
   ArrowUp,
   ArrowLeft,
   ArrowDown,
@@ -13,7 +12,6 @@ import {
   ChevronRight,
   Type,
 } from 'lucide-react'
-import { SlashMenu } from './SlashMenu'
 import { BlockIcon } from './BlockIcon'
 import {
   applyBlock,
@@ -21,23 +19,16 @@ import {
   currentBlock,
   editBlock,
   menuPosition,
-  type BlockCommand,
 } from './editorCommands'
 export function BlockControls({
   editor,
   disabled,
-  onPhoto,
-  onVoice,
 }: {
   editor: Editor
   disabled: boolean
-  onPhoto?: () => void
-  onVoice?: () => void
 }) {
-  const [open, setOpen] = useState<'insert' | 'actions' | null>(null)
+  const [open, setOpen] = useState(false)
   const [convert, setConvert] = useState(false)
-  const [query, setQuery] = useState('')
-  const [index, setIndex] = useState(0)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const actionMenu = useRef<HTMLDivElement>(null)
   const [indicator, setIndicator] = useState<DropIndicator | null>(null)
@@ -73,20 +64,19 @@ export function BlockControls({
   }, [editor])
   useEffect(() => {
     if (!open) return
-    if (open === 'actions')
-      actionMenu.current
-        ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
-        ?.focus()
+    actionMenu.current
+      ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+      ?.focus()
     const close = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        setOpen(null)
+        setOpen(false)
         trigger.current?.focus()
       }
     }
     const outside = (e: PointerEvent) => {
       if (!(e.target as Element).closest('.editor-popover,.block-gutter'))
-        setOpen(null)
+        setOpen(false)
     }
     const reposition = (event: Event) => {
       if (
@@ -96,11 +86,7 @@ export function BlockControls({
         return
       if (trigger.current)
         setPosition(
-          menuPosition(
-            trigger.current.getBoundingClientRect(),
-            open === 'insert' ? 294 : 236,
-            open === 'insert' ? 276 : 248,
-          ),
+          menuPosition(trigger.current.getBoundingClientRect(), 236, 248),
         )
     }
     window.addEventListener('resize', reposition)
@@ -120,19 +106,6 @@ export function BlockControls({
   }, [open])
   if (disabled || editor.isDestroyed) return null
   const block = currentBlock(editor)
-  const items = blockCommands.filter(({ label, keywords }) =>
-    (label + ' ' + keywords).toLowerCase().includes(query.trim().toLowerCase()),
-  )
-  const insert = (id: BlockCommand) => {
-    setOpen(null)
-    if (id === 'voice') onVoice?.()
-    else if (id === 'image') onPhoto?.()
-    else {
-      if (block.node.type.name !== 'paragraph' || block.node.content.size)
-        editBlock(editor, 'add')
-      applyBlock(editor, id)
-    }
-  }
   return (
     <>
       <span className="sr-only" role="status">
@@ -177,7 +150,7 @@ export function BlockControls({
             )
           }}
           aria-label="Block actions"
-          aria-expanded={open === 'actions'}
+          aria-expanded={open}
           onClick={(e) => {
             if (suppressClick.current) {
               suppressClick.current = false
@@ -188,57 +161,13 @@ export function BlockControls({
               menuPosition(e.currentTarget.getBoundingClientRect(), 236, 248),
             )
             setConvert(false)
-            setOpen(open === 'actions' ? null : 'actions')
+            setOpen((wasOpen) => !wasOpen)
           }}
         >
           <GripVertical size={17} />
         </button>
-        <button
-          aria-label="Add a block"
-          aria-expanded={open === 'insert'}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={(event) => {
-            trigger.current = event.currentTarget
-            setPosition(
-              menuPosition(event.currentTarget.getBoundingClientRect(), 294),
-            )
-            setQuery('')
-            setIndex(0)
-            setConvert(false)
-            setOpen(open === 'insert' ? null : 'insert')
-          }}
-        >
-          <Plus size={15} />
-        </button>
       </div>
-      {open === 'insert' && (
-        <SlashMenu
-          insertion
-          state={{ ...position, query, index }}
-          items={items}
-          onQuery={(next) => {
-            setQuery(next)
-            setIndex(0)
-          }}
-          onChoose={insert}
-          onKey={(event) => {
-            if (!(event.target instanceof HTMLInputElement) || !items.length)
-              return
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-              event.preventDefault()
-              setIndex(
-                (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) %
-                  items.length,
-              )
-            }
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              insert(items[index].id)
-            }
-          }}
-        />
-      )}
-      {open === 'actions' &&
+      {open &&
         createPortal(
           <div
             className="block-actions-menu editor-popover compact-block-menu"
@@ -266,9 +195,7 @@ export function BlockControls({
                   {blockCommands
                     .filter(
                       (command) =>
-                        command.id !== 'divider' &&
-                        command.id !== 'image' &&
-                        command.id !== 'voice',
+                        command.id !== 'image' && command.id !== 'voice',
                     )
                     .map((command) => (
                       <button
@@ -277,7 +204,7 @@ export function BlockControls({
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={() => {
                           applyBlock(editor, command.id)
-                          setOpen(null)
+                          setOpen(false)
                         }}
                       >
                         <BlockIcon id={command.id} />{' '}
@@ -324,7 +251,7 @@ export function BlockControls({
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
                       editBlock(editor, action)
-                      setOpen(null)
+                      setOpen(false)
                     }}
                   >
                     <Icon size={16} /> <span>{label}</span>

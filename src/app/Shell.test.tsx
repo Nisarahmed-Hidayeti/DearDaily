@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { it, expect, vi, beforeEach, describe } from 'vitest'
-import Shell, { sidebarPreferenceKey } from './Shell'
+import { it, expect, vi, beforeEach } from 'vitest'
+import Shell from './Shell'
 const auth = vi.hoisted(() => ({
   session: null as null | { user: { id: string } },
   signOut: vi.fn().mockResolvedValue(true),
@@ -36,60 +36,29 @@ function primaryLink(label: string) {
     screen.getByRole('navigation', { name: 'Primary navigation' }),
   ).getByRole('link', { name: label })
 }
-it('automatically minimizes navigation for writing without saving an implicit preference', async () => {
-  workspace()
+it('keeps desktop navigation expanded and removes the broken collapse control', async () => {
+  workspace('/app/write')
   expect(
     screen.getByRole('link', { name: 'Journal / Private page' }),
   ).toHaveClass('studio-writing-breadcrumb')
-  expect(document.querySelector('.studio-shell')).toHaveAttribute(
+  expect(document.querySelector('.studio-shell')).not.toHaveAttribute(
     'data-collapsed',
-    'true',
   )
-  expect(localStorage.getItem(sidebarPreferenceKey)).toBeNull()
-  await userEvent.click(primaryLink('Home'))
-  expect(document.querySelector('.studio-shell')).toHaveAttribute(
-    'data-collapsed',
-    'false',
-  )
-  await userEvent.click(primaryLink('My Journal'))
-  expect(primaryLink('My Journal')).toHaveAttribute('aria-current', 'page')
+  expect(
+    screen.queryByRole('button', { name: /collapse sidebar|expand sidebar/i }),
+  ).toBeNull()
+  expect(primaryLink('My Journal')).toBeVisible()
 })
-describe.each(['guest', 'account'])('%s writing sidebar', (mode) => {
-  it('collapses on entry and allows temporary expansion without changing navigation preferences', async () => {
-    if (mode === 'account') auth.session = { user: { id: 'synthetic-writer' } }
-    localStorage.setItem(sidebarPreferenceKey, 'expanded')
-    workspace('/')
-    await userEvent.click(primaryLink('Write'))
-    expect(document.querySelector('.studio-shell')).toHaveAttribute(
-      'data-collapsed',
-      'true',
-    )
-    const input = screen.getByLabelText('Synthetic writing') as HTMLInputElement
-    input.focus()
-    input.setSelectionRange(5, 9)
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Expand sidebar' }),
-    )
-    expect(input).toHaveFocus()
-    expect(input.selectionStart).toBe(5)
-    expect(input.selectionEnd).toBe(9)
-    expect(input).toHaveValue('Keep my cursor here')
-    expect(document.querySelector('.studio-shell')).toHaveAttribute(
-      'data-collapsed',
-      'false',
-    )
-    await userEvent.click(primaryLink('Home'))
-    expect(document.querySelector('.studio-shell')).toHaveAttribute(
-      'data-collapsed',
-      'false',
-    )
-    await userEvent.click(primaryLink('Write'))
-    expect(document.querySelector('.studio-shell')).toHaveAttribute(
-      'data-collapsed',
-      'true',
-    )
-    expect(localStorage.getItem(sidebarPreferenceKey)).toBe('expanded')
-  })
+it('keeps navigation expanded while moving between writing and other pages', async () => {
+  workspace('/')
+  await userEvent.click(primaryLink('Write'))
+  expect(document.querySelector('.studio-shell')).not.toHaveAttribute(
+    'data-collapsed',
+  )
+  await userEvent.click(primaryLink('Home'))
+  expect(document.querySelector('.studio-shell')).not.toHaveAttribute(
+    'data-collapsed',
+  )
 })
 it('moves settings/profile into the account disclosure and closes it with Escape', async () => {
   workspace('/app')
@@ -125,18 +94,6 @@ it('keeps mobile navigation at the bottom and opens account controls separately'
   fireEvent.click(dialog)
   expect(screen.queryByRole('dialog')).toBeNull()
 })
-it('continues to toggle when preference storage is unavailable', async () => {
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-    throw Error('Unavailable')
-  })
-  workspace()
-  await userEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
-  expect(document.querySelector('.studio-shell')).toHaveAttribute(
-    'data-collapsed',
-    'false',
-  )
-})
-
 it('does not discard unsaved writing through the account sign-out shortcut', async () => {
   auth.session = { user: { id: 'synthetic-writer' } }
   workspace()

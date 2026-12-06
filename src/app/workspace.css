@@ -4,9 +4,6 @@
   background: var(--bg);
   color: var(--text);
 }
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus)) {
-  --nav-width: 60px;
-}
 .studio-sidebar {
   width: var(--nav-width);
   position: fixed;
@@ -19,12 +16,11 @@
 }
 .studio-brand {
   display: flex;
-  position: relative;
-  align-items: flex-start;
-  height: 64px;
-  min-height: 64px;
+  align-items: center;
+  height: 40px;
+  min-height: 40px;
   gap: 6px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .studio-brand .logo {
   height: 32px;
@@ -34,26 +30,6 @@
 }
 .studio-brand .logo > span {
   overflow: hidden;
-}
-.sidebar-toggle {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
-  color: var(--muted);
-  background: transparent;
-}
-.sidebar-toggle:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-.studio-brand .sidebar-toggle {
-  position: absolute;
-  top: 1px;
-  right: 0;
-  margin: 0;
 }
 .studio-sidebar nav {
   display: grid;
@@ -163,63 +139,6 @@
   min-height: 38px;
   font-size: 12px;
 }
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus)) .studio-brand {
-  flex-direction: column;
-  gap: 0;
-  margin-bottom: 12px;
-}
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus))
-  .studio-brand
-  .logo
-  > span,
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus)) .nav-label,
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus)) .account-caption,
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus))
-  .account-chevron {
-  display: none;
-}
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus))
-  .studio-brand
-  .sidebar-toggle {
-  top: auto;
-  right: auto;
-  bottom: 0;
-  left: 5px;
-  margin: 0;
-}
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus))
-  .studio-sidebar
-  > nav
-  a {
-  justify-content: center;
-  padding-inline: 0;
-}
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus)) [data-tooltip] {
-  position: relative;
-}
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus))
-  [data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  left: calc(100% + 12px);
-  top: 50%;
-  transform: translateY(-50%);
-  border: 1px solid var(--border);
-  background: var(--elevated);
-  color: var(--text);
-  border-radius: 5px;
-  padding: 5px 9px;
-  font-size: 12px;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-}
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus))
-  [data-tooltip]:hover::after,
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus))
-  [data-tooltip]:focus-visible::after {
-  opacity: 1;
-}
 .studio-mobile-header {
   display: none;
 }
@@ -242,54 +161,14 @@
   margin-top: 16px;
   padding-top: 12px;
 }
-/* Focus keeps a quiet, accessible desktop navigation rail. */
-.studio-shell:has(.writer-focus) {
-  --nav-width: 60px;
-}
 .studio-shell:has(.writer-focus) .demo-notice {
   display: none;
 }
-.studio-shell:has(.writer-focus) .studio-brand {
-  flex-direction: column;
-  align-items: center;
-}
-.studio-shell:has(.writer-focus) .studio-brand .logo > span,
-.studio-shell:has(.writer-focus) .nav-label,
-.studio-shell:has(.writer-focus) .account-caption,
-.studio-shell:has(.writer-focus) .account-chevron,
-.studio-shell:has(.writer-focus) .studio-brand .sidebar-toggle {
-  display: none;
-}
-.studio-shell:has(.writer-focus) .studio-sidebar > nav a {
-  justify-content: center;
-  padding-inline: 0;
-}
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus)) .studio-brand {
-  align-items: center;
-}
-.studio-shell:is([data-collapsed='true'], :has(.writer-focus))
-  .studio-brand
-  .logo,
-.studio-shell:has(.writer-focus) .studio-brand .logo {
-  width: 40px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  margin-inline: auto;
-}
 @media (prefers-reduced-motion: no-preference) {
-  .studio-sidebar {
-    transition: width 200ms ease;
-  }
   .studio-main {
     transition: margin-left 200ms ease;
   }
   .studio-sidebar nav a,
-  .sidebar-toggle {
-    transition:
-      background-color 150ms ease,
-      color 150ms ease;
-  }
   .studio-account[open] .studio-account-menu {
     animation: modal-arrive 180ms ease-out;
   }

@@ -352,7 +352,31 @@ function PublicStories() {
   return (
     <div className="page explore">
       <header className="explore-intro">
-        <h1>Explore</h1>
+        <div className="explore-heading-row">
+          <h1>Explore</h1>
+          {communityEnabled && (
+            <div className="explore-sort-row">
+              <label>
+                <SlidersHorizontal size={15} aria-hidden="true" />
+                <span className="sr-only">Sort public stories</span>
+                <select
+                  value={sort}
+                  onChange={(e) => {
+                    setRows([])
+                    pendingScrollRestore.current = null
+                    setSort(e.target.value as 'random' | 'latest' | 'oldest')
+                    setPage(0)
+                    setStatus('loading')
+                  }}
+                >
+                  <option value="random">Random</option>
+                  <option value="latest">Latest</option>
+                  <option value="oldest">Oldest</option>
+                </select>
+              </label>
+            </div>
+          )}
+        </div>
         <form
           className="explore-search"
           role="search"
@@ -426,29 +450,9 @@ function PublicStories() {
       {communityEnabled && (
         <form
           className="explore-controls"
-          aria-label="Explore topics and story order"
+          aria-label="Explore topics"
           onSubmit={(e) => e.preventDefault()}
         >
-          <div className="explore-sort-row">
-            <label>
-              <SlidersHorizontal size={15} aria-hidden="true" />
-              <span className="sr-only">Sort public stories</span>
-              <select
-                value={sort}
-                onChange={(e) => {
-                  setRows([])
-                  pendingScrollRestore.current = null
-                  setSort(e.target.value as 'random' | 'latest' | 'oldest')
-                  setPage(0)
-                  setStatus('loading')
-                }}
-              >
-                <option value="random">Random</option>
-                <option value="latest">Latest</option>
-                <option value="oldest">Oldest</option>
-              </select>
-            </label>
-          </div>
           <div
             className="explore-topics"
             role="group"

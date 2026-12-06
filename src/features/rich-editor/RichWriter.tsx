@@ -545,12 +545,7 @@ function ValidatedRichWriter({
       {uploading && (
         <LoadingState>Preparing and uploading your private photo…</LoadingState>
       )}
-      <BlockControls
-        editor={editor}
-        disabled={disabled}
-        onPhoto={() => choose(editor, 'image')}
-        onVoice={() => choose(editor, 'voice')}
-      />
+      <BlockControls editor={editor} disabled={disabled} />
       {slash && (
         <SlashMenu
           state={slash}
