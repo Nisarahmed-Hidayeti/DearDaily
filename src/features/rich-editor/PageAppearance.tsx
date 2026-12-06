@@ -150,7 +150,11 @@ export function PageAppearance({
                       setCover(null)
                       const next = {
                         ...draft,
-                        page: { cover: 'upload' as const, assetId: id, position: 50 },
+                        page: {
+                          cover: 'upload' as const,
+                          assetId: id,
+                          position: 50,
+                        },
                       }
                       commitStyle(next, null, emoji)
                     } catch (failure) {
@@ -182,6 +186,7 @@ export function PageAppearance({
                 <label className="cover-position" aria-label="Cover position">
                   <input
                     type="range"
+                    disabled={uploading}
                     aria-label="Cover position"
                     min="0"
                     max="100"
@@ -207,6 +212,7 @@ export function PageAppearance({
             >
               <EmojiPicker
                 value={emoji}
+                disabled={uploading}
                 onChange={(nextEmoji) => {
                   setEmoji(nextEmoji)
                   commitStyle(draft, cover, nextEmoji)

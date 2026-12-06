@@ -61,7 +61,7 @@ it(
       'Synthetic new page',
     )
     expect(loadEntry).not.toHaveBeenCalled()
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
     await act(async () => navigate('/app/write'))
     expect(screen.getByLabelText('Entry title')).toHaveValue('')
     expect(

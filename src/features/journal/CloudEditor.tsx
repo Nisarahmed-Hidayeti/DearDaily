@@ -337,16 +337,22 @@ function EntryForm({
               document={draft.writing_document ?? documentFromText(draft.body)}
               preset={draft.cover_preset}
               icon={entryIcon(draft.writing_document, draft.page_icon)}
-              onApply={(style) =>
-                patch({
-                  writing_document: {
-                    ...style.document,
-                    content: (
-                      draft.writing_document ?? documentFromText(draft.body)
-                    ).content,
-                  },
-                  cover_preset: style.preset,
-                  page_icon: style.icon,
+              onApply={({ document, preset, icon }) =>
+                setDraft((current) => {
+                  const writingDocument = {
+                    ...(current.writing_document ??
+                      documentFromText(current.body)),
+                  }
+                  if (document.page) writingDocument.page = document.page
+                  else delete writingDocument.page
+                  if (document.icon) writingDocument.icon = document.icon
+                  else delete writingDocument.icon
+                  return {
+                    ...current,
+                    writing_document: writingDocument,
+                    cover_preset: preset,
+                    page_icon: icon,
+                  }
                 })
               }
             />

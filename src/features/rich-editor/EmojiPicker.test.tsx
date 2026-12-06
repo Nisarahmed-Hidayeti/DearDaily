@@ -70,6 +70,7 @@ it('waits for cover upload confirmation before applying a new private image', as
     new File(['synthetic'], 'synthetic.jpg', { type: 'image/jpeg' }),
   )
   expect(onApply).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Use 🐱' })).toBeDisabled()
   finish('81000000-0000-4000-8000-000000000001')
   await screen.findByText('Upload cover from computer')
   expect(onApply).toHaveBeenCalledWith(

@@ -3,9 +3,11 @@ import { emojiCatalog } from './emojis'
 export function EmojiPicker({
   value,
   onChange,
+  disabled = false,
 }: {
   value: string
   onChange: (value: string) => void
+  disabled?: boolean
 }) {
   const [focused, setFocused] = useState(value)
   const choices = emojiCatalog
@@ -54,7 +56,7 @@ export function EmojiPicker({
     buttons[next]?.focus()
   }
   return (
-    <fieldset>
+    <fieldset disabled={disabled}>
       <legend className="sr-only">Page icon</legend>
       <div
         className="emoji-grid"

@@ -68,7 +68,7 @@ export function HomeSanctuary({
         <p className="home-subtitle">
           {latest
             ? 'Your thoughts are here when you want to return.'
-            : 'A little space for whatever today brings.'}
+            : 'Life happens once. Remember it forever.'}
         </p>
         <div className="home-actions">
           <Link
