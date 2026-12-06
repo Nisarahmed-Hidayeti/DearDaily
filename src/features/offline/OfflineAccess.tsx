@@ -10,8 +10,32 @@ export function OfflineAccess({ fullPage = false }: { fullPage?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [storage, setStorage] = useState<StorageEstimate>()
+  const [persistenceResult, setPersistenceResult] = useState<{
+    account: string
+    value: boolean | undefined
+  }>()
   const device = offline?.device
   const changed = offline?.changed
+  const persistent =
+    device && persistenceResult?.account === device.account
+      ? persistenceResult.value
+      : undefined
+  useEffect(() => {
+    if (!device) return
+    let active = true
+    void navigator.storage
+      ?.persisted?.()
+      .then((value) => {
+        if (active) setPersistenceResult({ account: device.account, value })
+      })
+      .catch(() => {
+        if (active)
+          setPersistenceResult({ account: device.account, value: undefined })
+      })
+    return () => {
+      active = false
+    }
+  }, [device])
   useEffect(() => {
     if (!device) return
     let active = true
@@ -77,8 +101,9 @@ export function OfflineAccess({ fullPage = false }: { fullPage?: boolean }) {
       {!offline.device ? (
         <p>
           Use a separate passphrase of at least 16 characters to keep encrypted
-          journal text on this trusted device. A forgotten passphrase can make
-          unsynced writing unrecoverable.
+          journal text on this trusted device. Browser storage may still be
+          cleared by browser settings or device cleanup. A forgotten passphrase
+          can make unsynced writing unrecoverable.
         </p>
       ) : (
         <p>
@@ -86,6 +111,25 @@ export function OfflineAccess({ fullPage = false }: { fullPage?: boolean }) {
             ? 'Journal text downloaded.'
             : 'Journal download incomplete.'}{' '}
           Download photos and recordings separately for offline use.
+        </p>
+      )}
+      {device && persistent === undefined && (
+        <p role="note">
+          Browser storage may be removed by browser settings or device cleanup.
+          Keep the journal synced and export unsynced writing.
+        </p>
+      )}
+      {device && persistent === true && (
+        <p role="note">
+          Persistent browser storage is enabled. You can still remove this data
+          by clearing browser site data.
+        </p>
+      )}
+      {device && persistent === false && (
+        <p role="note">
+          Persistent storage was not granted. Your browser may remove this data
+          while cleaning storage. Keep the journal synced and export unsynced
+          writing.
         </p>
       )}
       {!offline.journal && (

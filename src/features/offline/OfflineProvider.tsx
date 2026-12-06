@@ -242,9 +242,17 @@ function DeviceProvider({ children }: { children: ReactNode }) {
   async function enable(passphrase: string) {
     if (!client || !session || recovery || !navigator.onLine)
       throw new Error('Sign in online to set up offline access.')
+    const persistenceRequest = (async () => {
+      try {
+        return (await navigator.storage?.persist?.()) ?? false
+      } catch {
+        return false
+      }
+    })()
     const { data, error } = await client.auth.getUser(session.access_token)
     if (error || data.user?.id !== session.user.id)
       throw new Error('Could not verify your account.')
+    await persistenceRequest
     const key = await createJournalKey(session.user.id, passphrase)
     const newVault = {
       account: session.user.id,
@@ -259,9 +267,6 @@ function DeviceProvider({ children }: { children: ReactNode }) {
       await unlockJournalKey(newVault.account, passphrase, key),
     )
     setJournal(target)
-    // A browser may prompt for persistence. The download can proceed while
-    // that optional permission is pending.
-    void navigator.storage?.persist?.().catch(() => {})
     await download(target)
   }
 
