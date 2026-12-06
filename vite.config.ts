@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => ({
           .replace(/<!-- homepage-preview -->[\s\S]*?<!-- \/homepage-preview -->/, '')
           .replace(/<!-- homepage-canonical --><link [^>]+>/, '')
         await writeFile('dist/app-shell.html', appShell)
+        await writeFile('dist/private-app-shell.html', appShell)
         if (loadEnv(mode, process.cwd()).VITE_ENABLE_OFFLINE_JOURNAL === 'true')
           await buildOfflineShell(appShell)
       },
