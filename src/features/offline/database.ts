@@ -27,7 +27,7 @@ export interface EntryCopy {
   pinnedAt?: string | null
   dirty: boolean
   pending: PendingSave | null
-  conflict?: { server: JournalEntry | null }
+  conflict?: { server: JournalEntry | null; device?: true }
 }
 
 interface StoredEntry {
@@ -54,6 +54,16 @@ function openDatabase(): Promise<IDBDatabase> {
         'account',
         'account',
       )
+      if (event.oldVersion === 1 && request.transaction) {
+        const cursor = request.transaction.objectStore('vaults').openCursor()
+        cursor.onsuccess = () => {
+          const row = cursor.result
+          if (!row) return
+          if (!row.value.id)
+            row.update({ ...row.value, id: crypto.randomUUID() })
+          row.continue()
+        }
+      }
     }
     request.onsuccess = () => {
       request.result.onversionchange = () => request.result.close()

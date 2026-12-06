@@ -16,7 +16,7 @@ export function OfflineAccess({ fullPage = false }: { fullPage?: boolean }) {
     if (!device) return
     let active = true
     void navigator.storage
-      ?.estimate()
+      ?.estimate?.()
       .then((estimate) => {
         if (active) setStorage(estimate)
       })

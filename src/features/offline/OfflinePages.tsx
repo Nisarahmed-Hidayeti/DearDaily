@@ -193,15 +193,17 @@ function DeviceEditor({
   const saveInProgress = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const watched = useRef(false)
+  const recoveryId = useRef<string | undefined>(undefined)
 
   useEffect(() => {
-    if (!existingId) return
+    const target = recoveryId.current ?? existingId
+    if (!target) return
     let active = true
     const storedAtStart = storedDraft.current
     void journal
-      .read(existingId)
+      .read(target)
       .then((current) => {
-        if (!active) return
+        if (!active || (recoveryId.current ?? existingId) !== target) return
         if (!current) {
           setError('This entry is unavailable in the offline journal.')
           return
@@ -237,26 +239,40 @@ function DeviceEditor({
       let retries = 0
       while (lastDraft.current !== storedDraft.current) {
         const snapshot = lastDraft.current
-        const current = await journal.read(id)
+        const target = recoveryId.current ?? id
+        const current = await journal.read(target)
         const previous = storedDraft.current
         const stored = current?.copy.draft
         const canonicalPrevious = {
           ...previous,
           title: entryTitle(previous.title, previous.entry_date),
         }
-        if (
+        const otherEditorChanged =
           stored &&
           draftFingerprint(stored) !== draftFingerprint(previous) &&
           draftFingerprint(stored) !== draftFingerprint(canonicalPrevious)
-        )
-          throw new DeviceEntryChanged()
-        if (!current && existingId) throw new DeviceEntryChanged()
+        if (
+          otherEditorChanged ||
+          (!current && existingId && !recoveryId.current)
+        ) {
+          if (recoveryId.current) throw new DeviceEntryChanged()
+          // Store the second editor’s writing locally. It stays out of the
+          // sync queue unless the user chooses to keep it as a new entry.
+          recoveryId.current = crypto.randomUUID()
+          continue
+        }
         try {
-          const copy = current?.copy ?? { version: null, pending: null }
+          const copy = current?.copy ?? {
+            version: null,
+            pending: null,
+            ...(recoveryId.current
+              ? { conflict: { server: null, device: true as const } }
+              : {}),
+          }
           const next = { ...copy, draft: snapshot, dirty: true }
-          const stamp = await journal.write(id, next, current?.stamp)
+          const stamp = await journal.write(target, next, current?.stamp)
           storedDraft.current = snapshot
-          setEntry({ id, stamp, copy: next })
+          setEntry({ id: target, stamp, copy: next })
           savedNew ||= !existingId
         } catch (error) {
           // A synchronization acknowledgement can advance the stamp while
@@ -265,11 +281,14 @@ function DeviceEditor({
             throw error
         }
       }
-      if (savedNew && location.pathname === '/app/write')
+      if (
+        (savedNew && location.pathname === '/app/write') ||
+        (recoveryId.current && location.pathname === '/app/write/' + id)
+      )
         window.history.replaceState(
           window.history.state,
           '',
-          '/app/write/' + id,
+          '/app/write/' + (recoveryId.current ?? id),
         )
       setPending(false)
       setError('')
@@ -330,17 +349,33 @@ function DeviceEditor({
     timer.current = window.setTimeout(() => void flush(), 350)
   }
 
+  async function keepRecovery() {
+    if (!entry || pending || !entry.copy.conflict?.device) return
+    try {
+      const next = { ...entry.copy, conflict: undefined }
+      const stamp = await journal.write(entry.id, next, entry.stamp)
+      setEntry({ ...entry, stamp, copy: next })
+      notifySaved()
+    } catch {
+      setError(
+        'Could not keep the recovery as a new page. Your copy remains available.',
+      )
+    }
+  }
+
   async function keepCloud() {
     if (!entry || pending || !entry.copy.conflict) return
     if (
       !window.confirm(
-        'Use the cloud version on this device? Export your offline writing first if you want to keep it.',
+        entry.copy.conflict.device
+          ? 'Discard this device recovery copy? Export it first if you want to keep it.'
+          : 'Use the cloud version on this device? Export your offline writing first if you want to keep it.',
       )
     )
       return
     try {
       const server = entry.copy.conflict.server
-      if (!server) await journal.removeEntry(id, entry.stamp)
+      if (!server) await journal.removeEntry(entry.id, entry.stamp)
       else
         await journal.write(
           id,
@@ -355,7 +390,11 @@ function DeviceEditor({
         )
       notifySaved()
       if (!server) {
-        setError('This entry was removed from the cloud.')
+        setError(
+          entry.copy.conflict.device
+            ? 'Recovery copy removed.'
+            : 'This entry was removed from the cloud.',
+        )
         setLoaded(false)
       } else {
         const next = draftOf(server)
@@ -393,10 +432,11 @@ function DeviceEditor({
       {entry?.copy.conflict && (
         <section className="panel" aria-label="Conflicting versions">
           <p>
-            {entry.copy.conflict.server
-              ? 'The cloud entry changed while you were editing.'
-              : 'This entry was removed from the cloud.'}{' '}
-            Your offline writing is preserved below.
+            {entry.copy.conflict.device
+              ? 'Another tab changed this page. Your edits were kept in a device recovery copy.'
+              : entry.copy.conflict.server
+                ? 'The cloud entry changed while you were editing. Your offline writing is preserved below.'
+                : 'This entry was removed from the cloud. Your offline writing is preserved below.'}
           </p>
           {entry.copy.conflict.server && (
             <details>
@@ -410,8 +450,20 @@ function DeviceEditor({
             disabled={pending}
             onClick={() => void keepCloud()}
           >
-            Use cloud version on this device
+            {entry.copy.conflict.device
+              ? 'Discard device recovery copy'
+              : 'Use cloud version on this device'}
           </button>
+          {entry.copy.conflict.device && (
+            <button
+              type="button"
+              className="button secondary"
+              disabled={pending}
+              onClick={() => void keepRecovery()}
+            >
+              Keep as a new page
+            </button>
+          )}
         </section>
       )}
       <div className="editor-layout">
