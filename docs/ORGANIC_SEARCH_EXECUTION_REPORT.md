@@ -80,9 +80,8 @@ Competitor product positioning checked against their own websites: [Day One](htt
 1. Grant the signed-in Google account Search Console access (or have the verified owner perform the steps), and verify Bing Webmaster Tools access. Then submit the sitemap, inspect priority URLs, and review indexing exclusions. Both webmaster datasets remain unavailable here.
 2. Decide whether GPTBot's training crawl preference should be set explicitly. Search crawler permission for OAI-SearchBot is independent.
 3. Review and authorize any analytics/consent approach. No analytics tracker was added, and no journal text, titles, IDs, voice recordings, or sensitive URLs should ever be collected.
-4. Review the existing logo asset files and provide alternate-size exports only if the exact source artwork is available for direct resizing.
 5. Approve any external listing, social post, or outreach before publication. The copy above is draft material only. Product Hunt and AlternativeTo require account sign-in; the user should complete or authorize that step directly.
-6. Re-run production route/header, crawler, responsive, and performance checks after the branch is deployed. Do not treat lab scores as real-user Core Web Vitals.
+5. Re-run production route/header, crawler, responsive, and performance checks after the branch is deployed. Do not treat lab scores as real-user Core Web Vitals.
 
 ## Verification record
 
