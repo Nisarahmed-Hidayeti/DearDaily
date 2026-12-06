@@ -62,6 +62,7 @@ export default function Shell() {
           to={to}
           key={to}
           aria-label={label}
+          title={label}
           onClick={closeMenus}
         >
           <Icon size={19} aria-hidden="true" />
