@@ -561,6 +561,7 @@ try {
     0,
   )
   await signIn(second, email)
+  await second.getByText('Journal text downloaded.', { exact: false }).waitFor()
   await second.getByLabel('Offline passphrase').fill(passphrase)
   await second.getByRole('button', { name: 'Unlock offline journal' }).click()
   const openJournal = second.getByRole('link', {
