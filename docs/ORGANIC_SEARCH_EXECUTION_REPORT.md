@@ -129,3 +129,12 @@ homepage naming, crawlable content and standard search eligibility. No special
 AI markup or autocomplete configuration is required. Existing launch materials
 are for owner review. Prioritize a hands-on demo and independent reviews from
 relevant journaling and software communities over broad directory submissions.
+
+## Search and performance follow-up (7 December 2026)
+
+Production served `98bfaf2`, which includes PR #201 (`861a332`) and the later security verification. HTTP checks on production found 200 responses and self-canonicals on Home and About. The editor and sign-in paths returned noindex. These are site declarations. Google's selected canonicals and index status were unavailable: the signed-in Google account was denied access to the Domain property and Google offered GoDaddy DNS verification. Bing Webmaster Tools showed its sign-in screen. No sitemap or indexing action was submitted through either dashboard. The owner can verify using Google's GoDaddy flow or grant access from an existing verified owner account. Bing can then import that verified property with permission or use its own verification record.
+
+Local Lighthouse on the deployed homepage measured mobile 68/100, LCP 3.56 s, TBT 858 ms, CLS 0. Desktop measured 97/100, LCP 1.13 s, TBT 15 ms, CLS 0.012. These are single lab runs. The rendered H1 was the mobile LCP element. Lighthouse flagged the chained Google Fonts stylesheet as render-blocking, with 903 ms estimated delay in its mobile trace. A self-hosted-font experiment moved LCP from about 2.71 s on the local baseline to 3.31 s on the first matched candidate run, so it was dropped. The follow-up instead exposes the existing stylesheet directly in the HTML and preconnects to its existing origins. This removes the CSS import chain while preserving its families, weights, and swap behavior. Field impact requires production measurement.
+
+- [External launch kit](launch-assets/organic-launch-kit.md) supplies separate Product Hunt, AlternativeTo, Show HN and reviewer copy with the existing public assets.
+- [Aggregate analytics proposal](launch-assets/aggregate-analytics-approval.md) specifies collection, limits and activation gates. Approval is pending and no collection was introduced.
