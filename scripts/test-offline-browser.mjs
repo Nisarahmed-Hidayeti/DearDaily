@@ -256,6 +256,13 @@ async function openSettings(page) {
   await page.getByRole('link', { name: 'Settings & appearance' }).click()
 }
 
+async function waitForOfflineWorker(page) {
+  await page.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration()
+    return registration?.active?.state === 'activated'
+  })
+}
+
 async function startOfflineSetup(page) {
   await page.bringToFront()
   const input = page.getByLabel('Offline passphrase')
@@ -297,6 +304,7 @@ async function readStoredEntry(page, id) {
 }
 
 async function verifyRefresh(page, button, condition, message) {
+  await waitForOfflineWorker(page)
   await eventually(() => button.isEnabled(), 'Journal refresh is unavailable')
   const requestOffset = backendRequests.length
   await button.press('Enter')
@@ -314,9 +322,12 @@ async function verifyRefresh(page, button, condition, message) {
   }
 }
 
-async function testOfflineUpdate(browser) {
-  const context = await browser.browser().newContext()
+async function testOfflineUpdate() {
+  // This scenario serves a different worker at the same URL. Use a fresh
+  // browser, after the other scenarios finish with the original worker.
+  const updateBrowser = await browserType.launch({ headless: true })
   try {
+    const context = await updateBrowser.newContext()
     const page = await context.newPage()
     const browserDiagnostics = []
     page.on('pageerror', (error) => browserDiagnostics.push(error.message))
@@ -454,7 +465,7 @@ async function testOfflineUpdate(browser) {
     )
   } finally {
     rejectJournalWrites = false
-    await context.close()
+    await updateBrowser.close()
     if (originalWorker) await writeFile('dist/sw.js', originalWorker)
   }
 }
@@ -661,7 +672,6 @@ try {
       ({ draft }) => draft.body === 'Private encrypted body 🪶',
     ),
   )
-  await testOfflineUpdate(browser)
   const authKeys = await first.evaluate(() =>
     Object.keys(localStorage).filter((key) => key.endsWith('-auth-token')),
   )
@@ -961,6 +971,7 @@ try {
     'Quota retry did not commit the refreshed encrypted entry to IndexedDB',
   )
   await second.reload()
+  await waitForOfflineWorker(second)
   await second.getByLabel('Offline passphrase').fill(passphrase)
   await second.getByRole('button', { name: 'Unlock offline journal' }).click()
   await second.getByRole('link', { name: 'Open offline journal' }).click()
@@ -1363,6 +1374,9 @@ try {
   } finally {
     await migrationContext.close()
   }
+  await browser.close()
+  browser = undefined
+  await testOfflineUpdate()
   console.log(
     'PASS ' +
       engine +
