@@ -136,8 +136,9 @@ describe('DearDaily prototype', () => {
     await userEvent.click(
       screen.getByRole('link', { name: /What the night sky taught me/ }),
     )
+    // The first paragraph is also visible in the card before navigation.
     expect(
-      await screen.findByText(/Beyond the last streetlight, the sky opened up/),
+      await screen.findByText(/I stood still and let the evening be bigger/),
     ).toBeInTheDocument()
   })
   it('keeps private writing when the editor unmounts', async () => {

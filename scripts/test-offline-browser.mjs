@@ -1,9 +1,9 @@
-/* global process, console, window, Buffer, URL, setTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response, Event */
+/* global process, console, window, Buffer, URL, setTimeout, clearTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response, Event, MessageChannel, IDBObjectStore, DOMException */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
-import { mkdtemp, rm, readFile } from 'node:fs/promises'
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, firefox, webkit } from 'playwright'
@@ -32,6 +32,10 @@ const entryId = 'bb000000-0000-4000-8000-000000000001'
 const photoId = 'cc000000-0000-4000-8000-000000000001'
 const cleanupEntryId = 'dd000000-0000-4000-8000-000000000001'
 const cleanupPhotoId = 'ee000000-0000-4000-8000-000000000001'
+const quotaEntryId = 'fa000000-0000-4000-8000-000000000001'
+const interruptedEntryId = 'fa000000-0000-4000-8000-000000000002'
+const interruptedPhotoEntryId = 'fa000000-0000-4000-8000-000000000003'
+const interruptedPhotoId = 'fa000000-0000-4000-8000-000000000004'
 const photo = Buffer.from(
   'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==',
   'base64',
@@ -86,10 +90,36 @@ const rows = new Map([
     },
   ],
 ])
+function fixtureRow(id, title, body, mediaId = photoId, version = 1) {
+  const original = rows.get(entryId)
+  return {
+    ...original,
+    id,
+    title,
+    body,
+    version,
+    writing_document: {
+      ...original.writing_document,
+      page: { cover: 'upload', assetId: mediaId, position: 50 },
+      content: {
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: body }] },
+        ],
+      },
+    },
+  }
+}
 const authenticatedWrites = []
+const backendRequests = []
 let dropNextResponse = false
+let rejectJournalWrites = false
+let interruptNextJournalDownload = false
+let interruptNextPhotoTransfer = false
 
 const backend = createServer(async (request, response) => {
+  backendRequests.push(`${request.method} ${request.url}`)
+  response.setHeader('cache-control', 'no-store')
   response.setHeader('access-control-allow-origin', origin)
   response.setHeader(
     'access-control-allow-headers',
@@ -132,12 +162,16 @@ const backend = createServer(async (request, response) => {
     })
   }
   if (uri.pathname === '/synthetic-private-photo') {
+    if (interruptNextPhotoTransfer) {
+      interruptNextPhotoTransfer = false
+      return send(503, { message: 'Synthetic interrupted photo transfer' })
+    }
     return response.writeHead(200, { 'content-type': 'image/webp' }).end(photo)
   }
   if (
     uri.pathname === '/functions/v1/media-gateway' &&
     identity?.id === account &&
-    [photoId, cleanupPhotoId].includes(json?.id)
+    [photoId, cleanupPhotoId, interruptedPhotoId].includes(json?.id)
   ) {
     return send(200, { url: `${backendOrigin}/synthetic-private-photo` })
   }
@@ -145,6 +179,10 @@ const backend = createServer(async (request, response) => {
     return send(401, { message: 'Synthetic fixture authorization required' })
   if (uri.pathname === '/auth/v1/user') return send(200, { user: identity })
   if (uri.pathname !== '/rest/v1/journal_entries') return send(200, [])
+  if (request.method === 'GET' && interruptNextJournalDownload) {
+    interruptNextJournalDownload = false
+    return send(502, { message: 'Synthetic interrupted journal transfer' })
+  }
   const value = (key) => uri.searchParams.get(key)?.slice(3)
   const id = value('id')
   const version = value('version')
@@ -168,6 +206,8 @@ const backend = createServer(async (request, response) => {
       : send(406, { code: 'PGRST116' })
   }
   if (request.method === 'POST') {
+    if (rejectJournalWrites)
+      return send(503, { message: 'Synthetic synchronization interruption' })
     if (json.user_id !== identity.id) return send(403, {})
     if (rows.has(json.id)) return send(409, { code: '23505' })
   } else if (request.method === 'PATCH' && !matches.length)
@@ -211,6 +251,214 @@ async function signIn(page, address) {
   await page.waitForURL('**/app/settings')
 }
 
+async function openSettings(page) {
+  await page.locator('summary[aria-label="Open account menu"]').click()
+  await page.getByRole('link', { name: 'Settings & appearance' }).click()
+}
+
+async function startOfflineSetup(page) {
+  await page.bringToFront()
+  const input = page.getByLabel('Offline passphrase')
+  await input.pressSequentially(passphrase)
+  assert.ok(await input.evaluate((field) => field.validity.valid))
+  await input.press('Enter')
+  await page.waitForFunction(
+    () => {
+      const field = window.document.querySelector('#offline-passphrase')
+      // A valid submission resets the passphrase immediately, before download.
+      return !field || field.value === ''
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+}
+
+async function readStoredEntry(page, id) {
+  return page.evaluate(
+    ({ account, id }) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('deardaily-offline-journal')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const read = db
+            .transaction('entries', 'readonly')
+            .objectStore('entries')
+            .get([account, id])
+          read.onsuccess = () => {
+            db.close()
+            resolve(read.result)
+          }
+          read.onerror = () => reject(read.error)
+        }
+      }),
+    { account, id },
+  )
+}
+
+async function verifyRefresh(page, button, condition, message) {
+  await eventually(() => button.isEnabled(), 'Journal refresh is unavailable')
+  const requestOffset = backendRequests.length
+  await button.press('Enter')
+  try {
+    // Shell preparation has its own 60-second deadline and precedes the API.
+    await eventually(condition, message, 75_000)
+    await eventually(() => button.isEnabled(), 'Journal refresh did not settle')
+  } catch (error) {
+    console.error('Journal refresh diagnostic:', {
+      requests: backendRequests.slice(requestOffset),
+      alerts: await page.getByRole('alert').allTextContents(),
+      status: await page.getByRole('status').allTextContents(),
+    })
+    throw error
+  }
+}
+
+async function testOfflineUpdate(browser) {
+  const context = await browser.browser().newContext()
+  try {
+    const page = await context.newPage()
+    const browserDiagnostics = []
+    page.on('pageerror', (error) => browserDiagnostics.push(error.message))
+    page.on('requestfailed', (request) =>
+      browserDiagnostics.push(
+        `${request.method()} ${request.url()}: ${request.failure()?.errorText}`,
+      ),
+    )
+    await signIn(page, email)
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    try {
+      await startOfflineSetup(page)
+      await page
+        .getByText('Journal text downloaded.', { exact: false })
+        .waitFor({ timeout: 45000 })
+    } catch (error) {
+      console.error(
+        'Offline update setup diagnostic:',
+        await page
+          .locator('section[aria-labelledby="offline-access"]')
+          .innerText(),
+        await page.locator('[role="alert"]').allTextContents(),
+        'navigator.onLine:',
+        await page.evaluate(() => navigator.onLine),
+        'setup button disabled:',
+        await page
+          .getByRole('button', { name: 'Make my journal available offline' })
+          .isDisabled(),
+        'browser diagnostics:',
+        browserDiagnostics,
+      )
+      throw error
+    }
+    await page.getByRole('link', { name: 'Open offline journal' }).click()
+    await page.getByRole('link', { name: 'Write a page' }).click()
+    await page.getByLabel('Entry title').waitFor()
+    await context.setOffline(true)
+    await page.getByLabel('Entry title').fill('App update recovery fixture')
+    await page
+      .getByRole('textbox', { name: 'Journal body' })
+      .fill('Unsynchronized writing survives the update')
+    await page
+      .locator('[data-unsaved-writing="false"]')
+      .waitFor({ state: 'visible' })
+    const id = page.url().split('/').at(-1)
+    assert.equal(rows.has(id), false)
+
+    rejectJournalWrites = true
+    await context.setOffline(false)
+    await page
+      .getByRole('alert')
+      .getByText(/Cloud synchronization is paused/)
+      .waitFor()
+    const release = originalWorker.match(
+      /const shellRelease = \{"version":"([^"]+)"/,
+    )
+    assert.ok(release, 'The offline fixture must include its versioned shell')
+    const updatedVersion = release[1] + '-fixture-update'
+    const updatedWorker = originalWorker
+      .replace(release[1], updatedVersion)
+      .concat(
+        `\nself.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()))\n` +
+          `self.addEventListener('message', (event) => {\n` +
+          `  if (event.data === 'fixture-release-version' && event.ports[0]) event.ports[0].postMessage(shellRelease.version)\n` +
+          `})\n`,
+      )
+    await writeFile('dist/sw.js', updatedWorker)
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration()
+      if (!registration) throw new Error('Offline service worker is missing')
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(
+          () => reject(new Error('The updated offline shell did not activate')),
+          60_000,
+        )
+        registration.addEventListener(
+          'updatefound',
+          () => {
+            const worker = registration.installing
+            worker.addEventListener('statechange', () => {
+              if (worker.state === 'activated') {
+                clearTimeout(timeout)
+                resolve()
+              } else if (worker.state === 'redundant') {
+                clearTimeout(timeout)
+                reject(new Error('The updated offline shell was rejected'))
+              }
+            })
+          },
+          { once: true },
+        )
+        void registration.update().catch((error) => {
+          clearTimeout(timeout)
+          reject(error)
+        })
+      })
+    })
+    const activeRelease = await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const channel = new MessageChannel()
+          const timeout = setTimeout(
+            () => reject(new Error('Updated service worker did not respond')),
+            5_000,
+          )
+          channel.port1.onmessage = ({ data }) => {
+            clearTimeout(timeout)
+            resolve(data)
+          }
+          void navigator.serviceWorker
+            .getRegistration()
+            .then((registration) =>
+              registration.active.postMessage('fixture-release-version', [
+                channel.port2,
+              ]),
+            )
+        }),
+    )
+    assert.equal(activeRelease, updatedVersion)
+    await context.setOffline(true)
+    rejectJournalWrites = false
+    await page.goto(origin + '/')
+    await page.getByLabel('Offline passphrase').fill(passphrase)
+    await page.getByRole('button', { name: 'Unlock offline journal' }).click()
+    await page
+      .getByRole('link', { name: 'My Journal', exact: true })
+      .last()
+      .click()
+    await page
+      .getByRole('link', { name: /App update recovery fixture/ })
+      .click()
+    assert.equal(
+      await page.getByRole('textbox', { name: 'Journal body' }).innerText(),
+      'Unsynchronized writing survives the update',
+    )
+  } finally {
+    rejectJournalWrites = false
+    await context.close()
+    if (originalWorker) await writeFile('dist/sw.js', originalWorker)
+  }
+}
+
 const build = spawnSync('npm', ['run', 'build'], {
   stdio: 'inherit',
   env: {
@@ -230,9 +478,11 @@ assert.equal(build.status, 0, 'Offline browser fixture build failed')
 const profile = await mkdtemp(join(tmpdir(), 'deardaily-offline-fixture-'))
 let browser
 let preview
+let originalWorker
 try {
   const html = await readFile('dist/index.html', 'utf8')
   assert.ok(html.includes('/assets/'), 'Build the production fixture first')
+  originalWorker = await readFile('dist/sw.js', 'utf8')
   await new Promise((resolve, reject) => {
     backend.once('error', reject)
     backend.listen(54321, '127.0.0.1', resolve)
@@ -279,13 +529,21 @@ try {
   })
   await signIn(first, email)
   await first.evaluate(() => navigator.serviceWorker.ready)
-  await first.getByLabel('Offline passphrase').fill(passphrase)
-  await first
-    .getByRole('button', { name: 'Make my journal available offline' })
-    .click()
-  await first
-    .getByText('Journal text downloaded.', { exact: false })
-    .waitFor({ timeout: 45000 })
+  try {
+    await startOfflineSetup(first)
+    await first
+      .getByText('Journal text downloaded.', { exact: false })
+      .waitFor({ timeout: 45000 })
+  } catch (error) {
+    console.error(
+      'Initial offline setup diagnostic:',
+      (await first.locator('body').innerText()).slice(-1200),
+      await first.locator('[role="alert"]').allTextContents(),
+      'navigator.onLine:',
+      await first.evaluate(() => navigator.onLine),
+    )
+    throw error
+  }
   await first.getByText(/Persistent storage was not granted/).waitFor()
   await first
     .getByRole('button', { name: 'Download photos and recordings' })
@@ -390,7 +648,7 @@ try {
     .getByRole('link', { name: 'My Journal', exact: true })
     .last()
     .click()
-  await first.getByRole('link', { name: 'Offline settings' }).click()
+  await openSettings(first)
   const download = first.waitForEvent('download')
   await first
     .getByRole('button', { name: 'Export downloaded writing (JSON)' })
@@ -403,6 +661,7 @@ try {
       ({ draft }) => draft.body === 'Private encrypted body 🪶',
     ),
   )
+  await testOfflineUpdate(browser)
   const authKeys = await first.evaluate(() =>
     Object.keys(localStorage).filter((key) => key.endsWith('-auth-token')),
   )
@@ -577,7 +836,283 @@ try {
     throw error
   }
   await openJournal.click()
-  await second.getByRole('link', { name: 'Offline settings' }).click()
+  await openSettings(second)
+  const refresh = second.getByRole('button', {
+    name: 'Refresh journal download',
+  })
+
+  rows.set(
+    quotaEntryId,
+    fixtureRow(quotaEntryId, 'Quota fixture', 'Original quota fixture'),
+  )
+  await verifyRefresh(
+    second,
+    refresh,
+    async () => (await readStoredEntry(second, quotaEntryId)) !== undefined,
+    'Initial quota fixture was not persisted in IndexedDB',
+  )
+  if (engine === 'chromium') {
+    const cdp = await browser.newCDPSession(second)
+    const storage = await cdp.send('Storage.getUsageAndQuota', { origin })
+    const originalQuota = storage.quota
+    await cdp.send('Storage.overrideQuotaForOrigin', {
+      origin,
+      quotaSize: Math.ceil(storage.usage) + 32 * 1024,
+    })
+    const largeBody = 'quota exhaustion fixture '.repeat(100_000)
+    rows.set(
+      quotaEntryId,
+      fixtureRow(quotaEntryId, 'Quota fixture', largeBody, photoId, 2),
+    )
+    try {
+      await refresh.click()
+      const quotaAlert = second
+        .getByRole('alert')
+        .getByText(
+          /Offline pages could not be prepared\. Check your connection and storage/,
+        )
+      await quotaAlert.waitFor()
+      if (!(await quotaAlert.count())) {
+        console.error(
+          'Quota override diagnostic:',
+          await cdp.send('Storage.getUsageAndQuota', { origin }),
+          await second.locator('[role="alert"]').allTextContents(),
+        )
+      }
+      assert.ok(
+        await quotaAlert.count(),
+        'Browser quota exhaustion during shell preparation was not surfaced',
+      )
+    } finally {
+      await cdp.send('Storage.overrideQuotaForOrigin', {
+        origin,
+        quotaSize: originalQuota,
+      })
+      await cdp.detach()
+    }
+    await second.getByRole('link', { name: 'Open offline journal' }).click()
+    await second.getByRole('link', { name: /Quota fixture/ }).click()
+    assert.equal(
+      await second.getByRole('textbox', { name: 'Journal body' }).innerText(),
+      'Original quota fixture',
+      'Actual Chromium quota exhaustion must preserve prior writing',
+    )
+    await openSettings(second)
+    await eventually(() => refresh.isEnabled(), 'Quota failure did not settle')
+  }
+  rows.set(
+    quotaEntryId,
+    fixtureRow(
+      quotaEntryId,
+      'Quota fixture',
+      'Updated quota fixture after retry',
+      photoId,
+      2,
+    ),
+  )
+  await second.evaluate((id) => {
+    const original = IDBObjectStore.prototype.put
+    window.__quotaFailure = { id, armed: true }
+    IDBObjectStore.prototype.put = function (value, ...args) {
+      if (
+        this.name === 'entries' &&
+        value?.id === window.__quotaFailure.id &&
+        window.__quotaFailure.armed
+      ) {
+        window.__quotaFailure.armed = false
+        throw new DOMException(
+          'Synthetic storage quota exhausted',
+          'QuotaExceededError',
+        )
+      }
+      return original.call(this, value, ...args)
+    }
+  }, quotaEntryId)
+  await refresh.click()
+  await second
+    .getByRole('alert')
+    .getByText(/Check your passphrase and device storage/)
+    .waitFor()
+  assert.equal(
+    await second.evaluate(() => window.__quotaFailure.armed),
+    false,
+    'The quota fault must interrupt an IndexedDB entry write',
+  )
+  await second.getByRole('link', { name: 'Open offline journal' }).click()
+  await second.getByRole('link', { name: /Quota fixture/ }).click()
+  assert.equal(
+    await second.getByRole('textbox', { name: 'Journal body' }).innerText(),
+    'Original quota fixture',
+    'Quota exhaustion must preserve the previous local writing',
+  )
+  await openSettings(second)
+  await second.evaluate(() => {
+    window.__quotaFailure.armed = false
+  })
+  const quotaStampBeforeRetry = (await readStoredEntry(second, quotaEntryId))
+    .stamp
+  await verifyRefresh(
+    second,
+    refresh,
+    async () => {
+      const entry = await readStoredEntry(second, quotaEntryId)
+      return !!entry && entry.stamp !== quotaStampBeforeRetry
+    },
+    'Quota retry did not commit the refreshed encrypted entry to IndexedDB',
+  )
+  await second.reload()
+  await second.getByLabel('Offline passphrase').fill(passphrase)
+  await second.getByRole('button', { name: 'Unlock offline journal' }).click()
+  await second.getByRole('link', { name: 'Open offline journal' }).click()
+  await second.getByRole('link', { name: /Quota fixture/ }).click()
+  assert.equal(
+    await second.getByRole('textbox', { name: 'Journal body' }).innerText(),
+    'Updated quota fixture after retry',
+    'The retried journal content must persist in IndexedDB across reload',
+  )
+  await openSettings(second)
+
+  rows.set(
+    interruptedEntryId,
+    fixtureRow(
+      interruptedEntryId,
+      'Interrupted download fixture',
+      'Transfer retry',
+    ),
+  )
+  interruptNextJournalDownload = true
+  backendRequests.length = 0
+  await refresh.click()
+  try {
+    await second
+      .getByRole('alert')
+      .getByText(/Could not download the journal\. Retry/)
+      .waitFor({ timeout: 10000 })
+  } catch (error) {
+    console.error(
+      'Interrupted journal diagnostic:',
+      await second.locator('[role="alert"]').allTextContents(),
+      'backend requests:',
+      backendRequests,
+      'interruption still armed:',
+      interruptNextJournalDownload,
+    )
+    throw error
+  }
+  const interruptedEntry = await second.evaluate(
+    ({ id, account }) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('deardaily-offline-journal')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const read = db
+            .transaction('entries')
+            .objectStore('entries')
+            .get([account, id])
+          read.onsuccess = () => {
+            db.close()
+            resolve(read.result)
+          }
+          read.onerror = () => reject(read.error)
+        }
+      }),
+    { id: interruptedEntryId, account },
+  )
+  assert.equal(interruptedEntry, undefined)
+  await verifyRefresh(
+    second,
+    refresh,
+    async () => (await readStoredEntry(second, interruptedEntryId)) !== undefined,
+    'Interrupted journal retry did not persist its entry',
+  )
+  const retriedEntry = await second.evaluate(
+    ({ id, account }) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('deardaily-offline-journal')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const read = db
+            .transaction('entries')
+            .objectStore('entries')
+            .get([account, id])
+          read.onsuccess = () => {
+            db.close()
+            resolve(read.result)
+          }
+          read.onerror = () => reject(read.error)
+        }
+      }),
+    { id: interruptedEntryId, account },
+  )
+  if (!retriedEntry)
+    console.error(
+      'Interrupted journal retry result:',
+      backendRequests,
+      'interruption still armed:',
+      interruptNextJournalDownload,
+      'refresh enabled:',
+      await refresh.isEnabled(),
+      'alerts:',
+      await second.locator('[role="alert"]').allTextContents(),
+    )
+  assert.ok(retriedEntry, 'Interrupted journal retry must store the new row')
+  await second.getByRole('link', { name: 'Open offline journal' }).click()
+  await second
+    .getByRole('link', { name: /Interrupted download fixture/ })
+    .waitFor()
+  await openSettings(second)
+
+  rows.set(
+    interruptedPhotoEntryId,
+    fixtureRow(
+      interruptedPhotoEntryId,
+      'Interrupted photo fixture',
+      'Photo transfer retry',
+      interruptedPhotoId,
+    ),
+  )
+  await verifyRefresh(
+    second,
+    refresh,
+    async () =>
+      (await readStoredEntry(second, interruptedPhotoEntryId)) !== undefined,
+    'Interrupted photo fixture entry was not persisted',
+  )
+  interruptNextPhotoTransfer = true
+  await second
+    .getByRole('button', { name: 'Download photos and recordings' })
+    .click()
+  await second.getByRole('alert').waitFor()
+  const interruptedMedia = await second.evaluate(
+    ({ id, account }) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('deardaily-offline-journal')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const read = db
+            .transaction('media')
+            .objectStore('media')
+            .get([account, id])
+          read.onsuccess = () => {
+            db.close()
+            resolve(read.result)
+          }
+          read.onerror = () => reject(read.error)
+        }
+      }),
+    { id: interruptedPhotoId, account },
+  )
+  assert.equal(interruptedMedia, undefined)
+  await second
+    .getByRole('button', { name: 'Download photos and recordings' })
+    .click()
+  await second
+    .getByText('Downloaded photos and recordings are available offline.')
+    .waitFor()
+
   rows.set(cleanupEntryId, {
     id: cleanupEntryId,
     user_id: account,
@@ -612,11 +1147,12 @@ try {
     cover_preset: null,
     page_icon: null,
   })
-  const refresh = second.getByRole('button', {
-    name: 'Refresh journal download',
-  })
-  await refresh.click()
-  await eventually(() => refresh.isEnabled(), 'Journal refresh did not finish')
+  await verifyRefresh(
+    second,
+    refresh,
+    async () => (await readStoredEntry(second, cleanupEntryId)) !== undefined,
+    'Media cleanup fixture entry was not persisted',
+  )
   await second
     .getByRole('button', { name: 'Download photos and recordings' })
     .click()
@@ -640,10 +1176,19 @@ try {
           }
         }),
     )
-  assert.deepEqual(await mediaRecords(), [photoId, cleanupPhotoId].sort())
+  assert.deepEqual(
+    await mediaRecords(),
+    [photoId, cleanupPhotoId, interruptedPhotoId].sort(),
+  )
   rows.delete(cleanupEntryId)
-  await refresh.click()
-  await eventually(() => refresh.isEnabled(), 'Deletion refresh did not finish')
+  await verifyRefresh(
+    second,
+    refresh,
+    async () =>
+      !(await readStoredEntry(second, cleanupEntryId)) &&
+      !(await mediaRecords()).includes(cleanupPhotoId),
+    'Deleted media cleanup fixture or its orphaned media remained in IndexedDB',
+  )
   await second.getByRole('link', { name: 'Open offline journal' }).click()
   assert.equal(
     await second.getByRole('link', { name: /Media cleanup fixture/ }).count(),
@@ -651,10 +1196,10 @@ try {
   )
   assert.deepEqual(
     await mediaRecords(),
-    [photoId],
+    [photoId, interruptedPhotoId].sort(),
     'Remote deletion must remove orphaned encrypted device media',
   )
-  await second.getByRole('link', { name: 'Offline settings' }).click()
+  await openSettings(second)
   await second.getByRole('button', { name: 'Lock journal' }).click()
   await second
     .getByLabel('Offline passphrase')
@@ -669,6 +1214,78 @@ try {
   await second.getByLabel('Offline passphrase').fill(passphrase)
   await second.getByRole('button', { name: 'Unlock offline journal' }).click()
   await second.getByRole('link', { name: 'Open offline journal' }).waitFor()
+
+  const signOutContext = await browser.browser().newContext()
+  try {
+    const signOutPage = await signOutContext.newPage()
+    await signIn(signOutPage, email)
+    await signOutPage.evaluate(() => navigator.serviceWorker.ready)
+    await startOfflineSetup(signOutPage)
+    await signOutPage
+      .getByText('Journal text downloaded.', { exact: false })
+      .waitFor({ timeout: 45000 })
+    await signOutPage
+      .getByRole('link', { name: 'Open offline journal' })
+      .click()
+    await signOutPage.locator('summary[aria-label="Open account menu"]').click()
+    await signOutPage.getByRole('button', { name: 'Sign out' }).click()
+    await signOutPage
+      .getByRole('alert')
+      .getByText(/Pending writing must sync or be resolved/)
+      .waitFor()
+    assert.equal(
+      await signOutPage.getByRole('button', { name: 'Sign out' }).count(),
+      1,
+      'Sign-out must leave the authenticated session intact while the vault exists',
+    )
+    const retained = await signOutPage.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open('deardaily-offline-journal')
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => {
+            const db = request.result
+            const tx = db.transaction(['vaults', 'entries'])
+            const vaults = tx.objectStore('vaults').getAll()
+            const entries = tx.objectStore('entries').getAll()
+            tx.oncomplete = () => {
+              db.close()
+              resolve({
+                vaults: vaults.result.length,
+                entries: entries.result.length,
+              })
+            }
+            tx.onabort = () => reject(tx.error)
+          }
+        }),
+    )
+    assert.ok(retained.vaults > 0 && retained.entries > 0)
+    await signOutPage
+      .getByRole('alert')
+      .getByRole('link', { name: 'Offline settings' })
+      .click()
+    signOutPage.once('dialog', (dialog) => dialog.accept())
+    await signOutPage
+      .getByRole('button', { name: 'Remove offline data' })
+      .click()
+    await signOutPage
+      .getByText(/Use a separate passphrase of at least 16 characters/)
+      .waitFor()
+    assert.ok(
+      rows.size > 0,
+      'Removing device data must not delete cloud entries',
+    )
+    const finishSignOut = signOutPage.getByRole('button', { name: 'Sign out' })
+    if (!(await finishSignOut.isVisible()))
+      await signOutPage
+        .locator('summary[aria-label="Open account menu"]')
+        .click()
+    await finishSignOut.click()
+    await signOutPage.locator('summary[aria-label="Open account menu"]').click()
+    await signOutPage.getByRole('link', { name: 'Sign in' }).waitFor()
+  } finally {
+    await signOutContext.close()
+  }
 
   const migrationContext = await browser.browser().newContext()
   try {
@@ -749,10 +1366,11 @@ try {
   console.log(
     'PASS ' +
       engine +
-      ' offline navigation, edits, restart/unlock, encrypted storage, persistence status, wrong-passphrase lockout, schema migration, sync retry, cloud conflict, two-tab recovery, account switching and deletion cleanup',
+      ' offline navigation, edits, restart/unlock, encrypted storage, quota rejection, interrupted transfers, dirty-writing app update, persistence status, wrong-passphrase lockout, schema migration, sync retry, cloud conflict, two-tab recovery, sign-out, account switching and deletion cleanup',
   )
 } finally {
   await browser?.close()
+  if (originalWorker) await writeFile('dist/sw.js', originalWorker)
   preview?.kill()
   backend.close()
   await rm(profile, { recursive: true, force: true })
