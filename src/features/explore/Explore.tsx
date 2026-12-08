@@ -6,7 +6,7 @@ import { PublicAuthor } from '../community/PublicAuthor'
 import { PageCover } from '../rich-editor/PageCover'
 import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowRight, Search, X, SlidersHorizontal } from 'lucide-react'
 import { LoadingState } from '../../components/Shared'
@@ -37,6 +37,7 @@ import {
   discoveryPageSize,
   discoverySnapshotKey,
   newDiscoverySeed,
+  rankDiscoveryStories,
   rankDiscoveryBatch,
   rankMoreByAuthor,
   rankSearchStories,
@@ -47,6 +48,14 @@ import {
 } from './discovery'
 import type { DiscoverySnapshot } from './discovery'
 import type { StoryCursor } from '../community/communityApi'
+import { publicStoryCollection } from '../community/communityApi'
+import { ExploreFilters } from './ExploreFilters'
+import {
+  activeFilterLabels,
+  emptyExploreFilters,
+  filterPublicStories,
+} from './filters'
+import type { ExploreFilters as ExploreFilterState } from './filters'
 export { StoryDetail } from './DemoExplore'
 export default function Explore() {
   usePublicMetadata({
@@ -73,6 +82,14 @@ function PublicStories() {
   const [more, setMore] = useState(false)
   const [focused, setFocused] = useState(false)
   const [recent, setRecent] = useState(readRecentSearches)
+  const [filters, setFilters] =
+    useState<ExploreFilterState>(emptyExploreFilters)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null)
+  const [filterPosition, setFilterPosition] = useState<{
+    top: number
+    right: number
+  }>()
   const cursors = useRef(new Map<string, Map<number, StoryCursor>>())
   const discoverySnapshots = useRef(new Map<string, DiscoverySnapshot>())
   const pageCache = useRef(
@@ -80,6 +97,8 @@ function PublicStories() {
   )
   const pendingScrollRestore = useRef<number | null>(null)
   const query = search.trim()
+  const activeFilters = activeFilterLabels(filters)
+  const hasFilters = activeFilters.length > 0
   const matches = people?.query === query ? people.profiles : []
   const userId = session?.user.id ?? null
   const snapshotKey = `${discoverySnapshotKey(userId, category, query)}.${visitId}`
@@ -116,12 +135,56 @@ function PublicStories() {
     const timer = window.setTimeout(() => {
       const load = async () => {
         if (communityEnabled) {
-          const cacheKey = `${viewKey}.${page}`
+          const filterKey = hasFilters ? JSON.stringify(filters) : ''
+          const cacheKey = `${viewKey}.${filterKey}.${page}`
           const cached = pageCache.current.get(cacheKey)
           if (cached) {
             if (active) {
               setRows(cached.rows)
               setMore(cached.more)
+              setStatus('ready')
+            }
+            return
+          }
+
+          if (hasFilters) {
+            const all = await publicStoryCollection(client, {
+              category,
+              search: query,
+            })
+            const viewed = readViewedStoryIds(userId)
+            let filtered = filterPublicStories(all, filters, viewed)
+            if (sort === 'random') {
+              let ownIds: string[] = []
+              if (userId) {
+                try {
+                  ownIds = await listOwnStoryIds(client, userId)
+                } catch {
+                  /* Keep public discovery available. */
+                }
+              }
+              filtered = rankDiscoveryStories(filtered, {
+                seed: `${visitId}:${filterKey}`,
+                viewedIds: viewed,
+                ownIds,
+              })
+            } else {
+              filtered.sort((left, right) => {
+                const order =
+                  left.published_at.localeCompare(right.published_at) ||
+                  left.id.localeCompare(right.id)
+                return sort === 'oldest' ? order : -order
+              })
+            }
+            const pageRows = filtered.slice(
+              page * discoveryPageSize,
+              (page + 1) * discoveryPageSize,
+            )
+            const pageMore = filtered.length > (page + 1) * discoveryPageSize
+            pageCache.current.set(cacheKey, { rows: pageRows, more: pageMore })
+            if (active) {
+              setRows(pageRows)
+              setMore(pageMore)
               setStatus('ready')
             }
             return
@@ -331,6 +394,8 @@ function PublicStories() {
     snapshotKey,
     userId,
     visitId,
+    filters,
+    hasFilters,
   ])
   useEffect(() => {
     if (status !== 'ready' || pendingScrollRestore.current === null) return
@@ -342,6 +407,38 @@ function PublicStories() {
     pendingScrollRestore.current = window.scrollY
     setStatus('loading')
     setPage(next)
+  }
+  const closeFilters = useCallback(() => setFiltersOpen(false), [])
+  function removeFilter(label: string) {
+    setFilters((current) => {
+      if (label === 'Only unseen stories') return { ...current, unseen: false }
+      if (current.moods.includes(label as ExploreFilterState['moods'][number]))
+        return {
+          ...current,
+          moods: current.moods.filter((mood) => mood !== label),
+        }
+      if (
+        label === 'Past 7 days' ||
+        label === 'Past 30 days' ||
+        label === 'This year' ||
+        label === `${current.from} – ${current.through}`
+      )
+        return { ...current, date: 'any', from: '', through: '' }
+      const type =
+        label === 'With voice notes'
+          ? 'voice'
+          : label === 'With photos'
+            ? 'photo'
+            : label === 'Text only'
+              ? 'text'
+              : null
+      return type
+        ? { ...current, types: current.types.filter((item) => item !== type) }
+        : current
+    })
+    setRows([])
+    setPage(0)
+    setStatus('loading')
   }
   if (!client)
     return (
@@ -356,6 +453,33 @@ function PublicStories() {
           <h1>Explore</h1>
           {communityEnabled && (
             <div className="explore-sort-row">
+              <button
+                type="button"
+                className="explore-filter-trigger"
+                aria-label="Filters"
+                aria-haspopup="dialog"
+                aria-expanded={filtersOpen}
+                onClick={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  setFilterAnchor(event.currentTarget)
+                  setFilterPosition({
+                    top: Math.max(
+                      12,
+                      Math.min(rect.bottom + 8, window.innerHeight - 560),
+                    ),
+                    right: Math.max(12, window.innerWidth - rect.right),
+                  })
+                  setFiltersOpen(true)
+                }}
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                {hasFilters && (
+                  <span
+                    className="explore-filter-indicator"
+                    aria-label="Filters active"
+                  />
+                )}
+              </button>
               <label>
                 <SlidersHorizontal size={15} aria-hidden="true" />
                 <span className="sr-only">Sort public stories</span>
@@ -433,6 +557,36 @@ function PublicStories() {
           )}
         </form>
       </header>
+      {filtersOpen && (
+        <ExploreFilters
+          initial={filters}
+          anchor={filterAnchor}
+          position={filterPosition}
+          onClose={closeFilters}
+          onApply={(next) => {
+            setFilters(next)
+            setFiltersOpen(false)
+            setRows([])
+            setPage(0)
+            setStatus('loading')
+          }}
+        />
+      )}
+      {hasFilters && (
+        <div className="explore-active-filters" aria-label="Applied filters">
+          {activeFilters.map((label) => (
+            <button
+              type="button"
+              key={label}
+              aria-label={`Remove ${label} filter`}
+              onClick={() => removeFilter(label)}
+            >
+              {label}
+              <X size={13} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      )}
       {status === 'error' && (
         <div role="alert">
           Could not load public stories.
@@ -494,9 +648,13 @@ function PublicStories() {
       )}
       {status === 'ready' && !rows.length && (
         <p className="explore-empty">
-          {search || category
-            ? 'No stories match your search yet.'
-            : 'No public stories yet. A good story takes its time.'}
+          {hasFilters && filters.moods.length && !rows.length
+            ? 'No public stories match those moods.'
+            : hasFilters
+              ? 'No stories match these filters.'
+              : search || category
+                ? 'No stories match your search yet.'
+                : 'No public stories yet. A good story takes its time.'}
         </p>
       )}
       <div className="story-grid" aria-busy={status === 'loading'}>

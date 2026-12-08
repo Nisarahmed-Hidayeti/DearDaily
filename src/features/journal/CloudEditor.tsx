@@ -188,6 +188,7 @@ function EntryForm({
           tags: state.publicMetadata.public_tags?.join(', ') ?? '',
           byline: !!state.publicMetadata.public_username,
           voiceNotes: false,
+          shareMood: !!state.publicMetadata.public_mood,
         }
       : communityEnabled
         ? {
@@ -197,6 +198,7 @@ function EntryForm({
         : defaultPublicationPlan)
   const { byline } = plan
   const shareVoiceNotes = plan.voiceNotes ?? false
+  const shareMood = plan.shareMood ?? false
   useEffect(() => {
     if (!shareVoiceNotes) return
     setDraft((current) => {
@@ -562,6 +564,19 @@ function EntryForm({
                         Include a copy of voice notes in public
                       </label>
                     )}
+                  {communityEnabled && (
+                    <label className="publication-check">
+                      <input
+                        type="checkbox"
+                        checked={shareMood}
+                        disabled={!ready || busy}
+                        onChange={(event) =>
+                          patchPlan({ shareMood: event.target.checked })
+                        }
+                      />
+                      Share this mood publicly
+                    </label>
+                  )}
                   {voiceNotesEnabled &&
                     (published || !!draft.voice_notes?.length) && (
                       <p className="tiny muted">
@@ -751,13 +766,18 @@ function EntryForm({
         >
           <p>
             {confirmation === 'publish'
-              ? 'Publish this snapshot with only the category, tags, identity and photos you approve below. Your mood, journal date and account data stay private.'
+              ? 'Publish this snapshot with only the category, tags, identity, mood and photos you approve below. Your journal date and account data stay private.'
               : confirmation === 'unpublish'
                 ? 'Remove the public copy from DearDaily. Your private entry stays saved. This cannot remove copies already saved by other people.'
                 : 'Permanently delete your entry and its public copy, if any. Export a copy first if you need it.'}
           </p>
           {confirmation === 'publish' && (
             <div>
+              {shareMood && (
+                <p>
+                  Public mood: <strong>{draft.mood}</strong>
+                </p>
+              )}
               {voiceNotesEnabled &&
                 shareVoiceNotes &&
                 !!row?.voice_notes?.length && (
@@ -836,6 +856,7 @@ function EntryForm({
                         public_category: draft.category,
                         public_tags: publicationTags(draft.tags.join(',')),
                         share_voice_notes: shareVoiceNotes,
+                        share_mood: shareMood,
                       }
                     : undefined,
                 )

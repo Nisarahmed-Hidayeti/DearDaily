@@ -10,6 +10,7 @@ import { appearanceEnabled } from '../appearance/appearance'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PublicStory } from '../journal/journalApi'
 import { richPublicFields } from '../rich-editor/config'
+import type { Mood } from '../journal/entryMetadata'
 export const communityEnabled = import.meta.env.VITE_ENABLE_COMMUNITY === 'true'
 export const categories = publicCategories
 export const avatars: Record<string, string> = {
@@ -34,6 +35,8 @@ export interface PublicProfile {
   joined_month: string | null
 }
 export interface StoryMetadata {
+  public_mood?: Mood | null
+  share_mood?: boolean
   public_username: string | null
   public_category: string
   public_tags: string[]
@@ -53,7 +56,7 @@ export const profileFields =
   ',stories_collapsed' +
   (studioPolishEnabled ? ',public_panel' : '')
 export const storyFields: string =
-  'id,title,body,published_at,public_username,public_category,public_tags' +
+  'id,title,body,published_at,public_username,public_category,public_tags,public_mood' +
   richPublicFields +
   musicFields +
   (voiceNotesEnabled ? ',voice_notes' : '')
@@ -225,6 +228,34 @@ export async function storyPage(
     stories: (data ?? []).slice(0, 12) as CommunityStory[],
     more: (data?.length ?? 0) > 12,
     count: count ?? 0,
+  }
+}
+
+/** Load the public projection in bounded pages for filters that must span the full collection. */
+export async function publicStoryCollection(
+  client: SupabaseClient,
+  options: { search?: string; category?: string } = {},
+): Promise<CommunityStory[]> {
+  const pageSize = 500
+  const rows: CommunityStory[] = []
+  for (let offset = 0; ; offset += pageSize) {
+    let query = client
+      .from('public_stories')
+      .select<string, CommunityStory>(storyFields)
+      .order('published_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(offset, offset + pageSize - 1)
+    if (options.category) query = query.eq('public_category', options.category)
+    if (options.search?.trim())
+      query = query.ilike(
+        'title',
+        `%${options.search.trim().replace(/[\\%_]/g, '\\$&')}%`,
+      )
+    const { data, error } = await query
+    if (error) throw new Error('Stories unavailable')
+    const batch = (data ?? []) as CommunityStory[]
+    rows.push(...batch)
+    if (batch.length < pageSize) return rows
   }
 }
 

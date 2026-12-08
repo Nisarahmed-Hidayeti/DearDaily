@@ -36,10 +36,10 @@ function ageBand(story: StoryDiscoveryCandidate, newestTime: number): number {
   return 2
 }
 
-function diversify(
-  stories: StoryDiscoveryCandidate[],
+function diversify<T extends StoryDiscoveryCandidate>(
+  stories: T[],
   seed: string,
-): StoryDiscoveryCandidate[] {
+): T[] {
   const authorCounts = new Map<string, number>()
   const recentTopics: string[] = []
   const recentAgeBands: number[] = []
@@ -57,7 +57,7 @@ function diversify(
     band: ageBand(story, newestTime),
     random: randomValue(seed, story.id),
   }))
-  const ordered: StoryDiscoveryCandidate[] = []
+  const ordered: T[] = []
 
   while (remaining.length) {
     let bestIndex = 0
@@ -87,18 +87,20 @@ function diversify(
 }
 
 /** Fresh seeded ranking with unseen writers first, diverse authors/topics, self last. */
-export function rankDiscoveryStories(
-  candidates: StoryDiscoveryCandidate[],
+export function rankDiscoveryStories<T extends StoryDiscoveryCandidate>(
+  candidates: T[],
   options: {
     seed: string
     viewedIds?: Iterable<string>
     ownIds?: Iterable<string>
   },
-): StoryDiscoveryCandidate[] {
+): T[] {
   const viewed = new Set(options.viewedIds ?? [])
   const own = new Set(options.ownIds ?? [])
-  const unique = [
-    ...new Map(candidates.map((story) => [story.id, story])).values(),
+  const unique: T[] = [
+    ...new Map<string, T>(
+      candidates.map((story) => [story.id, story]),
+    ).values(),
   ]
   const others = unique.filter((story) => !own.has(story.id))
   const unseen = others.filter((story) => !viewed.has(story.id))
