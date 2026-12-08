@@ -119,6 +119,7 @@ let interruptNextPhotoTransfer = false
 
 const backend = createServer(async (request, response) => {
   backendRequests.push(`${request.method} ${request.url}`)
+  response.setHeader('cache-control', 'no-store')
   response.setHeader('access-control-allow-origin', origin)
   response.setHeader(
     'access-control-allow-headers',
@@ -293,6 +294,24 @@ async function readStoredEntry(page, id) {
       }),
     { account, id },
   )
+}
+
+async function verifyRefresh(page, button, condition, message) {
+  await eventually(() => button.isEnabled(), 'Journal refresh is unavailable')
+  const requestOffset = backendRequests.length
+  await button.press('Enter')
+  try {
+    // Shell preparation has its own 60-second deadline and precedes the API.
+    await eventually(condition, message, 75_000)
+    await eventually(() => button.isEnabled(), 'Journal refresh did not settle')
+  } catch (error) {
+    console.error('Journal refresh diagnostic:', {
+      requests: backendRequests.slice(requestOffset),
+      alerts: await page.getByRole('alert').allTextContents(),
+      status: await page.getByRole('status').allTextContents(),
+    })
+    throw error
+  }
 }
 
 async function testOfflineUpdate(browser) {
@@ -826,8 +845,9 @@ try {
     quotaEntryId,
     fixtureRow(quotaEntryId, 'Quota fixture', 'Original quota fixture'),
   )
-  await refresh.click()
-  await eventually(
+  await verifyRefresh(
+    second,
+    refresh,
     async () => (await readStoredEntry(second, quotaEntryId)) !== undefined,
     'Initial quota fixture was not persisted in IndexedDB',
   )
@@ -931,11 +951,13 @@ try {
   })
   const quotaStampBeforeRetry = (await readStoredEntry(second, quotaEntryId))
     .stamp
-  await refresh.click()
-  await eventually(
-    async () =>
-      (await readStoredEntry(second, quotaEntryId))?.stamp !==
-      quotaStampBeforeRetry,
+  await verifyRefresh(
+    second,
+    refresh,
+    async () => {
+      const entry = await readStoredEntry(second, quotaEntryId)
+      return !!entry && entry.stamp !== quotaStampBeforeRetry
+    },
     'Quota retry did not commit the refreshed encrypted entry to IndexedDB',
   )
   await second.reload()
@@ -998,8 +1020,9 @@ try {
     { id: interruptedEntryId, account },
   )
   assert.equal(interruptedEntry, undefined)
-  await refresh.click()
-  await eventually(
+  await verifyRefresh(
+    second,
+    refresh,
     async () => (await readStoredEntry(second, interruptedEntryId)) !== undefined,
     'Interrupted journal retry did not persist its entry',
   )
@@ -1050,8 +1073,9 @@ try {
       interruptedPhotoId,
     ),
   )
-  await refresh.click()
-  await eventually(
+  await verifyRefresh(
+    second,
+    refresh,
     async () =>
       (await readStoredEntry(second, interruptedPhotoEntryId)) !== undefined,
     'Interrupted photo fixture entry was not persisted',
@@ -1123,8 +1147,9 @@ try {
     cover_preset: null,
     page_icon: null,
   })
-  await refresh.click()
-  await eventually(
+  await verifyRefresh(
+    second,
+    refresh,
     async () => (await readStoredEntry(second, cleanupEntryId)) !== undefined,
     'Media cleanup fixture entry was not persisted',
   )
@@ -1156,10 +1181,13 @@ try {
     [photoId, cleanupPhotoId, interruptedPhotoId].sort(),
   )
   rows.delete(cleanupEntryId)
-  await refresh.click()
-  await eventually(
-    async () => (await readStoredEntry(second, cleanupEntryId)) === undefined,
-    'Deleted media cleanup fixture remained in IndexedDB',
+  await verifyRefresh(
+    second,
+    refresh,
+    async () =>
+      !(await readStoredEntry(second, cleanupEntryId)) &&
+      !(await mediaRecords()).includes(cleanupPhotoId),
+    'Deleted media cleanup fixture or its orphaned media remained in IndexedDB',
   )
   await second.getByRole('link', { name: 'Open offline journal' }).click()
   assert.equal(
