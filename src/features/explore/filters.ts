@@ -1,5 +1,14 @@
 import { availableMoods, type Mood } from '../journal/entryMetadata'
-import type { CommunityStory } from '../community/communityApi'
+type FilterableStory = {
+  id: string
+  published_at: string
+  public_mood?: Mood | null
+  public_page?: { media?: unknown[]; cover?: unknown } | null
+  voice_notes?: readonly { share?: boolean }[] | null
+  writing_document?: {
+    page?: { media?: unknown[]; cover?: unknown }
+  } | null
+}
 
 export type StoryDateFilter = 'any' | '7d' | '30d' | 'year' | 'custom'
 export type StoryTypeFilter = 'voice' | 'photo' | 'text'
@@ -21,44 +30,57 @@ export const emptyExploreFilters: ExploreFilters = {
 }
 
 export function isValidDateRange(from: string, through: string): boolean {
-  if (!from || !through) return false
-  return (
-    /^\d{4}-\d{2}-\d{2}$/.test(from) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(through) &&
-    from <= through
-  )
+  const isCalendarDate = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+    const [year, month, day] = value.split('-').map(Number)
+    const date = new Date(0)
+    date.setUTCFullYear(year, month - 1, day)
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    )
+  }
+  return isCalendarDate(from) && isCalendarDate(through) && from <= through
 }
 
-function hasPublicPhoto(story: CommunityStory): boolean {
+function hasPublicPhoto(story: FilterableStory): boolean {
   const doc = story.writing_document as
     { page?: { media?: unknown[]; cover?: unknown } } | null | undefined
-  const page = doc?.page
+  const page = story.public_page ?? doc?.page
   return Boolean(
     (Array.isArray(page?.media) && page.media.length) ||
     page?.cover === 'upload',
   )
 }
 
-function hasPublicVoice(story: CommunityStory): boolean {
+function hasPublicVoice(story: FilterableStory): boolean {
   return Boolean(story.voice_notes?.some((note) => note.share === true))
 }
 
-export function filterPublicStories(
-  stories: CommunityStory[],
+export function filterPublicStories<T extends FilterableStory>(
+  stories: T[],
   filters: ExploreFilters,
   viewedIds: Iterable<string>,
   now = new Date(),
-): CommunityStory[] {
+): T[] {
   const viewed = new Set(viewedIds)
   const moods = new Set(filters.moods)
   const types = new Set(filters.types)
+  if (
+    filters.date === 'custom' &&
+    !isValidDateRange(filters.from, filters.through)
+  )
+    return []
   let start: Date | null = null
   let end: Date | null = null
   if (filters.date === '7d' || filters.date === '30d') {
     start = new Date(now)
     start.setDate(start.getDate() - (filters.date === '7d' ? 7 : 30))
+    end = new Date(now)
   } else if (filters.date === 'year') {
     start = new Date(now.getFullYear(), 0, 1)
+    end = new Date(now)
   } else if (
     filters.date === 'custom' &&
     isValidDateRange(filters.from, filters.through)

@@ -47,6 +47,11 @@ export interface StoryCursor {
   id: string
   published_at: string
 }
+export interface PublicStoryFilterRecord extends StoryDiscoveryCandidate {
+  public_mood?: Mood | null
+  public_page?: { media?: unknown[]; cover?: unknown } | null
+  voice_notes?: Array<{ share?: boolean }>
+}
 export const profileFields =
   'username,display_name,bio,avatar,visible,joined_month' +
   (appearanceEnabled ? ',cover_id' : '') +
@@ -235,13 +240,16 @@ export async function storyPage(
 export async function publicStoryCollection(
   client: SupabaseClient,
   options: { search?: string; category?: string } = {},
-): Promise<CommunityStory[]> {
+): Promise<PublicStoryFilterRecord[]> {
   const pageSize = 500
-  const rows: CommunityStory[] = []
+  const rows: PublicStoryFilterRecord[] = []
+  const fields =
+    'id,title,published_at,public_username,public_category,public_tags,public_mood,public_page:writing_document->page' +
+    (voiceNotesEnabled ? ',voice_notes' : '')
   for (let offset = 0; ; offset += pageSize) {
     let query = client
       .from('public_stories')
-      .select<string, CommunityStory>(storyFields)
+      .select<string, PublicStoryFilterRecord>(fields)
       .order('published_at', { ascending: false })
       .order('id', { ascending: false })
       .range(offset, offset + pageSize - 1)
@@ -253,7 +261,7 @@ export async function publicStoryCollection(
       )
     const { data, error } = await query
     if (error) throw new Error('Stories unavailable')
-    const batch = (data ?? []) as CommunityStory[]
+    const batch = (data ?? []) as PublicStoryFilterRecord[]
     rows.push(...batch)
     if (batch.length < pageSize) return rows
   }

@@ -176,9 +176,13 @@ function PublicStories() {
                 return sort === 'oldest' ? order : -order
               })
             }
-            const pageRows = filtered.slice(
+            const pageMetadata = filtered.slice(
               page * discoveryPageSize,
               (page + 1) * discoveryPageSize,
+            )
+            const pageRows = await storiesByIds(
+              client,
+              pageMetadata.map(({ id }) => id),
             )
             const pageMore = filtered.length > (page + 1) * discoveryPageSize
             pageCache.current.set(cacheKey, { rows: pageRows, more: pageMore })

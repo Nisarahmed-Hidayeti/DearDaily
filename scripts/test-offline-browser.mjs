@@ -266,7 +266,7 @@ async function waitForOfflineWorker(page) {
 async function startOfflineSetup(page) {
   await page.bringToFront()
   const input = page.getByLabel('Offline passphrase')
-  await input.pressSequentially(passphrase)
+  await input.fill(passphrase)
   assert.ok(await input.evaluate((field) => field.validity.valid))
   await input.press('Enter')
   await page.waitForFunction(

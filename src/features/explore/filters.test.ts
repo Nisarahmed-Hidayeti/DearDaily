@@ -117,6 +117,85 @@ describe('Explore filters', () => {
     ).toEqual(['shared-mood'])
     expect(isValidDateRange('2026-04-03', '2026-04-04')).toBe(true)
     expect(isValidDateRange('2026-04-05', '2026-04-04')).toBe(false)
+    expect(isValidDateRange('2026-02-29', '2026-03-01')).toBe(false)
+    expect(isValidDateRange('2024-02-29', '2024-03-01')).toBe(true)
+    expect(isValidDateRange('2026-13-01', '2026-13-02')).toBe(false)
     expect(isValidDateRange('', '2026-04-04')).toBe(false)
+    expect(isValidDateRange('0001-01-01', '0001-01-02')).toBe(true)
+    expect(
+      filterPublicStories(
+        rows,
+        {
+          ...emptyExploreFilters,
+          date: 'custom',
+          from: '2026-02-29',
+          through: '2026-03-01',
+        },
+        [],
+      ),
+    ).toEqual([])
+  })
+
+  it('combines filter sections with AND, selections within a section with OR, and excludes future publications', () => {
+    const stories = [
+      story('match-happy-voice', '2026-04-07T11:59:00Z', {
+        public_mood: 'Happy',
+        voice_notes: [
+          { id: 'voice', start: 0, end: 1, share: true, title: 'Public' },
+        ],
+      }),
+      story('match-calm-photo', '2026-04-07T11:59:00Z', {
+        public_mood: 'Calm',
+        writing_document: { page: { media: ['photo'] } } as never,
+      }),
+      story('wrong-mood', '2026-04-07T11:59:00Z', {
+        public_mood: 'Tired',
+        voice_notes: [
+          { id: 'voice', start: 0, end: 1, share: true, title: 'Public' },
+        ],
+      }),
+      story('wrong-type', '2026-04-07T11:59:00Z', {
+        public_mood: 'Calm',
+      }),
+      story('future', '2026-04-08T12:01:00Z', {
+        public_mood: 'Calm',
+        writing_document: { page: { media: ['photo'] } } as never,
+      }),
+    ]
+    const matches = filterPublicStories(
+      stories,
+      {
+        ...emptyExploreFilters,
+        unseen: true,
+        moods: ['Calm', 'Happy'],
+        date: '7d',
+        types: ['voice', 'photo'],
+      },
+      ['wrong-type'],
+      new Date('2026-04-08T12:00:00Z'),
+    )
+    expect(matches.map(({ id }) => id)).toEqual([
+      'match-happy-voice',
+      'match-calm-photo',
+    ])
+    expect(
+      filterPublicStories(
+        [story('future-this-year', '2026-12-31T23:59:59Z')],
+        { ...emptyExploreFilters, date: 'year' },
+        [],
+        new Date('2026-06-01T12:00:00Z'),
+      ),
+    ).toEqual([])
+  })
+
+  it('deduplicates public story identifiers before matching', () => {
+    const duplicate = story('same', '2026-04-07T11:59:00Z')
+    expect(
+      filterPublicStories(
+        [duplicate, { ...duplicate }],
+        emptyExploreFilters,
+        [],
+      ).map(({ id }) => id),
+    ).toEqual(['same'])
   })
 })
