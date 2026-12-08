@@ -243,10 +243,20 @@ function DeviceProvider({ children }: { children: ReactNode }) {
     if (!client || !session || recovery || !navigator.onLine)
       throw new Error('Sign in online to set up offline access.')
     const persistenceRequest = (async () => {
+      let timeout: number | undefined
       try {
-        return (await navigator.storage?.persist?.()) ?? false
+        const request = navigator.storage?.persist?.()
+        if (!request) return false
+        return await Promise.race([
+          request,
+          new Promise<boolean>((resolve) => {
+            timeout = window.setTimeout(() => resolve(false), 1500)
+          }),
+        ])
       } catch {
         return false
+      } finally {
+        if (timeout !== undefined) window.clearTimeout(timeout)
       }
     })()
     const { data, error } = await client.auth.getUser(session.access_token)
