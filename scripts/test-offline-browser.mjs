@@ -255,6 +255,23 @@ async function openSettings(page) {
   await page.getByRole('link', { name: 'Settings & appearance' }).click()
 }
 
+async function startOfflineSetup(page) {
+  await page.bringToFront()
+  const input = page.getByLabel('Offline passphrase')
+  await input.pressSequentially(passphrase)
+  assert.ok(await input.evaluate((field) => field.validity.valid))
+  await input.press('Enter')
+  await page.waitForFunction(
+    () => {
+      const field = window.document.querySelector('#offline-passphrase')
+      // A valid submission resets the passphrase immediately, before download.
+      return !field || field.value === ''
+    },
+    undefined,
+    { timeout: 5000 },
+  )
+}
+
 async function readStoredEntry(page, id) {
   return page.evaluate(
     ({ account, id }) =>
@@ -291,11 +308,8 @@ async function testOfflineUpdate(browser) {
     )
     await signIn(page, email)
     await page.evaluate(() => navigator.serviceWorker.ready)
-    await page.getByLabel('Offline passphrase').fill(passphrase)
-    await page
-      .getByRole('button', { name: 'Make my journal available offline' })
-      .click()
     try {
+      await startOfflineSetup(page)
       await page
         .getByText('Journal text downloaded.', { exact: false })
         .waitFor({ timeout: 45000 })
@@ -496,11 +510,8 @@ try {
   })
   await signIn(first, email)
   await first.evaluate(() => navigator.serviceWorker.ready)
-  await first.getByLabel('Offline passphrase').fill(passphrase)
-  await first
-    .getByRole('button', { name: 'Make my journal available offline' })
-    .click()
   try {
+    await startOfflineSetup(first)
     await first
       .getByText('Journal text downloaded.', { exact: false })
       .waitFor({ timeout: 45000 })
@@ -1181,10 +1192,7 @@ try {
     const signOutPage = await signOutContext.newPage()
     await signIn(signOutPage, email)
     await signOutPage.evaluate(() => navigator.serviceWorker.ready)
-    await signOutPage.getByLabel('Offline passphrase').fill(passphrase)
-    await signOutPage
-      .getByRole('button', { name: 'Make my journal available offline' })
-      .click()
+    await startOfflineSetup(signOutPage)
     await signOutPage
       .getByText('Journal text downloaded.', { exact: false })
       .waitFor({ timeout: 45000 })
