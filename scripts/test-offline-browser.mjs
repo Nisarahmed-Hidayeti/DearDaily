@@ -267,7 +267,20 @@ async function startOfflineSetup(page) {
   await page.bringToFront()
   const input = page.getByLabel('Offline passphrase')
   await input.fill(passphrase)
-  assert.ok(await input.evaluate((field) => field.validity.valid))
+  const validity = await input.evaluate((field) => ({
+    valid: field.validity.valid,
+    valueLength: field.value.length,
+    minLength: field.minLength,
+    valueMissing: field.validity.valueMissing,
+    tooShort: field.validity.tooShort,
+    typeMismatch: field.validity.typeMismatch,
+    patternMismatch: field.validity.patternMismatch,
+    validationMessage: field.validationMessage,
+  }))
+  assert.ok(
+    validity.valid,
+    `Offline passphrase should satisfy native form validation: ${JSON.stringify(validity)}`,
+  )
   await input.press('Enter')
   await page.waitForFunction(
     () => {
@@ -830,7 +843,49 @@ try {
     0,
   )
   await signIn(second, email)
-  await second.getByText('Journal text downloaded.', { exact: false }).waitFor()
+  try {
+    await second
+      .getByText('Journal text downloaded.', { exact: false })
+      .waitFor()
+  } catch (error) {
+    const state = await second.evaluate(async () => {
+      const sessionKey = Object.keys(localStorage).find((key) =>
+        key.endsWith('-auth-token'),
+      )
+      let sessionUserId
+      try {
+        sessionUserId = sessionKey
+          ? JSON.parse(localStorage.getItem(sessionKey) ?? '{}').user?.id
+          : undefined
+      } catch {
+        sessionUserId = undefined
+      }
+      const database = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('deardaily-offline-journal', 2)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      try {
+        const vaults = await new Promise((resolve, reject) => {
+          const request = database
+            .transaction('vaults', 'readonly')
+            .objectStore('vaults')
+            .getAll()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+        return { sessionUserId, vaults }
+      } finally {
+        database.close()
+      }
+    })
+    console.error(
+      'Account-switch offline restore diagnostic:',
+      (await second.locator('body').innerText()).slice(-2400),
+      state,
+    )
+    throw error
+  }
   await second.getByLabel('Offline passphrase').fill(passphrase)
   await second.getByRole('button', { name: 'Unlock offline journal' }).click()
   const openJournal = second.getByRole('link', {
