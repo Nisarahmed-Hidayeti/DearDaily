@@ -456,11 +456,11 @@ function PublicStories() {
         <div className="explore-heading-row">
           <h1>Explore</h1>
           {communityEnabled && (
-            <div className="explore-sort-row">
+            <div className="explore-filter-row">
               <button
                 type="button"
                 className="explore-filter-trigger"
-                aria-label="Filters"
+                aria-label="Filters and sorting"
                 aria-haspopup="dialog"
                 aria-expanded={filtersOpen}
                 onClick={(event) => {
@@ -477,30 +477,13 @@ function PublicStories() {
                 }}
               >
                 <SlidersHorizontal size={16} aria-hidden="true" />
-                {hasFilters && (
+                {(hasFilters || sort !== 'random') && (
                   <span
                     className="explore-filter-indicator"
-                    aria-label="Filters active"
+                    aria-label="Explore options active"
                   />
                 )}
               </button>
-              <label>
-                <span className="sr-only">Sort public stories</span>
-                <select
-                  value={sort}
-                  onChange={(e) => {
-                    setRows([])
-                    pendingScrollRestore.current = null
-                    setSort(e.target.value as 'random' | 'latest' | 'oldest')
-                    setPage(0)
-                    setStatus('loading')
-                  }}
-                >
-                  <option value="random">Random</option>
-                  <option value="latest">Latest</option>
-                  <option value="oldest">Oldest</option>
-                </select>
-              </label>
             </div>
           )}
         </div>
@@ -563,13 +546,16 @@ function PublicStories() {
       {filtersOpen && (
         <ExploreFilters
           initial={filters}
+          initialSort={sort}
           anchor={filterAnchor}
           position={filterPosition}
           onClose={closeFilters}
-          onApply={(next) => {
+          onApply={(next, nextSort) => {
             setFilters(next)
+            setSort(nextSort)
             setFiltersOpen(false)
             setRows([])
+            pendingScrollRestore.current = null
             setPage(0)
             setStatus('loading')
           }}

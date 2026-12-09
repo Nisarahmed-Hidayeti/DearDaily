@@ -65,8 +65,9 @@ it('shows people only for a matching search and keeps the story filters', async 
     'aria-pressed',
     'true',
   )
-  expect(screen.getByLabelText('Sort public stories')).toBeInTheDocument()
-  expect(screen.getByLabelText('Sort public stories')).toHaveValue('random')
+  fireEvent.click(screen.getByRole('button', { name: 'Filters and sorting' }))
+  expect(screen.getByLabelText('Sort by')).toHaveValue('random')
+  fireEvent.keyDown(window, { key: 'Escape' })
   expect(searchPublicProfiles).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Personal' }))
   await waitFor(() =>
@@ -136,8 +137,11 @@ it('uses chronological cursor sorting when Latest or Oldest is selected', async 
       <Explore />
     </MemoryRouter>,
   )
-  const sort = screen.getByLabelText('Sort public stories')
-  fireEvent.change(sort, { target: { value: 'latest' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Filters and sorting' }))
+  fireEvent.change(screen.getByLabelText('Sort by'), {
+    target: { value: 'latest' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
   await waitFor(() =>
     expect(storyPage).toHaveBeenCalledWith(
       expect.anything(),
@@ -156,7 +160,11 @@ it('uses chronological cursor sorting when Latest or Oldest is selected', async 
       }),
     ),
   )
-  fireEvent.change(sort, { target: { value: 'oldest' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Filters and sorting' }))
+  fireEvent.change(screen.getByLabelText('Sort by'), {
+    target: { value: 'oldest' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
   await waitFor(() =>
     expect(storyPage).toHaveBeenLastCalledWith(
       expect.anything(),
