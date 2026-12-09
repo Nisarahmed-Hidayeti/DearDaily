@@ -249,6 +249,20 @@ async function signIn(page, address) {
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.waitForURL('**/app/settings')
+  await page.waitForFunction((address) => {
+    const key = Object.keys(localStorage).find((item) =>
+      item.endsWith('-auth-token'),
+    )
+    try {
+      return (
+        !!key &&
+        JSON.parse(localStorage.getItem(key) ?? '{}').user?.email === address
+      )
+    } catch {
+      return false
+    }
+  }, address)
+  await page.getByRole('heading', { name: 'Make yourself at home.' }).waitFor()
 }
 
 async function openSettings(page) {
@@ -266,7 +280,8 @@ async function waitForOfflineWorker(page) {
 async function startOfflineSetup(page) {
   await page.bringToFront()
   const input = page.getByLabel('Offline passphrase')
-  await input.fill(passphrase)
+  await input.fill('')
+  await input.pressSequentially(passphrase)
   const validity = await input.evaluate((field) => ({
     valid: field.validity.valid,
     valueLength: field.value.length,
