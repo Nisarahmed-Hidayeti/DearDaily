@@ -485,7 +485,6 @@ function PublicStories() {
                 )}
               </button>
               <label>
-                <SlidersHorizontal size={15} aria-hidden="true" />
                 <span className="sr-only">Sort public stories</span>
                 <select
                   value={sort}
