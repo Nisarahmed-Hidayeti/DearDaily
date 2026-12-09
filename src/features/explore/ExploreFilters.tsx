@@ -5,18 +5,21 @@ import { isValidDateRange } from './filters'
 
 export function ExploreFilters({
   initial,
+  initialSort,
   anchor,
   position,
   onApply,
   onClose,
 }: {
   initial: Filters
+  initialSort: 'random' | 'latest' | 'oldest'
   anchor: HTMLElement | null
   position?: { top: number; right: number }
-  onApply: (filters: Filters) => void
+  onApply: (filters: Filters, sort: 'random' | 'latest' | 'oldest') => void
   onClose: () => void
 }) {
   const [draft, setDraft] = useState(initial)
+  const [sort, setSort] = useState(initialSort)
   const panel = useRef<HTMLDivElement>(null)
   const returnFocus = anchor
   useEffect(() => {
@@ -92,11 +95,11 @@ export function ExploreFilters({
         }
       >
         <header className="explore-filter-head">
-          <h2 id="explore-filter-title">Filters</h2>
+          <h2 id="explore-filter-title">Filters and sorting</h2>
           <button
             type="button"
             className="text-button"
-            onClick={() =>
+            onClick={() => {
               setDraft({
                 unseen: false,
                 moods: [],
@@ -105,12 +108,27 @@ export function ExploreFilters({
                 through: '',
                 types: [],
               })
-            }
+              setSort('random')
+            }}
           >
             Reset
           </button>
         </header>
         <div className="explore-filter-content">
+          <fieldset className="explore-filter-section">
+            <legend>Sort by</legend>
+            <select
+              aria-label="Sort by"
+              value={sort}
+              onChange={(event) =>
+                setSort(event.target.value as typeof sort)
+              }
+            >
+              <option value="random">Random</option>
+              <option value="latest">Latest</option>
+              <option value="oldest">Oldest</option>
+            </select>
+          </fieldset>
           <section className="explore-filter-section">
             <label className="explore-unseen-toggle">
               <span>
@@ -215,9 +233,9 @@ export function ExploreFilters({
               draft.date === 'custom' &&
               !isValidDateRange(draft.from, draft.through)
             }
-            onClick={() => onApply(draft)}
+            onClick={() => onApply(draft, sort)}
           >
-            Apply filters
+            Apply filters and sort
           </button>
         </footer>
       </section>
