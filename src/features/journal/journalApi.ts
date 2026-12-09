@@ -389,9 +389,12 @@ export async function publishStory(
     ...(communityEnabled && metadata
       ? Object.fromEntries(
           Object.entries(metadata).filter(
-            ([key]) => key !== 'share_voice_notes',
+            ([key]) => key !== 'share_voice_notes' && key !== 'share_mood',
           ),
         )
+      : {}),
+    ...(communityEnabled
+      ? { public_mood: metadata?.share_mood === true ? entry.mood : null }
       : {}),
   }
   const query = exists
