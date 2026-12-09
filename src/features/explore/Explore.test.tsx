@@ -141,7 +141,9 @@ it('uses chronological cursor sorting when Latest or Oldest is selected', async 
   fireEvent.change(screen.getByLabelText('Sort by'), {
     target: { value: 'latest' },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Apply filters and sort' }),
+  )
   await waitFor(() =>
     expect(storyPage).toHaveBeenCalledWith(
       expect.anything(),
@@ -164,7 +166,9 @@ it('uses chronological cursor sorting when Latest or Oldest is selected', async 
   fireEvent.change(screen.getByLabelText('Sort by'), {
     target: { value: 'oldest' },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Apply filters and sort' }),
+  )
   await waitFor(() =>
     expect(storyPage).toHaveBeenLastCalledWith(
       expect.anything(),

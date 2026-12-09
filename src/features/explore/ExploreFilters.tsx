@@ -99,7 +99,7 @@ export function ExploreFilters({
           <button
             type="button"
             className="text-button"
-            onClick={() =>
+            onClick={() => {
               setDraft({
                 unseen: false,
                 moods: [],
@@ -109,7 +109,7 @@ export function ExploreFilters({
                 types: [],
               })
               setSort('random')
-            }
+            }}
           >
             Reset
           </button>
