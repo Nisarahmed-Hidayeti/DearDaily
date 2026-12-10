@@ -2,6 +2,17 @@
 
 **Decision on December 6, 2026 — NO-GO for public registration and the 1.0 release.** Keep the hosted and frontend registration gates closed. Keep the application version at 0.0.0 and Android and iOS paused. This report covers the findings below and records the acceptance work still open.
 
+## Current launch checkpoint — December 10, 2026
+
+The owner reports personally completing the account privacy checks. Record those checks as **owner-reported verification**; do not ask the owner to repeat them unless a concrete new security defect is found. They have not been independently reproduced in this checkpoint.
+
+- **Netlify:** The production environment value for `VITE_ALLOW_SIGNUP` is `true`, while the checked-in build default is `false`; the live signup form is consequently still closed. PR #210 makes the production context explicitly `true` while retaining `false` by default. Netlify's Deploy Preview, branch, preview-server, and local contexts were each observed as `false`.
+- **Supabase Auth:** Production “Allow new users to sign up” is `off`; email and Google providers are enabled, email confirmation is `on`, anonymous sign-in and manual identity linking are `off`. Turnstile protection is `on`, custom SMTP is `on` (Brevo relay, 587), and sign-up/sign-in is limited to 30 requests per 5 minutes per IP. Leaked-password protection is `off` on the current Free plan.
+- **Google OAuth:** Audience is External / In production; no sensitive or restricted scopes are configured, so Google reports scope verification is not required. Branding is not verified. The configured web client has only `http://localhost:5173` as an authorized JavaScript origin, and consent-screen home/privacy/terms links still use the legacy Netlify domain. The signed-in Google account cannot access the `deardaily.blog` Search Console property. Do not claim Google brand verification or a production OAuth round-trip passed.
+- **Account deletion:** The app records a manual deletion request and tells users their account and public stories remain until owner review. Code review found no owner fulfillment interface or documented end-to-end purge procedure. No real account was deleted; fulfillment and media cleanup have not been verified.
+- **Recovery and optional activation:** The latest verified encrypted database/Auth and media pair remains dated December 4, 2026; the fresh checkpoint and Drive copy requested for this launch are pending. Production offline activation remains disabled. CSP remains report-only and is not enforced. Android and iOS remain paused.
+- **Version/release:** `package.json` remains `0.0.0`; no `v1.0.0` tag or GitHub release has been published.
+
 ## Repository and production baseline
 
 PR [#176](https://github.com/Nisarahmed-Hidayeti/DearDaily/pull/176) merged at `441f090` and passed main CI. Seven subsequent cover/emoji/editor revisions through `d11d95e` passed. Ten consecutive main runs from `715cf35` through `4839ca0` failed. The [head run](https://github.com/Nisarahmed-Hidayeti/DearDaily/actions/runs/47576746720) stopped in the editor lifetime test before reaching the database checks. Investigation branched from `4839ca0` in a separate worktree. Engineering fixes are in [PR #177](https://github.com/Nisarahmed-Hidayeti/DearDaily/pull/177).
