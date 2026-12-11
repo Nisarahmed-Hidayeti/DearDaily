@@ -1,0 +1,170 @@
+import { Search, SlidersHorizontal } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
+import { availableMoods } from '../journal/entryMetadata'
+
+export const journalSortKey = 'deardaily.journal-sort'
+export type JournalSort = 'random' | 'newest' | 'oldest' | 'title'
+
+export function JournalFilters({
+  search,
+  onSearch,
+  order,
+  mood,
+  date,
+  onApply,
+}: {
+  search: string
+  onSearch: (value: string) => void
+  order: JournalSort
+  mood: string
+  date: string
+  onApply: (order: JournalSort, mood: string, date: string) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const title = useId()
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState({ order, mood, date })
+  const [position, setPosition] = useState({ top: 12, right: 12 })
+  const active = order !== 'random' || mood !== 'All moods' || Boolean(date)
+
+  return (
+    <div className="journal-search-toolbar">
+      <div className="explore-heading-row">
+        <h2>Your pages</h2>
+        <button
+          type="button"
+          className="explore-filter-trigger"
+          aria-label="Filters and sorting"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect()
+            setDraft({ order, mood, date })
+            setPosition({
+              top: Math.max(12, Math.min(rect.bottom + 8, innerHeight - 572)),
+              right: Math.max(12, innerWidth - rect.right),
+            })
+            dialog.current?.showModal()
+            setOpen(true)
+          }}
+        >
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          {active && (
+            <span
+              className="explore-filter-indicator"
+              aria-label="Journal options active"
+            />
+          )}
+        </button>
+      </div>
+      <label className="explore-search">
+        <Search size={19} aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Search your pages"
+          placeholder="Search title, words or tags"
+          value={search}
+          onChange={(event) => onSearch(event.target.value)}
+        />
+      </label>
+      <dialog
+        ref={dialog}
+        className="explore-filter-panel journal-filter-dialog"
+        aria-labelledby={title}
+        style={
+          {
+            '--journal-filter-top': `${position.top}px`,
+            '--journal-filter-right': `${position.right}px`,
+          } as React.CSSProperties
+        }
+        onClose={() => setOpen(false)}
+        onClick={(event) => {
+          if (event.target !== event.currentTarget) return
+          const rect = event.currentTarget.getBoundingClientRect()
+          if (
+            event.clientX < rect.left ||
+            event.clientX > rect.right ||
+            event.clientY < rect.top ||
+            event.clientY > rect.bottom
+          )
+            dialog.current?.close()
+        }}
+      >
+        <header className="explore-filter-head">
+          <h2 id={title}>Filters and sorting</h2>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() =>
+              setDraft({
+                order: 'random',
+                mood: 'All moods',
+                date: '',
+              })
+            }
+          >
+            Reset
+          </button>
+        </header>
+        <div className="explore-filter-content">
+          <fieldset className="explore-filter-section">
+            <legend>Sort by</legend>
+            <select
+              aria-label="Sort by"
+              value={draft.order}
+              onChange={(event) =>
+                setDraft({ ...draft, order: event.target.value as JournalSort })
+              }
+            >
+              <option value="random">Random</option>
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="title">Title</option>
+            </select>
+          </fieldset>
+          <fieldset className="explore-filter-section">
+            <legend>Mood</legend>
+            <div className="explore-mood-options">
+              {['All moods', ...availableMoods.map(([name]) => name)].map(
+                (name) => (
+                  <button
+                    type="button"
+                    key={name}
+                    aria-pressed={name === draft.mood}
+                    onClick={() => setDraft({ ...draft, mood: name })}
+                  >
+                    {name}
+                  </button>
+                ),
+              )}
+            </div>
+          </fieldset>
+          <fieldset className="explore-filter-section">
+            <legend>Date</legend>
+            <input
+              className="journal-filter-date"
+              aria-label="Date"
+              type="date"
+              value={draft.date}
+              onChange={(event) =>
+                setDraft({ ...draft, date: event.target.value })
+              }
+            />
+          </fieldset>
+        </div>
+        <footer className="explore-filter-footer">
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              onApply(draft.order, draft.mood, draft.date)
+              dialog.current?.close()
+            }}
+          >
+            Apply filters and sort
+          </button>
+        </footer>
+      </dialog>
+    </div>
+  )
+}

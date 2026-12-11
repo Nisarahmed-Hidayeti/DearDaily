@@ -2573,3 +2573,38 @@ main:focus {
     transition: none;
   }
 }
+
+.journal-search-toolbar {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.journal-search-toolbar .explore-heading-row h2 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 32px);
+}
+
+.journal-filter-dialog {
+  margin: 0;
+}
+
+.journal-filter-dialog:not([open]) {
+  display: none;
+}
+
+.journal-filter-date {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .journal-filter-dialog {
+    inset: var(--journal-filter-top) var(--journal-filter-right) auto auto;
+  }
+}
+
+@media (max-width: 767px) {
+  .journal-filter-dialog::backdrop {
+    background: #0006;
+  }
+}
