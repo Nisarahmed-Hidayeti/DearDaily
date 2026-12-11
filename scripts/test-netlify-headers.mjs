@@ -35,9 +35,14 @@ assert.doesNotMatch(
 assert.match(
   config,
   /\[build\.environment\][\s\S]*?VITE_ALLOW_SIGNUP\s*=\s*"false"/,
-  'Every Netlify deploy context must present registration as closed until explicitly reopened',
+  'Non-production Netlify builds must keep registration closed',
+)
+assert.match(
+  config,
+  /\[context\.production\.environment\][\s\S]*?VITE_ALLOW_SIGNUP\s*=\s*"true"/,
+  'The production build must expose the public signup flow',
 )
 
 console.log('PASS Netlify browser permissions policy')
 console.log('PASS restrictive CSP report-only policy')
-console.log('PASS closed registration UI configuration')
+console.log('PASS production-only registration UI configuration')
