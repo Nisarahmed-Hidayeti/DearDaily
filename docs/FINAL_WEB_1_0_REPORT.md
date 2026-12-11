@@ -1,17 +1,17 @@
 # DearDaily Web 1.0 release investigation
 
-**Decision on December 6, 2026 — NO-GO for public registration and the 1.0 release.** Keep the hosted and frontend registration gates closed. Keep the application version at 0.0.0 and Android and iOS paused. This report covers the findings below and records the acceptance work still open.
+**Historical decision on December 6, 2026 — NO-GO at that checkpoint.** That decision is superseded by the owner's explicit December 11 authorization to open public registration and publish v1.0.0. The current status and remaining verified release work are recorded below.
 
-## Current launch checkpoint — December 10, 2026
+## Current launch checkpoint — December 11, 2026
 
 The owner reports personally completing the account privacy checks. Record those checks as **owner-reported verification**; do not ask the owner to repeat them unless a concrete new security defect is found. They have not been independently reproduced in this checkpoint.
 
-- **Netlify:** The production environment value for `VITE_ALLOW_SIGNUP` is `true`, while the checked-in build default is `false`; the live signup form is consequently still closed. PR #210 makes the production context explicitly `true` while retaining `false` by default. Netlify's Deploy Preview, branch, preview-server, and local contexts were each observed as `false`.
-- **Supabase Auth:** Production “Allow new users to sign up” is `off`; email and Google providers are enabled, email confirmation is `on`, anonymous sign-in and manual identity linking are `off`. Turnstile protection is `on`, custom SMTP is `on` (Brevo relay, 587), and sign-up/sign-in is limited to 30 requests per 5 minutes per IP. Leaked-password protection is `off` on the current Free plan.
+- **Netlify and live signup:** PR [#210](https://github.com/Nisarahmed-Hidayeti/DearDaily/pull/210) merged at `d91ff51`; the checked-in default remains `VITE_ALLOW_SIGNUP=false` and the production context is `true`. The live `/auth/sign-up` page returned HTTP 200 and displayed enabled email fields, enabled Google sign-in, and “Verification complete” from Turnstile. No account was submitted or created.
+- **Supabase Auth:** Production “Allow new users to sign up” is now `on` and persisted after reload. Email and Google providers remain enabled; email confirmation is `on`; anonymous sign-in and manual identity linking are `off`. Turnstile protection remains on, custom SMTP uses the Brevo relay on port 587, and sign-up/sign-in is limited to 30 requests per 5 minutes per IP. Leaked-password protection remains off on the current Free plan. No security protections were loosened.
 - **Google OAuth:** Audience is External / In production; no sensitive or restricted scopes are configured, so Google reports scope verification is not required. Branding is not verified. The configured web client has only `http://localhost:5173` as an authorized JavaScript origin, and consent-screen home/privacy/terms links still use the legacy Netlify domain. The signed-in Google account cannot access the `deardaily.blog` Search Console property. Do not claim Google brand verification or a production OAuth round-trip passed.
 - **Account deletion:** The app records a manual deletion request and tells users their account and public stories remain until owner review. Code review found no owner fulfillment interface or documented end-to-end purge procedure. No real account was deleted; fulfillment and media cleanup have not been verified.
-- **Recovery and optional activation:** The latest verified encrypted database/Auth and media pair remains dated December 4, 2026; the fresh checkpoint and Drive copy requested for this launch are pending. Production offline activation remains disabled. CSP remains report-only and is not enforced. Android and iOS remain paused.
-- **Version/release:** `package.json` remains `0.0.0`; no `v1.0.0` tag or GitHub release has been published.
+- **Recovery and optional activation:** Per the owner's December 11 decision, the December 4 AES-256 encrypted database/Auth and media backups are accepted for launch despite their age and documented restore limitations. Existing local and private Google Drive copies are retained; no fresh checkpoint was made. Production offline activation remains disabled. CSP remains report-only and is not enforced. Android and iOS remain paused.
+- **Version/release:** The version bump to `1.0.0` is being prepared on the release branch. Main CI and CodeQL for `d91ff51` are still running; no `v1.0.0` tag or official GitHub release exists yet.
 
 ## Repository and production baseline
 
@@ -78,9 +78,9 @@ The in-app browser opened an existing ordinary QA B session. The synthetic entry
 
 ## Owner participation and release controls
 
-Make the second disposable account available through a normal sign-in flow in a separate browser profile and complete any real CAPTCHA or consent prompts there. Keep passwords, refresh tokens, recovery links and service credentials out of chat, logs and Git. The first account must still be available for cross-account checks. Approve permanent deletion only after the test matrix and exact fixture inventory are complete. Hosted onboarding requires an approved protected test environment or an equivalent controlled route. Run or confirm the off-device backup and review retention and provider settings where owner access is required.
+The owner reports completing the account privacy checks; preserve them as owner-reported evidence without repeating them absent a concrete new defect. The owner accepts the recovery limitations of the December 4 encrypted backups, which remain retained in the existing private Drive folder and locally. Public registration, production deployment, PR #210 merge, and official v1.0.0 publication are explicitly authorized. Keep Android/iOS and offline activation paused, preserve all current authentication and privacy controls, and retain rollback instructions if signup activation fails.
 
-When critical gates pass, set the version to 1.0.0, commit as `1.0`, tag `v1.0.0`, and prepare notes and production evidence. Obtain explicit approval before changing both signup gates. If activation fails, disable hosted signup immediately and redeploy with `VITE_ALLOW_SIGNUP=false`; confirm the signup form is closed and existing users can sign in.
+After the merged signup change and its production verification pass, set the version to 1.0.0, commit as `1.0`, tag `v1.0.0`, and publish the official GitHub release. If activation fails, disable hosted signup and redeploy with `VITE_ALLOW_SIGNUP=false`; confirm the signup form is closed and existing users can sign in.
 
 ## Security audit update — December 7, 2026
 
