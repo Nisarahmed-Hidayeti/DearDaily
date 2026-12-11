@@ -76,12 +76,22 @@ select is(public.private_journal_page_after('',null,null,'newest',
   '00025','insert before page boundary and delete boundary do not shift the cursor')
 from seek_boundary;
 select is(public.private_journal_page_after('',null,null,'title',null,null,null,null)->0->>'title','00001','cursor supports title ordering');
+create temporary table shuffled_page as
+select public.private_journal_page_after('',null,null,'random:seed-one',null,null,null,null) as items;
+select is(items, public.private_journal_page_after('',null,null,'random:seed-one',null,null,null,null),
+  'the same random seed gives the same order') from shuffled_page;
+select isnt(items, public.private_journal_page_after('',null,null,'random:seed-two',null,null,null,null),
+  'a new seed reshuffles the journal') from shuffled_page;
+select is(public.private_journal_page_after('',null,null,'random:seed-one',
+  (items->23->>'id')::uuid,items->23->>'title',(items->23->>'entry_date')::date,null)->0->>'id',
+  items->24->>'id','random cursor begins with the previous lookahead') from shuffled_page;
 select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select is(jsonb_array_length(public.private_journal_page('',null,null,'newest',0)),0,'second account sees no summaries');
 select is((public.private_journal_overview(current_date-83,current_date)->>'total')::int,0,'second account sees no counts');
 select ok(not has_function_privilege('anon','public.private_journal_page(text,text,date,text,integer)','execute'),'anonymous page RPC denied');
 select ok(not has_function_privilege('anon','public.private_journal_overview(date,date)','execute'),'anonymous overview RPC denied');
 select is(jsonb_array_length(public.private_journal_page_after('',null,null,'newest',null,null,null,null)),0,'cursor query respects account isolation');
+select is(jsonb_array_length(public.private_journal_page_after('',null,null,'random:seed-one',null,null,null,null)),0,'random cursor respects account isolation');
 select ok(not has_function_privilege('anon','public.private_journal_page_after(text,text,date,text,uuid,text,date,timestamptz)','execute'),'anonymous cursor RPC denied');
 select * from finish();
 rollback;

@@ -1,5 +1,13 @@
 import { PinControl } from '../pins/PinControl'
-import { availableMoods } from '../journal/entryMetadata'
+import {
+  JournalFilters,
+  journalSortKey,
+  type JournalSort,
+} from './JournalFilters'
+import {
+  readSortPreference,
+  saveSortPreference,
+} from '../../lib/sortPreference'
 import { entryIcon } from '../rich-editor/emojis'
 import { PageCover } from '../rich-editor/PageCover'
 import { useEffect, useState } from 'react'
@@ -29,7 +37,11 @@ export default function CloudDashboard({
   const [mood, setMood] = useState('All moods')
   const [date, setDate] = useState('')
   const [deviceDrafts, setDeviceDrafts] = useState(() => listDeviceDrafts())
-  const [order, setOrder] = useState('newest')
+  const [order, setOrder] = useState(() =>
+    readSortPreference(journalSortKey, ['newest', 'oldest', 'title'] as const),
+  )
+  const [shuffleSeed] = useState(() => crypto.randomUUID())
+  const [homeRows, setHomeRows] = useState<EntrySummary[]>([])
   const [cursors, setCursors] = useState<(JournalCursor | null)[]>([null])
   const [nextCursor, setNextCursor] = useState<JournalCursor | null>(null)
   const page = cursors.length - 1
@@ -49,7 +61,7 @@ export default function CloudDashboard({
           search,
           mood: mood === 'All moods' ? null : mood,
           date: date || null,
-          order,
+          order: order === 'random' ? `random:${shuffleSeed}` : order,
           after,
         })
         if (active && request === sequence) {
@@ -68,7 +80,7 @@ export default function CloudDashboard({
       window.clearTimeout(delay)
       window.removeEventListener('focus', load)
     }
-  }, [client, session, refresh, search, mood, date, order, after])
+  }, [client, session, refresh, search, mood, date, order, after, shuffleSeed])
   useEffect(() => {
     if (!client || !session) return
     let active = true
@@ -91,6 +103,24 @@ export default function CloudDashboard({
       window.removeEventListener('focus', load)
     }
   }, [client, session, refresh, activityWindow])
+  useEffect(() => {
+    if (!client || !session || library) return
+    let active = true
+    void readJournalPage(client, {
+      search: '',
+      mood: null,
+      date: null,
+      order: 'newest',
+      after: null,
+    })
+      .then(({ rows }) => {
+        if (active) setHomeRows(rows)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [client, session, library, refresh])
   useEffect(() => {
     const refreshLocal = () => setDeviceDrafts(listDeviceDrafts())
     window.addEventListener('focus', refreshLocal)
@@ -166,68 +196,36 @@ export default function CloudDashboard({
           )}
           {!library && (
             <HomeSanctuary
-              memories={rows}
+              memories={homeRows}
               total={overview?.total}
               words={overview?.words}
               activeDates={overview ? Object.keys(overview.activity) : []}
             />
           )}
           <section className="panel recent">
-            <h2>Your pages</h2>
-            <div className="filters journal-filters">
-              <label>
-                Sort
-                <select
-                  value={order}
-                  onChange={(e) => {
-                    setOrder(e.target.value)
-                    resetPage()
-                  }}
-                >
-                  <option value="newest">Newest</option>
-                  <option value="oldest">Oldest</option>
-                  <option value="title">Title</option>
-                </select>
-              </label>
-              <label className="journal-filter-search">
-                Search
-                <input
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value)
-                    resetPage()
-                  }}
-                  placeholder="Title, words or tags"
-                />
-              </label>
-              <label>
-                Mood
-                <select
-                  value={mood}
-                  onChange={(e) => {
-                    setMood(e.target.value)
-                    resetPage()
-                  }}
-                >
-                  {['All moods', ...availableMoods.map((mood) => mood[0])].map(
-                    (m) => (
-                      <option key={m}>{m}</option>
-                    ),
-                  )}
-                </select>
-              </label>
-              <label>
-                Date
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => {
-                    setDate(e.target.value)
-                    resetPage()
-                  }}
-                />
-              </label>
-            </div>
+            <JournalFilters
+              search={search}
+              onSearch={(value) => {
+                setSearch(value)
+                resetPage()
+              }}
+              order={order}
+              mood={mood}
+              date={date}
+              onApply={(nextOrder: JournalSort, nextMood, nextDate) => {
+                saveSortPreference(journalSortKey, nextOrder)
+                if (
+                  nextOrder === order &&
+                  nextMood === mood &&
+                  nextDate === date
+                )
+                  return
+                setOrder(nextOrder)
+                setMood(nextMood)
+                setDate(nextDate)
+                resetPage()
+              }}
+            />
             {status === 'ready' && !rows.length && (
               <div className="empty-state">
                 <h3>
