@@ -179,8 +179,9 @@ it('provides a journal library destination without overview widgets', () => {
     screen.getByRole('heading', { name: 'My Journal' }),
   ).toBeInTheDocument()
   expect(
-    screen.getByRole('heading', { name: 'Your pages' }),
-  ).toBeInTheDocument()
+    screen.getByRole('heading', { name: 'Journal entries' }),
+  ).toHaveClass('sr-only')
+  expect(screen.queryByText('Your pages')).toBeNull()
   expect(screen.getByRole('link', { name: 'New entry' })).toBeInTheDocument()
   expect(screen.queryByText('24')).toBeNull()
   expect(
