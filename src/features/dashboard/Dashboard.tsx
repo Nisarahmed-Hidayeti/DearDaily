@@ -2,7 +2,7 @@ import { useOffline } from '../offline/OfflineProvider'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowRight, BookOpen, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { LoadingState, PageHeading } from '../../components/Shared'
+import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { RequireAccount } from '../auth/AuthPages'
 import { journalEnabled } from '../journal/journalApi'
@@ -40,6 +40,11 @@ function DeviceJournal({
       <JournalFilters
         {...toolbar}
         headingId="device-pages-title"
+        pageHeading={
+          library
+            ? { eyebrow: 'Your journal / Library', title: 'My Journal' }
+            : undefined
+        }
         action={
           library ? (
             <Link
@@ -181,8 +186,6 @@ function DeviceJournalPage() {
   }, [])
   return (
     <div className="page journal-library">
-      <PageHeading eyebrow="Your journal / Library" title="My Journal" />
-      <p className="page-subtitle">Private pages saved in this browser.</p>
       <DeviceJournal drafts={drafts} library />
     </div>
   )
