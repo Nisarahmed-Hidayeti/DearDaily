@@ -1,6 +1,5 @@
 import { Search, SlidersHorizontal } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { availableMoods } from '../journal/entryMetadata'
 
 export const journalSortKey = 'deardaily.journal-sort'
@@ -9,7 +8,6 @@ export type JournalSort = 'random' | 'newest' | 'oldest' | 'title'
 export function JournalFilters({
   heading = 'Your pages',
   headingId,
-  action,
   search,
   onSearch,
   order,
@@ -19,7 +17,6 @@ export function JournalFilters({
 }: {
   heading?: string
   headingId?: string
-  action?: ReactNode
   search: string
   onSearch: (value: string) => void
   order: JournalSort
@@ -38,34 +35,31 @@ export function JournalFilters({
     <div className="explore-intro journal-search-toolbar">
       <div className="explore-heading-row">
         <h2 id={headingId}>{heading}</h2>
-        <div className="journal-heading-actions">
-          {action}
-          <button
-            type="button"
-            className="explore-filter-trigger"
-            aria-label="Filters and sorting"
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect()
-              setDraft({ order, mood, date })
-              setPosition({
-                top: Math.max(12, Math.min(rect.bottom + 8, innerHeight - 572)),
-                right: Math.max(12, innerWidth - rect.right),
-              })
-              dialog.current?.showModal()
-              setOpen(true)
-            }}
-          >
-            <SlidersHorizontal size={16} aria-hidden="true" />
-            {active && (
-              <span
-                className="explore-filter-indicator"
-                aria-label="Journal options active"
-              />
-            )}
-          </button>
-        </div>
+        <button
+          type="button"
+          className="explore-filter-trigger"
+          aria-label="Filters and sorting"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect()
+            setDraft({ order, mood, date })
+            setPosition({
+              top: Math.max(12, Math.min(rect.bottom + 8, innerHeight - 572)),
+              right: Math.max(12, innerWidth - rect.right),
+            })
+            dialog.current?.showModal()
+            setOpen(true)
+          }}
+        >
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          {active && (
+            <span
+              className="explore-filter-indicator"
+              aria-label="Journal options active"
+            />
+          )}
+        </button>
       </div>
       <label className="explore-search">
         <Search size={19} aria-hidden="true" />

@@ -2586,38 +2586,12 @@ main:focus {
   line-height: 1.25;
 }
 
-.journal-heading-actions {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex: 0 0 auto;
-}
-
-.journal-new-entry {
-  gap: 8px;
-  min-height: 40px;
-  padding: 9px 14px;
+.journal-library > .page-heading .button {
+  gap: 10px;
+  min-height: 44px;
+  padding: 11px 18px;
   border-radius: 10px;
-  font-size: 12px;
-}
-
-.journal-new-entry svg {
-  flex: 0 0 auto;
-}
-
-@media (max-width: 560px) {
-  .journal-heading-actions {
-    gap: 7px;
-  }
-  .journal-new-entry {
-    width: 40px;
-    min-width: 40px;
-    min-height: 40px;
-    padding: 0;
-  }
-  .journal-new-entry span {
-    display: none;
-  }
+  font-size: 13px;
 }
 
 .journal-library .journal-gallery .visibility {
