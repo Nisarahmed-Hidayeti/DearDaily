@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { LoadingState } from '../../components/Shared'
+import { LoadingState, PageHeading } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { HomeSanctuary } from '../dashboard/HomeSanctuary'
 import { JournalFilters } from '../dashboard/JournalFilters'
@@ -81,7 +81,10 @@ export function OfflineDashboard({ library }: { library: boolean }) {
   return (
     <div className="page journal-library">
       {library ? (
-        <p className="page-subtitle">Private pages saved on this device.</p>
+        <>
+          <PageHeading eyebrow="Your journal / Library" title="My Journal" />
+          <p className="page-subtitle">Private pages saved on this device.</p>
+        </>
       ) : (
         <HomeSanctuary
           memories={latest.map(({ id, copy }) => ({ id, ...copy.draft }))}

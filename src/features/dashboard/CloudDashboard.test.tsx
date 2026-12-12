@@ -39,6 +39,13 @@ it.each([false, true])(
         <CloudDashboard library={library} />
       </MemoryRouter>,
     )
+    if (library) {
+      expect(
+        screen.getByRole('heading', { name: 'My Journal' }),
+      ).toBeInTheDocument()
+    } else {
+      expect(screen.queryByRole('heading', { name: 'My Journal' })).toBeNull()
+    }
     const card = await screen.findByRole('link', { name: /Synthetic entry/ })
     expect(card.closest('.journal-gallery')).not.toBeNull()
     expect(card.querySelector('.library-cover')).not.toBeNull()
