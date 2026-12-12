@@ -93,7 +93,7 @@ function ValidatedRichWriter({
       to: $from.pos,
       query: match[1],
       index: slashRef.current?.query === match[1] ? slashRef.current.index : 0,
-      ...menuPosition(coords, 294),
+      ...menuPosition(coords, 276),
     })
   }
   const choose = (current: import('@tiptap/core').Editor, id: BlockCommand) => {
@@ -277,7 +277,7 @@ function ValidatedRichWriter({
         ...menu,
         ...menuPosition(
           current.view.coordsAtPos(current.state.selection.to),
-          294,
+          276,
         ),
       })
     }
@@ -550,36 +550,12 @@ function ValidatedRichWriter({
         <SlashMenu
           state={slash}
           items={filtered(slash.query)}
-          onQuery={(query) => setSlash({ ...slash, query, index: 0 })}
           onChoose={(id) => choose(editor, id)}
           onKey={(event) => {
-            if (
-              event.key !== 'Escape' &&
-              !(event.target instanceof HTMLInputElement)
-            )
-              return
-            const items = filtered(slash.query)
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              setSlash(null)
-              editor.commands.focus()
-            }
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-              event.preventDefault()
-              setSlash({
-                ...slash,
-                index: items.length
-                  ? (slash.index +
-                      (event.key === 'ArrowDown' ? 1 : -1) +
-                      items.length) %
-                    items.length
-                  : 0,
-              })
-            }
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              if (items[slash.index]) choose(editor, items[slash.index].id)
-            }
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            setSlash(null)
+            editor.commands.focus()
           }}
         />
       )}

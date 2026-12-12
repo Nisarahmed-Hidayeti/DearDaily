@@ -2296,16 +2296,8 @@
   scrollbar-color: var(--border-strong) transparent;
 }
 
-.block-picker .block-menu-search {
-  width: 100%;
-  min-width: 0;
-  padding: 7px 9px;
-  margin: 0 0 5px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 16px;
+.editor-popover.block-picker {
+  overscroll-behavior: contain;
 }
 
 .editor-popover .block-menu-grid {
@@ -2343,7 +2335,7 @@
 @media (pointer: coarse) {
   .compact-block-menu button,
   .block-picker.editor-popover button {
-    min-height: 38px;
+    min-height: 42px;
   }
 }
 
