@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { blockCommands } from './editorCommands'
 import { BlockIcon } from './BlockIcon'
@@ -14,21 +15,32 @@ export type SlashState = {
 export function SlashMenu({
   state,
   items,
-  onQuery,
   onChoose,
   onKey,
 }: {
   state: Pick<
     SlashState,
-    'left' | 'top' | 'width' | 'maxHeight' | 'query' | 'index'
+    'left' | 'top' | 'width' | 'maxHeight' | 'index'
   >
   items: readonly (typeof blockCommands)[number][]
-  onQuery: (v: string) => void
   onChoose: (id: (typeof blockCommands)[number]['id']) => void
   onKey: (e: React.KeyboardEvent) => void
 }) {
+  const menu = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const panel = menu.current
+    const active = panel?.querySelector('[data-active="true"]')
+    if (!panel || !active) return
+    const frame = panel.getBoundingClientRect()
+    const item = active.getBoundingClientRect()
+    if (item.bottom > frame.bottom - 6)
+      panel.scrollTop += item.bottom - frame.bottom + 6
+    else if (item.top < frame.top + 6)
+      panel.scrollTop -= frame.top + 6 - item.top
+  }, [state.index, state.maxHeight, items.length])
   return createPortal(
     <div
+      ref={menu}
       className="block-picker editor-popover"
       style={{
         left: state.left,
@@ -40,14 +52,6 @@ export function SlashMenu({
       role="group"
       aria-label="Slash commands"
     >
-      <input
-        className="block-menu-search"
-        aria-label="Search blocks"
-        aria-controls="writing-block-commands"
-        value={state.query}
-        placeholder="Search blocks…"
-        onChange={(e) => onQuery(e.target.value)}
-      />
       <div
         className="block-menu-grid"
         role="listbox"

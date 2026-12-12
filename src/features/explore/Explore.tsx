@@ -1,3 +1,4 @@
+import { readSortPreference, saveSortPreference } from '../../lib/sortPreference'
 import { usePublicMetadata } from '../../app/usePublicMetadata'
 import { VoiceNotes } from '../audio/VoiceNotes'
 import { voiceNotesEnabled } from '../audio/audio'
@@ -77,7 +78,7 @@ function PublicStories() {
   const [retry, setRetry] = useState(0)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
-  const [sort, setSort] = useState<'random' | 'latest' | 'oldest'>('random')
+  const [sort, setSort] = useState(() => readSortPreference('deardaily.explore-sort', ['latest', 'oldest'] as const))
   const [page, setPage] = useState(0)
   const [more, setMore] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -551,9 +552,11 @@ function PublicStories() {
           position={filterPosition}
           onClose={closeFilters}
           onApply={(next, nextSort) => {
+            saveSortPreference('deardaily.explore-sort', nextSort)
+            setFiltersOpen(false)
+            if (next === filters && nextSort === sort) return
             setFilters(next)
             setSort(nextSort)
-            setFiltersOpen(false)
             setRows([])
             pendingScrollRestore.current = null
             setPage(0)

@@ -16,6 +16,8 @@ import {
 import { PageCover } from '../rich-editor/PageCover'
 import { entryIcon } from '../rich-editor/emojis'
 import { HomeSanctuary } from './HomeSanctuary'
+import { JournalFilters } from './JournalFilters'
+import { useLocalJournalFilters } from './useLocalJournalFilters'
 
 const OfflineDashboard = lazy(() =>
   import('../offline/OfflinePages').then((module) => ({
@@ -31,21 +33,11 @@ function DeviceJournal({
   drafts: DeviceDraft[]
   library?: boolean
 }) {
+  const { toolbar, visiblePages } = useLocalJournalFilters()
+  const matching = visiblePages(drafts, (draft) => draft)
   return (
     <section className="home-memories" aria-labelledby="device-pages-title">
-      <div className="home-memories-heading">
-        <div>
-          <p className="eyebrow">YOUR PRIVATE PAGES</p>
-          <h2 id="device-pages-title">
-            {library ? 'Your pages' : 'Recent memories'}
-          </h2>
-        </div>
-        {!library && !!drafts.length && (
-          <Link to="/app/journal" className="home-secondary-link">
-            View your journal <ArrowRight size={15} />
-          </Link>
-        )}
-      </div>
+      <JournalFilters {...toolbar} headingId="device-pages-title" />
       {!drafts.length ? (
         <div className="home-empty-memory">
           <BookOpen size={21} aria-hidden="true" />
@@ -59,9 +51,11 @@ function DeviceJournal({
             <ArrowRight size={18} />
           </Link>
         </div>
+      ) : !matching.length ? (
+        <p>No matching pages.</p>
       ) : (
         <div className="journal-gallery">
-          {(library ? drafts : drafts.slice(0, 3)).map((draft) => (
+          {(library ? matching : matching.slice(0, 3)).map((draft) => (
             <Link
               to={`/app/write/${draft.id}`}
               className="entry-row"
@@ -90,6 +84,11 @@ function DeviceJournal({
             </Link>
           ))}
         </div>
+      )}
+      {!library && !!drafts.length && (
+        <Link to="/app/journal" className="home-secondary-link">
+          View your journal <ArrowRight size={15} />
+        </Link>
       )}
     </section>
   )
