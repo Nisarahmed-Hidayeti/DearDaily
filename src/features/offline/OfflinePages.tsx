@@ -8,7 +8,6 @@ import {
   useState,
 } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Plus } from 'lucide-react'
 import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { HomeSanctuary } from '../dashboard/HomeSanctuary'
@@ -110,25 +109,14 @@ export function OfflineDashboard({ library }: { library: boolean }) {
       )}
       {failed && <p role="alert">Could not read all downloaded entries.</p>}
       <div className="row">
+        <Link to="/app/write" className="button">
+          Write a page
+        </Link>
         <Link to="/app/settings" className="button secondary">
           Offline settings
         </Link>
       </div>
-      <JournalFilters
-        {...toolbar}
-        action={
-          library ? (
-            <Link
-              className="button journal-new-entry"
-              to="/app/write"
-              aria-label="New entry"
-            >
-              <Plus size={17} aria-hidden="true" />
-              <span>New Entry</span>
-            </Link>
-          ) : undefined
-        }
-      />
+      <JournalFilters {...toolbar} />
       <div className="journal-gallery">
         {matching.map(({ id, copy, stamp }) => (
           <article className="entry-row" key={id}>
