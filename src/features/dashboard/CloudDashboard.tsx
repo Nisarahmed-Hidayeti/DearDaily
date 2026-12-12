@@ -13,7 +13,7 @@ import { PageCover } from '../rich-editor/PageCover'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import { LoadingState, PageHeading } from '../../components/Shared'
+import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import {
   entryTitle,
@@ -133,14 +133,6 @@ export default function CloudDashboard({
   }
   return (
     <div className={`page dashboard ${library ? 'journal-library' : ''}`}>
-      {library && (
-        <PageHeading eyebrow="Your journal / Library" title="My Journal">
-          <Link className="button" to="/app/write">
-            <Plus size={17} />
-            New Entry
-          </Link>
-        </PageHeading>
-      )}
       {status === 'loading' && (
         <LoadingState>Loading your private entries…</LoadingState>
       )}
@@ -204,6 +196,18 @@ export default function CloudDashboard({
           )}
           <section className="panel recent">
             <JournalFilters
+              action={
+                library ? (
+                  <Link
+                    className="button journal-new-entry"
+                    to="/app/write"
+                    aria-label="New entry"
+                  >
+                    <Plus size={17} aria-hidden="true" />
+                    <span>New Entry</span>
+                  </Link>
+                ) : undefined
+              }
               search={search}
               onSearch={(value) => {
                 setSearch(value)
