@@ -69,6 +69,21 @@ function mockClient(initial: Session | null = null) {
     signUp: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
     resetPasswordForEmail: vi.fn().mockResolvedValue({ data: {}, error: null }),
     updateUser: vi.fn().mockResolvedValue({ data: {}, error: null }),
+    mfa: {
+      listFactors: vi.fn().mockResolvedValue({
+        data: {
+          totp: [{ id: 'synthetic-totp', factor_type: 'totp' }],
+          phone: [],
+        },
+        error: null,
+      }),
+      challengeAndVerify: vi.fn().mockResolvedValue({ data: {}, error: null }),
+      challenge: vi.fn().mockResolvedValue({
+        data: { id: 'synthetic-challenge' },
+        error: null,
+      }),
+      verify: vi.fn().mockResolvedValue({ data: {}, error: null }),
+    },
     signInWithOAuth: vi.fn().mockResolvedValue({ data: {}, error: null }),
     signOut: vi.fn().mockResolvedValue({ error: null }),
   }
@@ -305,6 +320,46 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
     expect(mock.auth.updateUser).toHaveBeenCalledWith({
       password: 'new-example-password',
     })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Your password was updated',
+    )
+  })
+  it('requires the enrolled MFA factor before retrying a recovery password update', async () => {
+    const mock = form('reset-password', mockClient(sessionA))
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Restoring your session…'),
+      ).not.toBeInTheDocument(),
+    )
+    mock.emit('PASSWORD_RECOVERY', sessionA)
+    await userEvent.type(
+      screen.getByLabelText('New password'),
+      'new-example-password',
+    )
+    await userEvent.type(
+      screen.getByLabelText('Confirm password'),
+      'new-example-password',
+    )
+    vi.mocked(mock.auth.updateUser).mockResolvedValueOnce({
+      data: { user: null },
+      error: { code: 'insufficient_aal', message: 'provider detail' },
+    })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Update password' }),
+    )
+    expect(await screen.findByLabelText('Authenticator code')).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Verify and update password' }),
+    ).toBeEnabled()
+    await userEvent.type(screen.getByLabelText('Authenticator code'), '123456')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Verify and update password' }),
+    )
+    expect(mock.auth.mfa.challengeAndVerify).toHaveBeenCalledWith({
+      factorId: 'synthetic-totp',
+      code: '123456',
+    })
+    expect(mock.auth.updateUser).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('status')).toHaveTextContent(
       'Your password was updated',
     )
