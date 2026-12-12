@@ -13,6 +13,11 @@ import './auth.css'
 import BotCheck from './BotCheck'
 
 type Mode = 'sign-in' | 'sign-up' | 'forgot-password' | 'reset-password'
+type RecoveryFactor = {
+  id: string
+  type: 'totp' | 'phone'
+  challengeId?: string
+}
 const titles: Record<Mode, string> = {
   'sign-in': 'Welcome back to your space.',
   'sign-up': 'A new chapter begins here.',
@@ -56,6 +61,10 @@ export function AuthPage({ mode }: { mode: Mode }) {
   )
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [recoveryFactor, setRecoveryFactor] = useState<RecoveryFactor | null>(
+    null,
+  )
+  const [mfaCode, setMfaCode] = useState('')
   const [recoveryCode, setRecoveryCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -138,6 +147,24 @@ export function AuthPage({ mode }: { mode: Mode }) {
           state: { recoveryEmail: email.trim() },
         })
       } else {
+        if (recoveryFactor) {
+          const verified =
+            recoveryFactor.type === 'totp'
+              ? await client.auth.mfa.challengeAndVerify({
+                  factorId: recoveryFactor.id,
+                  code: mfaCode,
+                })
+              : recoveryFactor.challengeId
+                ? await client.auth.mfa.verify({
+                    factorId: recoveryFactor.id,
+                    challengeId: recoveryFactor.challengeId,
+                    code: mfaCode,
+                  })
+                : null
+          if (!verified || verified.error) throw verified?.error ?? Error()
+          setRecoveryFactor(null)
+          setMfaCode('')
+        }
         const result = await client.auth.updateUser({ password })
         if (result.error) throw result.error
         setPassword('')
@@ -155,6 +182,67 @@ export function AuthPage({ mode }: { mode: Mode }) {
         mode === 'reset-password' && typeof code === 'string'
           ? resetErrors.get(code)
           : undefined
+      if (mode === 'reset-password' && code === 'insufficient_aal') {
+        try {
+          const factors = await client.auth.mfa.listFactors()
+          if (factors.error) throw factors.error
+          const factor = (factors.data.totp[0] ?? factors.data.phone[0]) as
+            { id: string; factor_type: 'totp' | 'phone' } | undefined
+          if (!factor) {
+            setError(
+              'Your account requires a second verification step before its password can change. Sign in with your enrolled factor, then request a fresh recovery link.',
+            )
+            return
+          }
+          const type = factor.factor_type
+          const challengeResult =
+            type === 'phone'
+              ? await client.auth.mfa.challenge({
+                  factorId: factor.id,
+                  channel: 'sms',
+                })
+              : null
+          if (challengeResult?.error) throw challengeResult.error
+          setRecoveryFactor({
+            id: factor.id,
+            type,
+            ...(challengeResult?.data?.id
+              ? { challengeId: challengeResult.data.id }
+              : {}),
+          })
+          setError(
+            type === 'phone'
+              ? 'Your password needs a second verification step. We sent a code to your enrolled phone; enter it below to finish.'
+              : 'Your password needs a second verification step. Enter a current authenticator code below to finish.',
+          )
+          return
+        } catch {
+          setError(
+            'Your account requires a second verification step before its password can change, but it could not be started. Request a fresh recovery link and try again.',
+          )
+          return
+        }
+      }
+      if (mode === 'reset-password' && code === 'mfa_verification_failed') {
+        setMfaCode('')
+        if (recoveryFactor?.type === 'phone') {
+          const challengeResult = await client.auth.mfa.challenge({
+            factorId: recoveryFactor.id,
+            channel: 'sms',
+          })
+          if (!challengeResult.error) {
+            setRecoveryFactor({
+              ...recoveryFactor,
+              challengeId: challengeResult.data.id,
+            })
+            setError('That code did not verify. We sent a fresh code; try it.')
+            return
+          }
+        } else {
+          setError('That authenticator code did not verify. Try a fresh code.')
+          return
+        }
+      }
       if (resetError) {
         setError(resetError)
         return
@@ -362,6 +450,25 @@ export function AuthPage({ mode }: { mode: Mode }) {
               </label>
             </>
           )}
+          {mode === 'reset-password' && recoveryFactor && (
+            <label>
+              {recoveryFactor.type === 'phone'
+                ? 'Verification code'
+                : 'Authenticator code'}
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                minLength={6}
+                maxLength={6}
+                required
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                disabled={disabled}
+              />
+            </label>
+          )}
           {error && (
             <p role="alert" className="auth-notice">
               {error}
@@ -389,7 +496,9 @@ export function AuthPage({ mode }: { mode: Mode }) {
                   'sign-in': 'Sign in',
                   'sign-up': 'Create account',
                   'forgot-password': 'Send recovery link',
-                  'reset-password': 'Update password',
+                  'reset-password': recoveryFactor
+                    ? 'Verify and update password'
+                    : 'Update password',
                 }[mode]}
             <ArrowRight size={16} />
           </button>
