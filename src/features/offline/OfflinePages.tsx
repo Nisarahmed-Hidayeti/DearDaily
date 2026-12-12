@@ -11,6 +11,8 @@ import { Link, useParams } from 'react-router-dom'
 import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { HomeSanctuary } from '../dashboard/HomeSanctuary'
+import { JournalFilters } from '../dashboard/JournalFilters'
+import { useLocalJournalFilters } from '../dashboard/useLocalJournalFilters'
 import { JournalTitle } from '../journal/JournalTitle'
 import {
   draftFingerprint,
@@ -44,8 +46,7 @@ export function OfflineDashboard({ library }: { library: boolean }) {
   const [entries, setEntries] = useState<
     Awaited<ReturnType<OfflineJournal['list']>>
   >([])
-  const [search, setSearch] = useState('')
-  const [oldest, setOldest] = useState(false)
+  const { toolbar, visiblePages } = useLocalJournalFilters()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (!journal) return
@@ -64,19 +65,18 @@ export function OfflineDashboard({ library }: { library: boolean }) {
   }, [journal, changed])
 
   if (!journal) return <OfflineAccess fullPage />
-  const ordered = entries
-    .slice()
-    .sort(
-      (a, b) =>
-        Number(!!b.copy.pinnedAt) - Number(!!a.copy.pinnedAt) ||
-        a.copy.draft.entry_date.localeCompare(b.copy.draft.entry_date) *
-          (oldest ? 1 : -1),
-    )
-  const matching = ordered.filter(({ copy: { draft } }) =>
-    [draft.title, draft.body, draft.entry_date, ...draft.tags].some((value) =>
-      value.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
-    ),
-  )
+  const matching = visiblePages(entries, ({ id, copy }) => ({
+    ...copy.draft,
+    id,
+    pinnedAt: copy.pinnedAt,
+  }))
+  const latest = library
+    ? []
+    : entries
+        .slice()
+        .sort((a, b) =>
+          b.copy.draft.entry_date.localeCompare(a.copy.draft.entry_date),
+        )
   const pending = entries.filter(({ copy }) => copy.dirty).length
   return (
     <div className="page journal-library">
@@ -84,7 +84,7 @@ export function OfflineDashboard({ library }: { library: boolean }) {
         <h1>My Journal</h1>
       ) : (
         <HomeSanctuary
-          memories={ordered.map(({ id, copy }) => ({ id, ...copy.draft }))}
+          memories={latest.map(({ id, copy }) => ({ id, ...copy.draft }))}
         />
       )}
       <p role="status">
@@ -116,24 +116,7 @@ export function OfflineDashboard({ library }: { library: boolean }) {
           Offline settings
         </Link>
       </div>
-      <label>
-        Search downloaded entries{' '}
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      </label>
-      <label>
-        Sort{' '}
-        <select
-          value={oldest ? 'oldest' : 'newest'}
-          onChange={(event) => setOldest(event.target.value === 'oldest')}
-        >
-          <option value="newest">Newest</option>
-          <option value="oldest">Oldest</option>
-        </select>
-      </label>
+      <JournalFilters {...toolbar} />
       <div className="journal-gallery">
         {matching.map(({ id, copy, stamp }) => (
           <article className="entry-row" key={id}>
@@ -165,7 +148,11 @@ export function OfflineDashboard({ library }: { library: boolean }) {
           </article>
         ))}
       </div>
-      {!matching.length && <p>No downloaded pages found.</p>}
+      {!matching.length && (
+        <p>
+          {entries.length ? 'No matching pages.' : 'No downloaded pages found.'}
+        </p>
+      )}
     </div>
   )
 }

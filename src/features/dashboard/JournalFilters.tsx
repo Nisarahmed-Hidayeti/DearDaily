@@ -6,6 +6,8 @@ export const journalSortKey = 'deardaily.journal-sort'
 export type JournalSort = 'random' | 'newest' | 'oldest' | 'title'
 
 export function JournalFilters({
+  heading = 'Your pages',
+  headingId,
   search,
   onSearch,
   order,
@@ -13,6 +15,8 @@ export function JournalFilters({
   date,
   onApply,
 }: {
+  heading?: string
+  headingId?: string
   search: string
   onSearch: (value: string) => void
   order: JournalSort
@@ -28,9 +32,9 @@ export function JournalFilters({
   const active = order !== 'random' || mood !== 'All moods' || Boolean(date)
 
   return (
-    <div className="journal-search-toolbar">
+    <div className="explore-intro journal-search-toolbar">
       <div className="explore-heading-row">
-        <h2>Your pages</h2>
+        <h2 id={headingId}>{heading}</h2>
         <button
           type="button"
           className="explore-filter-trigger"

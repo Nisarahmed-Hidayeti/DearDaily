@@ -2574,10 +2574,9 @@ main:focus {
   }
 }
 
-.journal-search-toolbar {
-  display: grid;
-  gap: 12px;
-  margin-bottom: 22px;
+.explore-intro.journal-search-toolbar {
+  margin: 0 0 22px;
+  padding: 0;
 }
 
 .journal-search-toolbar .explore-heading-row h2 {
