@@ -2581,7 +2581,22 @@ main:focus {
 
 .journal-search-toolbar .explore-heading-row h2 {
   margin: 0;
-  font-size: clamp(24px, 3vw, 32px);
+  font-family: Inter, Arial, sans-serif;
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+.journal-library > .page-heading .button {
+  gap: 10px;
+  min-height: 44px;
+  padding: 11px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.journal-library .journal-gallery .visibility {
+  font-size: 10px;
+  line-height: 1.4;
 }
 
 .journal-filter-dialog {
