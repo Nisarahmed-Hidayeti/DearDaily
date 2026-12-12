@@ -1,8 +1,8 @@
 import { useOffline } from '../offline/OfflineProvider'
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { ArrowRight, BookOpen } from 'lucide-react'
+import { ArrowRight, BookOpen, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { LoadingState, PageHeading } from '../../components/Shared'
+import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { RequireAccount } from '../auth/AuthPages'
 import { journalEnabled } from '../journal/journalApi'
@@ -37,7 +37,22 @@ function DeviceJournal({
   const matching = visiblePages(drafts, (draft) => draft)
   return (
     <section className="home-memories" aria-labelledby="device-pages-title">
-      <JournalFilters {...toolbar} headingId="device-pages-title" />
+      <JournalFilters
+        {...toolbar}
+        headingId="device-pages-title"
+        action={
+          library ? (
+            <Link
+              className="button journal-new-entry"
+              to="/app/write"
+              aria-label="New entry"
+            >
+              <Plus size={17} aria-hidden="true" />
+              <span>New Entry</span>
+            </Link>
+          ) : undefined
+        }
+      />
       {!drafts.length ? (
         <div className="home-empty-memory">
           <BookOpen size={21} aria-hidden="true" />
@@ -119,15 +134,17 @@ function GuestHome() {
       <HomeSanctuary memories={drafts} total={drafts.length} words={words} />
       <DeviceJournal drafts={drafts} />
       <p className="home-local-note">
-        Write your thoughts, preserve your memories and discover meaningful stories.
-        Start your free online journal without creating an account.
+        Write your thoughts, preserve your memories and discover meaningful
+        stories. Start your free online journal without creating an account.
       </p>
       <p className="home-local-note">
         Private by default · Saved only in this browser ·{' '}
         <Link to="/app/journal">Your device journal</Link> ·{' '}
         <Link to="/auth/sign-in">Sign in</Link>
         {' · '}
-        <a href="/online-journal">Online journal</a> · <Link to="/explore">Explore stories</Link> · <a href="/about.html">About DearDaily</a>
+        <a href="/online-journal">Online journal</a> ·{' '}
+        <Link to="/explore">Explore stories</Link> ·{' '}
+        <a href="/about.html">About DearDaily</a>
         {' · '}
         <a href="/journal-guide.html">Journaling guide</a>
         {' · '}
@@ -164,7 +181,6 @@ function DeviceJournalPage() {
   }, [])
   return (
     <div className="page journal-library">
-      <PageHeading eyebrow="YOUR JOURNAL · ON THIS DEVICE" title="My Journal" />
       <p className="page-subtitle">Private pages saved in this browser.</p>
       <DeviceJournal drafts={drafts} library />
     </div>

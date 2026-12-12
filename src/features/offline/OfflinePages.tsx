@@ -81,7 +81,7 @@ export function OfflineDashboard({ library }: { library: boolean }) {
   return (
     <div className="page journal-library">
       {library ? (
-        <h1>My Journal</h1>
+        <p className="page-subtitle">Private pages saved on this device.</p>
       ) : (
         <HomeSanctuary
           memories={latest.map(({ id, copy }) => ({ id, ...copy.draft }))}
