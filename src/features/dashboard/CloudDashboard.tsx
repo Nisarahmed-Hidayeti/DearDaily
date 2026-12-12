@@ -13,7 +13,7 @@ import { PageCover } from '../rich-editor/PageCover'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import { LoadingState, PageHeading } from '../../components/Shared'
+import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import {
   entryTitle,
@@ -131,11 +131,47 @@ export default function CloudDashboard({
     setNextCursor(null)
     setStatus('loading')
   }
+  const filters = (
+    <JournalFilters
+      pageHeading={
+        library
+          ? { eyebrow: 'Your journal / Library', title: 'My Journal' }
+          : undefined
+      }
+      action={
+        library ? (
+          <Link
+            className="button journal-new-entry"
+            to="/app/write"
+            aria-label="New entry"
+          >
+            <Plus size={17} aria-hidden="true" />
+            <span>New Entry</span>
+          </Link>
+        ) : undefined
+      }
+      search={search}
+      onSearch={(value) => {
+        setSearch(value)
+        resetPage()
+      }}
+      order={order}
+      mood={mood}
+      date={date}
+      onApply={(nextOrder: JournalSort, nextMood, nextDate) => {
+        saveSortPreference(journalSortKey, nextOrder)
+        if (nextOrder === order && nextMood === mood && nextDate === date)
+          return
+        setOrder(nextOrder)
+        setMood(nextMood)
+        setDate(nextDate)
+        resetPage()
+      }}
+    />
+  )
   return (
     <div className={`page dashboard ${library ? 'journal-library' : ''}`}>
-      {library && (
-        <PageHeading eyebrow="Your journal / Library" title="My Journal" />
-      )}
+      {library && filters}
       {status === 'loading' && (
         <LoadingState>Loading your private entries…</LoadingState>
       )}
@@ -197,42 +233,12 @@ export default function CloudDashboard({
               activeDates={overview ? Object.keys(overview.activity) : []}
             />
           )}
-          <section className="panel recent">
-            <JournalFilters
-              action={
-                library ? (
-                  <Link
-                    className="button journal-new-entry"
-                    to="/app/write"
-                    aria-label="New entry"
-                  >
-                    <Plus size={17} aria-hidden="true" />
-                    <span>New Entry</span>
-                  </Link>
-                ) : undefined
-              }
-              search={search}
-              onSearch={(value) => {
-                setSearch(value)
-                resetPage()
-              }}
-              order={order}
-              mood={mood}
-              date={date}
-              onApply={(nextOrder: JournalSort, nextMood, nextDate) => {
-                saveSortPreference(journalSortKey, nextOrder)
-                if (
-                  nextOrder === order &&
-                  nextMood === mood &&
-                  nextDate === date
-                )
-                  return
-                setOrder(nextOrder)
-                setMood(nextMood)
-                setDate(nextDate)
-                resetPage()
-              }}
-            />
+          <section
+            className={
+              library ? 'recent journal-library-results' : 'panel recent'
+            }
+          >
+            {!library && filters}
             {status === 'ready' && !rows.length && (
               <div className="empty-state">
                 <h3>

@@ -43,6 +43,15 @@ it.each([false, true])(
       expect(
         screen.getByRole('heading', { name: 'My Journal' }),
       ).toBeInTheDocument()
+      const heading = screen.getByRole('heading', { name: 'My Journal' })
+      expect(
+        heading.closest('.page-heading')?.querySelector('.journal-new-entry'),
+      ).not.toBeNull()
+      expect(
+        heading
+          .closest('.page-heading')
+          ?.querySelector('[aria-label="Filters and sorting"]'),
+      ).not.toBeNull()
     } else {
       expect(screen.queryByRole('heading', { name: 'My Journal' })).toBeNull()
     }
