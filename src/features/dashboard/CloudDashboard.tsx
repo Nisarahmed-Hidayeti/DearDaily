@@ -13,7 +13,7 @@ import { PageCover } from '../rich-editor/PageCover'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import { LoadingState } from '../../components/Shared'
+import { LoadingState, PageHeading } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import {
   entryTitle,
@@ -133,6 +133,9 @@ export default function CloudDashboard({
   }
   return (
     <div className={`page dashboard ${library ? 'journal-library' : ''}`}>
+      {library && (
+        <PageHeading eyebrow="Your journal / Library" title="My Journal" />
+      )}
       {status === 'loading' && (
         <LoadingState>Loading your private entries…</LoadingState>
       )}

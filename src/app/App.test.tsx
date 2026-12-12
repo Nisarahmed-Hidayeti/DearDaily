@@ -175,7 +175,9 @@ describe('DearDaily prototype', () => {
 
 it('provides a journal library destination without overview widgets', () => {
   page('/app/journal')
-  expect(screen.queryByRole('heading', { name: 'My Journal' })).toBeNull()
+  expect(
+    screen.getByRole('heading', { name: 'My Journal' }),
+  ).toBeInTheDocument()
   expect(
     screen.getByRole('heading', { name: 'Your pages' }),
   ).toBeInTheDocument()
