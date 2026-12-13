@@ -44,7 +44,9 @@ function DeviceJournal({
   drafts: DeviceDraft[]
   library?: boolean
 }) {
-  const { toolbar, visiblePages } = useLocalJournalFilters()
+  const { toolbar, visiblePages } = useLocalJournalFilters({
+    defaultOrder: library ? 'newest' : 'random',
+  })
   const matching = visiblePages(drafts, (draft) => draft)
   return (
     <section className="home-memories" aria-labelledby="device-pages-title">

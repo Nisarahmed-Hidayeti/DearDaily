@@ -11,6 +11,7 @@ export function JournalFilters({
   heading = 'Journal entries',
   headingId,
   pageHeading,
+  defaultOrder: defaultOrderProp,
   action,
   search,
   onSearch,
@@ -22,6 +23,7 @@ export function JournalFilters({
   heading?: string
   headingId?: string
   pageHeading?: { eyebrow: string; title: string }
+  defaultOrder?: JournalSort
   action?: ReactNode
   search: string
   onSearch: (value: string) => void
@@ -33,9 +35,12 @@ export function JournalFilters({
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useId()
   const [open, setOpen] = useState(false)
+  const defaultOrder: JournalSort =
+    defaultOrderProp ?? (pageHeading ? 'newest' : 'random')
   const [draft, setDraft] = useState({ order, mood, date })
   const [position, setPosition] = useState({ top: 12, right: 12 })
-  const active = order !== 'random' || mood !== 'All moods' || Boolean(date)
+  const active =
+    order !== defaultOrder || mood !== 'All moods' || Boolean(date)
   const filterButton = (
     <button
       type="button"
@@ -131,7 +136,7 @@ export function JournalFilters({
               className="text-button"
               onClick={() =>
                 setDraft({
-                  order: 'random',
+                  order: defaultOrder,
                   mood: 'All moods',
                   date: '',
                 })

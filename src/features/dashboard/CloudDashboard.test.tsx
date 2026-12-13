@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import CloudDashboard from './CloudDashboard'
@@ -75,3 +75,31 @@ it.each([false, true])(
     ).toBeInTheDocument()
   },
 )
+
+it('defaults My Journal to Newest without marking its filters as active', async () => {
+  localStorage.removeItem('deardaily.journal-sort')
+  vi.mocked(readJournalOverview).mockRejectedValue(new Error('Unavailable'))
+  vi.mocked(readJournalPage).mockResolvedValue({ rows: [], next: null })
+  render(
+    <MemoryRouter>
+      <CloudDashboard library />
+    </MemoryRouter>,
+  )
+  const trigger = screen.getByRole('button', { name: 'Filters and sorting' })
+  expect(trigger.querySelector('[aria-label="Journal options active"]')).toBeNull()
+  fireEvent.click(trigger)
+  expect(await screen.findByLabelText('Sort by')).toHaveValue('newest')
+})
+
+it('preserves an explicitly saved Random preference in My Journal', async () => {
+  localStorage.setItem('deardaily.journal-sort', 'random')
+  vi.mocked(readJournalOverview).mockRejectedValue(new Error('Unavailable'))
+  vi.mocked(readJournalPage).mockResolvedValue({ rows: [], next: null })
+  render(
+    <MemoryRouter>
+      <CloudDashboard library />
+    </MemoryRouter>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Filters and sorting' }))
+  expect(await screen.findByLabelText('Sort by')).toHaveValue('random')
+})

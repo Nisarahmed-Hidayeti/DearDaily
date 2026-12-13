@@ -1,13 +1,14 @@
 export function readSortPreference<T extends string>(
   key: string,
   allowed: readonly T[],
+  fallback: T | 'random' = 'random',
 ): T | 'random' {
   try {
     return (
-      allowed.find((value) => value === localStorage.getItem(key)) ?? 'random'
+      allowed.find((value) => value === localStorage.getItem(key)) ?? fallback
     )
   } catch {
-    return 'random'
+    return fallback
   }
 }
 
