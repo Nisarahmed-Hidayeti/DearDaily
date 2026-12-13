@@ -82,7 +82,11 @@ export function JournalFilters({
           {actions}
         </PageHeading>
       )}
-      <div className="explore-intro journal-search-toolbar">
+      <div
+        className={`explore-intro journal-search-toolbar${
+          pageHeading ? '' : ' journal-search-toolbar-with-actions'
+        }`}
+      >
         {!pageHeading && (
           <div className="explore-heading-row">
             <h2 id={headingId} className="sr-only">
