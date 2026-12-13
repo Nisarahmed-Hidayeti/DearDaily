@@ -139,6 +139,63 @@ it('offers a voice block through slash commands and places it in the document', 
   ).toBeNull()
 })
 
+it('offers the same voice block picker from the mobile block gutter', async () => {
+  const save = vi.fn()
+  const upload = vi.fn(async () => note.id)
+  function Writing() {
+    const [doc, setDoc] = useState(documentFromText('Before\nAfter'))
+    const [notes, setNotes] = useState<VoiceNote[]>([])
+    return (
+      <RichWriter
+        value={doc}
+        onChange={(next) => {
+          setDoc(next)
+          save(next)
+        }}
+        voice={{
+          notes,
+          onUpload: upload,
+          onAttach: (value, next) => {
+            setNotes((previous) => [...previous, value])
+            if (next) {
+              setDoc(next)
+              save(next)
+            }
+          },
+        }}
+      />
+    )
+  }
+  render(<Writing />)
+  const editor = await screen.findByRole('textbox', { name: 'Journal body' })
+  await userEvent.click(screen.getByRole('button', { name: 'Insert block' }))
+  expect(await screen.findByRole('group', { name: 'Insert block' })).toBeVisible()
+  expect(
+    screen.getByRole('option', { name: /Voice note Record or upload/ }),
+  ).toBeVisible()
+  await userEvent.click(
+    screen.getByRole('option', { name: /Voice note Record or upload/ }),
+  )
+  const composer = await screen.findByRole('button', {
+    name: 'Attach synthetic recording',
+  })
+  expect(composer.closest('.tiptap .journal-voice-block')).toBeInTheDocument()
+  await userEvent.click(composer)
+  await waitFor(() => {
+    const saved = save.mock.calls.at(-1)?.[0] as WritingDocument
+    const blocks = saved?.content.content ?? []
+    expect(
+      blocks.map((node) =>
+        node.type === 'journalVoice'
+          ? node.attrs?.noteId
+          : node.content?.[0]?.text,
+      ),
+    ).toEqual(['Before', note.id, 'After'])
+  })
+  expect(editor).toHaveTextContent('Before')
+  expect(editor).toHaveTextContent('After')
+})
+
 it('keeps a legacy recording accessible without a permanent add-audio footer', async () => {
   render(
     <RichWriter

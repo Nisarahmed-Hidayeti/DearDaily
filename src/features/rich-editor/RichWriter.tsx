@@ -96,7 +96,11 @@ function ValidatedRichWriter({
       ...menuPosition(coords, 276),
     })
   }
-  const choose = (current: import('@tiptap/core').Editor, id: BlockCommand) => {
+  const choose = (
+    current: import('@tiptap/core').Editor,
+    id: BlockCommand,
+    insertionAt?: number,
+  ) => {
     const range = slashRef.current
     setSlash(null)
     if (id === 'voice') {
@@ -114,10 +118,10 @@ function ValidatedRichWriter({
       }
       const block = currentBlock(current)
       const position =
-        range ??
+        (insertionAt === undefined ? range : undefined) ??
         (block.node.type.name === 'paragraph' && !block.node.content.size
           ? { from: block.from, to: block.from + block.node.nodeSize }
-          : block.from + block.node.nodeSize)
+          : insertionAt ?? block.from + block.node.nodeSize)
       current.commands.insertContentAt(position, {
         type: 'journalVoice',
         attrs: { noteId: null },
@@ -133,11 +137,52 @@ function ValidatedRichWriter({
       }
       const block = currentBlock(current)
       const after = block.from + block.node.nodeSize
-      pendingPhoto.current = range ?? { from: after, to: after }
+      pendingPhoto.current =
+        insertionAt === undefined
+          ? range ?? { from: after, to: after }
+          : block.node.type.name === 'paragraph' && !block.node.content.size
+            ? { from: block.from, to: after }
+            : { from: insertionAt, to: insertionAt }
       fileInput.current?.click()
       return
     }
-    applyBlock(current, id, range ?? undefined)
+    if (insertionAt === undefined) {
+      applyBlock(current, id, range ?? undefined)
+      return
+    }
+    const block = currentBlock(current)
+    const emptyParagraph =
+      block.node.type.name === 'paragraph' && !block.node.content.size
+    const from = emptyParagraph ? block.from : insertionAt
+    const to = emptyParagraph ? block.from + block.node.nodeSize : insertionAt
+    const paragraph = { type: 'paragraph' }
+    const content: Record<string, unknown> =
+      id === 'text'
+        ? paragraph
+        : id === 'h1' || id === 'h2' || id === 'h3'
+          ? { type: 'heading', attrs: { level: Number(id[1]) } }
+          : id === 'bullet'
+            ? { type: 'bulletList', content: [paragraph] }
+            : id === 'numbered'
+              ? { type: 'orderedList', content: [paragraph] }
+              : id === 'todo'
+                ? {
+                    type: 'taskList',
+                    content: [
+                      {
+                        type: 'taskItem',
+                        attrs: { checked: false },
+                        content: [paragraph],
+                      },
+                    ],
+                  }
+                : id === 'quote'
+                  ? { type: 'blockquote', content: [paragraph] }
+                  : id === 'divider'
+                    ? { type: 'horizontalRule' }
+                    : { type: 'codeBlock' }
+    current.commands.insertContentAt({ from, to }, content)
+    current.commands.focus()
   }
   const [importText, setImportText] = useState<string | null>(null)
   const [link, setLink] = useState<string | null>(null)
@@ -545,7 +590,19 @@ function ValidatedRichWriter({
       {uploading && (
         <LoadingState>Preparing and uploading your private photo…</LoadingState>
       )}
-      <BlockControls editor={editor} disabled={disabled} />
+      <BlockControls
+        editor={editor}
+        disabled={disabled}
+        onInsert={(id) => {
+          const block = currentBlock(editor)
+          const after = block.from + block.node.nodeSize
+          const insertionAt =
+            block.node.type.name === 'paragraph' && !block.node.content.size
+              ? block.from
+              : after
+          choose(editor, id, insertionAt)
+        }}
+      />
       {slash && (
         <SlashMenu
           state={slash}

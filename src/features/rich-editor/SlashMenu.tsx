@@ -17,6 +17,8 @@ export function SlashMenu({
   items,
   onChoose,
   onKey,
+  label = 'Slash commands',
+  focusActive = false,
 }: {
   state: Pick<
     SlashState,
@@ -25,19 +27,22 @@ export function SlashMenu({
   items: readonly (typeof blockCommands)[number][]
   onChoose: (id: (typeof blockCommands)[number]['id']) => void
   onKey: (e: React.KeyboardEvent) => void
+  label?: string
+  focusActive?: boolean
 }) {
   const menu = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const panel = menu.current
     const active = panel?.querySelector('[data-active="true"]')
     if (!panel || !active) return
+    if (focusActive) (active as HTMLButtonElement).focus()
     const frame = panel.getBoundingClientRect()
     const item = active.getBoundingClientRect()
     if (item.bottom > frame.bottom - 6)
       panel.scrollTop += item.bottom - frame.bottom + 6
     else if (item.top < frame.top + 6)
       panel.scrollTop -= frame.top + 6 - item.top
-  }, [state.index, state.maxHeight, items.length])
+  }, [state.index, state.maxHeight, items.length, focusActive])
   return createPortal(
     <div
       ref={menu}
@@ -50,7 +55,7 @@ export function SlashMenu({
       }}
       onKeyDown={onKey}
       role="group"
-      aria-label="Slash commands"
+      aria-label={label}
     >
       <div
         className="block-menu-grid"

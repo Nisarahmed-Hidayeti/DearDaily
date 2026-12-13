@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { Editor } from '@tiptap/core'
 import {
   GripVertical,
+  Plus,
   ArrowUp,
   ArrowLeft,
   ArrowDown,
@@ -20,16 +21,22 @@ import {
   editBlock,
   menuPosition,
 } from './editorCommands'
+import { SlashMenu } from './SlashMenu'
 export function BlockControls({
   editor,
   disabled,
+  onInsert,
 }: {
   editor: Editor
   disabled: boolean
+  onInsert: (id: (typeof blockCommands)[number]['id']) => void
 }) {
   const [open, setOpen] = useState(false)
+  const [insertOpen, setInsertOpen] = useState(false)
+  const [insertIndex, setInsertIndex] = useState(0)
   const [convert, setConvert] = useState(false)
   const trigger = useRef<HTMLButtonElement | null>(null)
+  const insertTrigger = useRef<HTMLButtonElement | null>(null)
   const actionMenu = useRef<HTMLDivElement>(null)
   const [indicator, setIndicator] = useState<DropIndicator | null>(null)
   const [announcement, setAnnouncement] = useState('')
@@ -38,6 +45,12 @@ export function BlockControls({
   useEffect(() => () => dragCleanup.current?.(), [])
   const [top, setTop] = useState(0)
   const [position, setPosition] = useState({
+    left: 12,
+    top: 12,
+    width: 276,
+    maxHeight: 294,
+  })
+  const [insertPosition, setInsertPosition] = useState({
     left: 12,
     top: 12,
     width: 276,
@@ -104,6 +117,43 @@ export function BlockControls({
       document.removeEventListener('pointerdown', outside)
     }
   }, [open])
+  useEffect(() => {
+    if (!insertOpen) return
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      setInsertOpen(false)
+      insertTrigger.current?.focus()
+    }
+    const outside = (event: PointerEvent) => {
+      const target = event.target
+      if (
+        target instanceof Element &&
+        !target.closest('.editor-popover,.block-gutter')
+      )
+        setInsertOpen(false)
+    }
+    const reposition = () => {
+      if (insertTrigger.current)
+        setInsertPosition(
+          menuPosition(insertTrigger.current.getBoundingClientRect(), 276),
+        )
+    }
+    window.addEventListener('resize', reposition)
+    window.visualViewport?.addEventListener('resize', reposition)
+    window.visualViewport?.addEventListener('scroll', reposition)
+    document.addEventListener('scroll', reposition, true)
+    document.addEventListener('keydown', close)
+    document.addEventListener('pointerdown', outside)
+    return () => {
+      window.removeEventListener('resize', reposition)
+      window.visualViewport?.removeEventListener('resize', reposition)
+      window.visualViewport?.removeEventListener('scroll', reposition)
+      document.removeEventListener('scroll', reposition, true)
+      document.removeEventListener('keydown', close)
+      document.removeEventListener('pointerdown', outside)
+    }
+  }, [insertOpen])
   if (disabled || editor.isDestroyed) return null
   const block = currentBlock(editor)
   return (
@@ -121,6 +171,27 @@ export function BlockControls({
           document.body,
         )}
       <div className="block-gutter" style={{ top }}>
+        <button
+          ref={insertTrigger}
+          className="block-insert-trigger"
+          type="button"
+          title="Insert block"
+          aria-label="Insert block"
+          aria-haspopup="listbox"
+          aria-expanded={insertOpen}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={(event) => {
+            insertTrigger.current = event.currentTarget
+            setInsertPosition(
+              menuPosition(event.currentTarget.getBoundingClientRect(), 276),
+            )
+            setInsertIndex(0)
+            setOpen(false)
+            setInsertOpen((wasOpen) => !wasOpen)
+          }}
+        >
+          <Plus size={17} />
+        </button>
         <button
           className="block-handle"
           title="Drag to move · click for block actions"
@@ -167,6 +238,33 @@ export function BlockControls({
           <GripVertical size={17} />
         </button>
       </div>
+      {insertOpen && (
+        <SlashMenu
+          state={{ ...insertPosition, index: insertIndex }}
+          items={blockCommands}
+          label="Insert block"
+          focusActive
+          onChoose={(id) => {
+            setInsertOpen(false)
+            onInsert(id)
+          }}
+          onKey={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              setInsertOpen(false)
+              insertTrigger.current?.focus()
+            } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault()
+              setInsertIndex(
+                (insertIndex +
+                  (event.key === 'ArrowDown' ? 1 : -1) +
+                  blockCommands.length) %
+                  blockCommands.length,
+              )
+            }
+          }}
+        />
+      )}
       {open &&
         createPortal(
           <div

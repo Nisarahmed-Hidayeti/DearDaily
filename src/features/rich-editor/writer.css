@@ -736,6 +736,7 @@
   position: absolute;
   left: -30px;
   display: grid;
+  gap: 2px;
   z-index: 3;
   opacity: 0;
   transition: opacity 120ms;
@@ -767,7 +768,8 @@
     left: -18px;
   }
   .block-gutter button {
-    width: 18px;
+    width: 28px;
+    min-height: 32px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1638,15 +1640,16 @@
 }
 @media (max-width: 600px) {
   .block-gutter {
-    left: -14px;
+    left: 0;
+    opacity: 1;
   }
   .rich-writer .tiptap {
-    padding-left: 14px;
+    padding-left: 40px;
   }
 }
 @media (max-width: 600px) {
   .studio-shell .notion-editor .rich-writer .tiptap {
-    padding-left: 18px;
+    padding-left: 40px;
   }
   .studio-shell .notion-editor .title-input,
   .studio-shell .notion-editor .writing-music {
