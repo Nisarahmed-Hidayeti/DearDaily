@@ -1618,23 +1618,6 @@
   }
 }
 
-.block-handle {
-  touch-action: none;
-  user-select: none;
-  cursor: grab;
-}
-.block-handle:active {
-  cursor: grabbing;
-}
-.block-drop-indicator {
-  position: fixed;
-  height: 3px;
-  background: var(--accent);
-  z-index: 90;
-  pointer-events: none;
-  border-radius: 2px;
-}
-
 .writer-focus .block-gutter {
   display: grid;
 }

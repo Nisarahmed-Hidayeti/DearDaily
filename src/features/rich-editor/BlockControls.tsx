@@ -1,9 +1,7 @@
-import { startBlockDrag, type DropIndicator } from './blockDrag'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Editor } from '@tiptap/core'
 import {
-  GripVertical,
   Plus,
   ArrowUp,
   ArrowLeft,
@@ -35,14 +33,9 @@ export function BlockControls({
   const [insertOpen, setInsertOpen] = useState(false)
   const [insertIndex, setInsertIndex] = useState(0)
   const [convert, setConvert] = useState(false)
-  const trigger = useRef<HTMLButtonElement | null>(null)
   const insertTrigger = useRef<HTMLButtonElement | null>(null)
   const actionMenu = useRef<HTMLDivElement>(null)
-  const [indicator, setIndicator] = useState<DropIndicator | null>(null)
-  const [announcement, setAnnouncement] = useState('')
-  const dragCleanup = useRef<(() => void) | null>(null)
-  const suppressClick = useRef(false)
-  useEffect(() => () => dragCleanup.current?.(), [])
+  const actionAnchor = useRef({ left: 0, right: 0, top: 0, bottom: 0 })
   const [top, setTop] = useState(0)
   const [position, setPosition] = useState({
     left: 12,
@@ -76,6 +69,47 @@ export function BlockControls({
     }
   }, [editor])
   useEffect(() => {
+    const showActions = (left: number, top: number) => {
+      actionAnchor.current = { left, right: left, top, bottom: top }
+      setPosition(menuPosition(actionAnchor.current, 236, 248))
+      setConvert(false)
+      setOpen(true)
+    }
+    const contextMenu = (event: MouseEvent) => {
+      event.preventDefault()
+      showActions(event.clientX, event.clientY)
+    }
+    const keyboardMenu = (event: KeyboardEvent) => {
+      if (
+        !(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
+      )
+        return
+      event.preventDefault()
+      const block = currentBlock(editor)
+      const dom = editor.view.nodeDOM(block.from)
+      const rect =
+        dom instanceof HTMLElement ? dom.getBoundingClientRect() : editor.view.dom.getBoundingClientRect()
+      showActions(rect.left, rect.top)
+    }
+    let surface: HTMLElement | null = null
+    const attach = () => {
+      if (editor.isDestroyed) return
+      try {
+        surface = editor.view.dom
+        surface.addEventListener('contextmenu', contextMenu)
+        surface.addEventListener('keydown', keyboardMenu)
+      } catch {
+        // TipTap's view is attached by EditorContent later in this commit.
+      }
+    }
+    const frame = requestAnimationFrame(attach)
+    return () => {
+      cancelAnimationFrame(frame)
+      surface?.removeEventListener('contextmenu', contextMenu)
+      surface?.removeEventListener('keydown', keyboardMenu)
+    }
+  }, [editor])
+  useEffect(() => {
     if (!open) return
     actionMenu.current
       ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
@@ -84,7 +118,7 @@ export function BlockControls({
       if (e.key === 'Escape') {
         e.preventDefault()
         setOpen(false)
-        trigger.current?.focus()
+        editor.commands.focus()
       }
     }
     const outside = (e: PointerEvent) => {
@@ -97,10 +131,17 @@ export function BlockControls({
         event.target.closest('.editor-popover')
       )
         return
-      if (trigger.current)
-        setPosition(
-          menuPosition(trigger.current.getBoundingClientRect(), 236, 248),
-        )
+      const block = currentBlock(editor)
+      const dom = editor.view.nodeDOM(block.from)
+      const rect =
+        dom instanceof HTMLElement ? dom.getBoundingClientRect() : editor.view.dom.getBoundingClientRect()
+      actionAnchor.current = {
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+      }
+      setPosition(menuPosition(actionAnchor.current, 236, 248))
     }
     window.addEventListener('resize', reposition)
     window.visualViewport?.addEventListener('resize', reposition)
@@ -116,7 +157,7 @@ export function BlockControls({
       document.removeEventListener('keydown', close)
       document.removeEventListener('pointerdown', outside)
     }
-  }, [open])
+  }, [open, editor])
   useEffect(() => {
     if (!insertOpen) return
     const close = (event: KeyboardEvent) => {
@@ -158,18 +199,6 @@ export function BlockControls({
   const block = currentBlock(editor)
   return (
     <>
-      <span className="sr-only" role="status">
-        {announcement}
-      </span>
-      {indicator &&
-        createPortal(
-          <div
-            className="block-drop-indicator"
-            style={indicator}
-            aria-hidden="true"
-          />,
-          document.body,
-        )}
       <div className="block-gutter" style={{ top }}>
         <button
           ref={insertTrigger}
@@ -191,51 +220,6 @@ export function BlockControls({
           }}
         >
           <Plus size={17} />
-        </button>
-        <button
-          className="block-handle"
-          title="Drag to move · click for block actions"
-          onPointerDown={(event) => {
-            if (event.button !== 0) return
-            event.preventDefault()
-            dragCleanup.current?.()
-            dragCleanup.current = startBlockDrag(
-              editor,
-              event.currentTarget,
-              {
-                x: event.clientX,
-                y: event.clientY,
-                pointerId: event.pointerId,
-              },
-              currentBlock(editor).index,
-              setIndicator,
-              (moved, attempted) => {
-                suppressClick.current = attempted
-                if (attempted)
-                  setAnnouncement(
-                    moved
-                      ? 'Block moved.'
-                      : 'Block unchanged. Use Move up or Move down in Block actions.',
-                  )
-              },
-            )
-          }}
-          aria-label="Block actions"
-          aria-expanded={open}
-          onClick={(e) => {
-            if (suppressClick.current) {
-              suppressClick.current = false
-              return
-            }
-            trigger.current = e.currentTarget
-            setPosition(
-              menuPosition(e.currentTarget.getBoundingClientRect(), 236, 248),
-            )
-            setConvert(false)
-            setOpen((wasOpen) => !wasOpen)
-          }}
-        >
-          <GripVertical size={17} />
         </button>
       </div>
       {insertOpen && (
