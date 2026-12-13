@@ -1923,3 +1923,35 @@
     transition: none;
   }
 }
+
+/* Keep the Journal library compact while letting multiline cards share rows. */
+.journal-library.dashboard .journal-search-toolbar {
+  margin: 16px 0 0;
+}
+.journal-library .home-memories {
+  margin-top: 0;
+}
+.journal-library .home-memories .journal-search-toolbar {
+  margin: 16px 0 0;
+}
+.journal-library .home-memories .journal-gallery {
+  margin-top: 20px;
+}
+.journal-library .journal-gallery {
+  row-gap: 24px;
+}
+.journal-library .journal-gallery .entry-row {
+  padding-bottom: 0;
+}
+.journal-library .journal-gallery .library-cover {
+  margin-bottom: 8px;
+}
+.journal-library .journal-gallery .entry-row h3 {
+  margin-block: 2px;
+}
+.journal-library .journal-gallery .entry-row p {
+  margin-block: 4px;
+}
+.journal-library .journal-gallery .visibility {
+  margin-bottom: 0;
+}
