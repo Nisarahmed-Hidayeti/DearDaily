@@ -2057,3 +2057,56 @@
     );
   }
 }
+
+/* Keep Home's search and filter together at phone widths as well. */
+@media (max-width: 600px) {
+  .journal-search-toolbar-with-actions {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 8px;
+  }
+  .journal-search-toolbar-with-actions > .explore-search {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .journal-search-toolbar-with-actions > .explore-heading-row {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .journal-search-toolbar-with-actions .explore-filter-trigger {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Bring Home's weekly rhythm and journal list slightly closer together. */
+.home-sanctuary {
+  padding-bottom: 24px;
+}
+.home-memories {
+  margin-top: 24px;
+}
+@media (max-width: 700px) {
+  .home-sanctuary {
+    padding-bottom: 20px;
+  }
+  .home-memories {
+    margin-top: 20px;
+  }
+}
+
+/* The sample Explore cards share the 12-column editorial grid on desktop. */
+.explore .story-grid > :is(.story-card, .story-skeleton) {
+  grid-column: span 4;
+}
+@media (max-width: 900px) {
+  .explore .story-grid > :is(.story-card, .story-skeleton) {
+    grid-column: span 3;
+  }
+}
+@media (max-width: 600px) {
+  .explore .story-grid > :is(.story-card, .story-skeleton) {
+    grid-column: 1;
+  }
+}
