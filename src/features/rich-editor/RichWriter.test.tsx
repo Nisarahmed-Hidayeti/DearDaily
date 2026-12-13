@@ -44,6 +44,105 @@ it('mounts safely through StrictMode editor teardown and recreation', async () =
   expect(onChange).not.toHaveBeenCalled()
 })
 
+it('moves, copies, and cuts the active writing block with Ctrl shortcuts', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  const originalClientRects = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    'getClientRects',
+  )
+  const originalBoundingRect = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+  )
+  const originalRangeClientRects = Object.getOwnPropertyDescriptor(
+    Range.prototype,
+    'getClientRects',
+  )
+  const originalRangeBoundingRect = Object.getOwnPropertyDescriptor(
+    Range.prototype,
+    'getBoundingClientRect',
+  )
+  Object.defineProperty(HTMLElement.prototype, 'getClientRects', {
+    configurable: true,
+    value: () => [],
+  })
+  Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => new DOMRect(0, 0, 1, 1),
+  })
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    configurable: true,
+    value: () => [],
+  })
+  Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => new DOMRect(0, 0, 1, 1),
+  })
+  const originalClipboard = Object.getOwnPropertyDescriptor(
+    Navigator.prototype,
+    'clipboard',
+  )
+  Object.defineProperty(Navigator.prototype, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  })
+  try {
+    render(
+      <RichWriter
+        value={documentFromText('First line\nSecond line')}
+        onChange={vi.fn()}
+      />,
+    )
+    const body = await screen.findByRole('textbox', { name: 'Journal body' })
+    body.focus()
+    fireEvent.keyDown(body, { key: 'ArrowDown', ctrlKey: true })
+    await waitFor(() =>
+      expect(body.textContent?.indexOf('First line')).toBeGreaterThan(
+        body.textContent?.indexOf('Second line') ?? -1,
+      ),
+    )
+    fireEvent.keyDown(body, { key: 'c', ctrlKey: true })
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('First line'))
+    fireEvent.keyDown(body, { key: 'k', ctrlKey: true })
+    await waitFor(() => {
+      expect(body).toHaveTextContent('Second line')
+      expect(body).not.toHaveTextContent('First line')
+    })
+  } finally {
+    if (originalClientRects)
+      Object.defineProperty(
+        HTMLElement.prototype,
+        'getClientRects',
+        originalClientRects,
+      )
+    else Reflect.deleteProperty(HTMLElement.prototype, 'getClientRects')
+    if (originalBoundingRect)
+      Object.defineProperty(
+        HTMLElement.prototype,
+        'getBoundingClientRect',
+        originalBoundingRect,
+      )
+    else Reflect.deleteProperty(HTMLElement.prototype, 'getBoundingClientRect')
+    if (originalRangeClientRects)
+      Object.defineProperty(
+        Range.prototype,
+        'getClientRects',
+        originalRangeClientRects,
+      )
+    else Reflect.deleteProperty(Range.prototype, 'getClientRects')
+    if (originalRangeBoundingRect)
+      Object.defineProperty(
+        Range.prototype,
+        'getBoundingClientRect',
+        originalRangeBoundingRect,
+      )
+    else Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+    if (originalClipboard)
+      Object.defineProperty(Navigator.prototype, 'clipboard', originalClipboard)
+    else Reflect.deleteProperty(Navigator.prototype, 'clipboard')
+  }
+})
+
 it('offers every writing font when selected text opens its formatting popover', async () => {
   const originalElementFromPoint = Object.getOwnPropertyDescriptor(
     Document.prototype,

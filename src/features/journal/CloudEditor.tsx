@@ -475,7 +475,7 @@ function EntryForm({
             ) : (
               <textarea
                 id="entry-body"
-                placeholder="/ for commands"
+                placeholder="/"
                 value={draft.body}
                 maxLength={100000}
                 disabled={!ready}
