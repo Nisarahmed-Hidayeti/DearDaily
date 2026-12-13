@@ -5,11 +5,13 @@ export function EntryDetails({
   onClose,
   children,
   sharing,
+  initialPage = 'details',
 }: {
   open: boolean
   onClose: () => void
   children: ReactNode
   sharing: ReactNode
+  initialPage?: 'details' | 'share'
 }) {
   const [mobile, setMobile] = useState(
     () => window.matchMedia?.('(max-width: 1100px)').matches ?? false,
@@ -56,7 +58,11 @@ export function EntryDetails({
         style={{ '--available-height': `${height}px` } as CSSProperties}
         onClose={onClose}
       >
-        <DetailsPages details={children} sharing={sharing} />
+        <DetailsPages
+          details={children}
+          sharing={sharing}
+          initialPage={initialPage}
+        />
       </Modal>
     ) : null
   return (
@@ -83,11 +89,13 @@ export function EntryDetails({
 function DetailsPages({
   details,
   sharing,
+  initialPage,
 }: {
   details: ReactNode
   sharing: ReactNode
+  initialPage: 'details' | 'share'
 }) {
-  const [page, setPage] = useState<'details' | 'share'>('details')
+  const [page, setPage] = useState<'details' | 'share'>(initialPage)
   return (
     <>
       <div className="details-pages" role="group" aria-label="Choose a section">

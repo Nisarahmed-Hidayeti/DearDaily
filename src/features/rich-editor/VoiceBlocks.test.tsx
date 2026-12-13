@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterAll, beforeEach, expect, it, vi } from 'vitest'
@@ -234,8 +234,13 @@ it('keeps the gutter to one plus and opens block actions from the context menu',
     document.querySelectorAll('.block-gutter button'),
   ).toHaveLength(1)
   expect(screen.getByRole('button', { name: 'Insert block' })).toBeVisible()
+  await act(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+  )
   fireEvent.contextMenu(editor)
-  await userEvent.click(screen.getByRole('button', { name: /Convert to/ }))
+  await userEvent.click(
+    await screen.findByRole('button', { name: /Convert to/ }),
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Heading 1' }))
   expect(editor.querySelectorAll('h1')).toHaveLength(1)
   expect(editor.querySelector('h1')).toHaveTextContent('First paragraph')

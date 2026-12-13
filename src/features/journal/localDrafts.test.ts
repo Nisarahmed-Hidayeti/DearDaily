@@ -4,6 +4,8 @@ import {
   deleteDeviceDraft,
   deviceTransferId,
   saveDeviceDraft,
+  setDeviceDraftPin,
+  getDeviceDraft,
 } from './localDrafts'
 
 describe('guest draft transfer', () => {
@@ -26,5 +28,20 @@ describe('guest draft transfer', () => {
     })
     expect(saveDeviceDraft(newDraft(), id)).toBe(false)
     expect(deviceTransferId(query)).toBeUndefined()
+  })
+
+  it('keeps a device pin when the entry is edited and can clear it', () => {
+    expect(saveDeviceDraft({ ...newDraft(), body: 'Private words' }, id)).toBe(
+      true,
+    )
+    expect(setDeviceDraftPin(id, true)).toBe(true)
+    expect(getDeviceDraft(id)?.pinnedAt).toBeTruthy()
+    expect(saveDeviceDraft({ ...newDraft(), body: 'Edited words' }, id)).toBe(
+      true,
+    )
+    expect(getDeviceDraft(id)?.pinnedAt).toBeTruthy()
+    expect(setDeviceDraftPin(id, false)).toBe(true)
+    expect(getDeviceDraft(id)?.pinnedAt).toBeNull()
+    deleteDeviceDraft(id)
   })
 })

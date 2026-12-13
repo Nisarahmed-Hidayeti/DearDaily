@@ -78,6 +78,28 @@ function show() {
     </MemoryRouter>,
   )
 }
+function showQuickPublish() {
+  return render(
+    <MemoryRouter
+      initialEntries={[
+        {
+          pathname: '/app/write/synthetic-details',
+          search: '?quickAction=publish',
+          state: {
+            journalQuickAction: true,
+            returnTo: '/app/journal',
+            returnScrollY: 240,
+          },
+        },
+      ]}
+    >
+      <Routes>
+        <Route path="/app/write/:id" element={<CloudEditor />} />
+        <Route path="/app/journal" element={<p>Returned to My Journal</p>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
 it('keeps import and sharing controls without a permanent voice footer', async () => {
   show()
   const files = await screen.findByText('Import / export', {}, { timeout: 10000 })
@@ -88,6 +110,22 @@ it('keeps import and sharing controls without a permanent voice footer', async (
     files.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
   expect(screen.queryByText(/^\d+ words?$/)).not.toBeInTheDocument()
+})
+it('opens the existing publish consent flow from a quick action without publishing automatically', async () => {
+  showQuickPublish()
+  const confirmation = await screen.findByRole('dialog', {
+    name: 'Ready to publish?',
+  })
+  expect(confirmation).toHaveTextContent('Publish this snapshot with only')
+  expect(publishStory).not.toHaveBeenCalled()
+  expect(
+    within(confirmation).getByRole('button', { name: 'Review sharing choices' }),
+  ).toBeVisible()
+  await userEvent.click(
+    within(confirmation).getByRole('button', { name: 'Cancel' }),
+  )
+  expect(await screen.findByText('Returned to My Journal')).toBeVisible()
+  expect(publishStory).not.toHaveBeenCalled()
 })
 it('reviews editable public choices once without changing private metadata or historical dates', async () => {
   show()

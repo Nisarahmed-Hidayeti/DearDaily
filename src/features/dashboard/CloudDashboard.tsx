@@ -1,4 +1,4 @@
-import { PinControl } from '../pins/PinControl'
+import { PinControl, updatePinnedState } from '../pins/PinControl'
 import {
   JournalFilters,
   journalSortKey,
@@ -10,7 +10,7 @@ import {
 } from '../../lib/sortPreference'
 import { entryIcon } from '../rich-editor/emojis'
 import { PageCover } from '../rich-editor/PageCover'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { LoadingState } from '../../components/Shared'
@@ -22,8 +22,15 @@ import {
 } from '../journal/journalApi'
 import type { EntrySummary, JournalCursor } from '../journal/journalApi'
 import { journalStats } from '../journal/journalStats'
-import { listDeviceDrafts } from '../journal/localDrafts'
+import {
+  deviceDraftsChangedEvent,
+  listDeviceDrafts,
+} from '../journal/localDrafts'
 import { HomeSanctuary } from './HomeSanctuary'
+import {
+  EntryQuickActions,
+  EntryQuickActionsProvider,
+} from './EntryQuickActions'
 export default function CloudDashboard({
   library = false,
 }: {
@@ -31,6 +38,10 @@ export default function CloudDashboard({
 }) {
   const { client, session } = useAuth()
   const [rows, setRows] = useState<EntrySummary[]>([])
+  const [publishedSnapshot, setPublishedSnapshot] = useState<{
+    key: string
+    ids: Set<string> | null
+  } | null>(null)
   const [status, setStatus] = useState('loading')
   const [refresh, setRefresh] = useState(0)
   const [search, setSearch] = useState('')
@@ -50,6 +61,21 @@ export default function CloudDashboard({
     ReturnType<typeof readJournalOverview>
   > | null>(null)
   const [activityWindow] = useState(() => journalStats([]).activity)
+  const scrollRestored = useRef(false)
+  useLayoutEffect(() => {
+    const locationState = window.history.state?.usr as
+      | { restoreJournalScroll?: number }
+      | undefined
+    if (
+      library &&
+      status === 'ready' &&
+      !scrollRestored.current &&
+      typeof locationState?.restoreJournalScroll === 'number'
+    ) {
+      scrollRestored.current = true
+      window.scrollTo(0, locationState.restoreJournalScroll)
+    }
+  }, [library, status])
   useEffect(() => {
     if (!client || !session) return
     let active = true
@@ -81,6 +107,36 @@ export default function CloudDashboard({
       window.removeEventListener('focus', load)
     }
   }, [client, session, refresh, search, mood, date, order, after, shuffleSeed])
+  useEffect(() => {
+    if (!library || !client || status !== 'ready') return
+    const key = rows.map((row) => row.id).join('|')
+    if (!rows.length) {
+      let active = true
+      queueMicrotask(() => {
+        if (active) setPublishedSnapshot({ key, ids: new Set() })
+      })
+      return () => {
+        active = false
+      }
+    }
+    let active = true
+    void client
+      .from('public_stories')
+      .select('id')
+      .in('id', rows.map((row) => row.id))
+      .then(({ data, error }) => {
+        if (!active) return
+        setPublishedSnapshot({
+          key,
+          ids: error
+            ? null
+            : new Set((data ?? []).map((row) => row.id as string)),
+        })
+      })
+    return () => {
+      active = false
+    }
+  }, [client, library, rows, status])
   useEffect(() => {
     if (!client || !session) return
     let active = true
@@ -124,7 +180,11 @@ export default function CloudDashboard({
   useEffect(() => {
     const refreshLocal = () => setDeviceDrafts(listDeviceDrafts())
     window.addEventListener('focus', refreshLocal)
-    return () => window.removeEventListener('focus', refreshLocal)
+    window.addEventListener(deviceDraftsChangedEvent, refreshLocal)
+    return () => {
+      window.removeEventListener('focus', refreshLocal)
+      window.removeEventListener(deviceDraftsChangedEvent, refreshLocal)
+    }
   }, [])
   function resetPage() {
     setCursors([null])
@@ -200,29 +260,50 @@ export default function CloudDashboard({
                 <h2>Journal entries on this device</h2>
                 <span className="badge">Device only</span>
               </div>
-              <div className="journal-gallery">
-                {deviceDrafts.map((draft) => (
-                  <Link
-                    to={`/app/write?deviceDraft=${encodeURIComponent(draft.id)}`}
-                    className="entry-row"
-                    key={draft.id}
-                  >
-                    <div>
-                      <span className="tiny muted">
-                        {new Date(draft.updated_at).toLocaleString()}
-                      </span>
-                      <h3>{entryTitle(draft.title, draft.entry_date)}</h3>
-                      <p>
-                        {draft.body.slice(0, 180) ||
-                          'An empty page, ready when you are.'}
-                      </p>
-                      <span className="visibility">
-                        Open and sync this page to your account
-                      </span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
+              <EntryQuickActionsProvider>
+                <div className="journal-gallery">
+                  {deviceDrafts.map((draft) => (
+                    <article
+                      className="journal-device-draft-row"
+                      key={draft.id}
+                    >
+                      <Link
+                        to={`/app/write?deviceDraft=${encodeURIComponent(draft.id)}`}
+                        className="entry-row"
+                      >
+                        <div>
+                          <span className="tiny muted">
+                            {new Date(draft.updated_at).toLocaleString()}
+                          </span>
+                          <h3 className="journal-card-title-spacer">
+                            {entryTitle(draft.title, draft.entry_date)}
+                          </h3>
+                          <p>
+                            {draft.body.slice(0, 180) ||
+                              'An empty page, ready when you are.'}
+                          </p>
+                          <span className="visibility">
+                            Open and sync this page to your account
+                          </span>
+                        </div>
+                      </Link>
+                      {library && (
+                        <div className="journal-device-row-actions">
+                          <EntryQuickActions
+                            id={draft.id}
+                            draft={draft}
+                            storage="device"
+                            pinned={!!draft.pinnedAt}
+                            onChanged={() =>
+                              setDeviceDrafts(listDeviceDrafts())
+                            }
+                          />
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </EntryQuickActionsProvider>
             </section>
           )}
           {!library && (
@@ -253,52 +334,94 @@ export default function CloudDashboard({
                 <Link to="/app/write">Write an entry</Link>
               </div>
             )}
-            <div className="journal-gallery">
-              {(status === 'loading' ? [] : rows).map((r) => (
-                <div className="pin-card" key={r.id}>
-                  <Link to={`/app/write/${r.id}`} className="entry-row">
-                    <div className="library-cover">
-                      {r.writing_document?.page ||
-                      (r.cover_preset && r.cover_preset !== 'none') ? (
-                        <PageCover
-                          size="thumbnail"
-                          privateMedia
-                          document={r.writing_document}
-                          preset={r.cover_preset}
-                        />
-                      ) : (
-                        <span>
-                          {entryIcon(r.writing_document, r.page_icon) || '✧'}
-                        </span>
-                      )}
-                    </div>
-                    <div>
-                      <span className="tiny muted">{r.entry_date}</span>
-                      <h3>
-                        {entryIcon(r.writing_document, r.page_icon) && (
+            <EntryQuickActionsProvider>
+              <div className="journal-gallery">
+                {(status === 'loading' ? [] : rows).map((r) => (
+                  <article className="pin-card" key={r.id}>
+                    <Link to={`/app/write/${r.id}`} className="entry-row">
+                      <div className="library-cover">
+                        {r.writing_document?.page ||
+                        (r.cover_preset && r.cover_preset !== 'none') ? (
+                          <PageCover
+                            size="thumbnail"
+                            privateMedia
+                            document={r.writing_document}
+                            preset={r.cover_preset}
+                          />
+                        ) : (
                           <span>
-                            {entryIcon(r.writing_document, r.page_icon)}{' '}
+                            {entryIcon(r.writing_document, r.page_icon) || '✧'}
                           </span>
                         )}
-                        {entryTitle(r.title, r.entry_date)}
-                      </h3>
-                      <p>{r.body.slice(0, 150)}</p>
-                      <span className="visibility">Private source entry</span>
-                    </div>
-                  </Link>
-                  <PinControl
-                    id={r.id}
-                    label={entryTitle(r.title, r.entry_date)}
-                    pinned={!!r.pinned_at}
-                    scope="journal"
-                    onChange={() => {
-                      resetPage()
-                      setRefresh((current) => current + 1)
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
+                      </div>
+                      <div>
+                        <span className="tiny muted">{r.entry_date}</span>
+                        <h3 className="journal-card-title-spacer">
+                          {entryIcon(r.writing_document, r.page_icon) && (
+                            <span>
+                              {entryIcon(r.writing_document, r.page_icon)}{' '}
+                            </span>
+                          )}
+                          {entryTitle(r.title, r.entry_date)}
+                        </h3>
+                        <p>{r.body.slice(0, 150)}</p>
+                        <span className="visibility">Private source entry</span>
+                      </div>
+                    </Link>
+                    <PinControl
+                      id={r.id}
+                      label={entryTitle(r.title, r.entry_date)}
+                      pinned={!!r.pinned_at}
+                      scope="journal"
+                      onChange={() => {
+                        resetPage()
+                        setRefresh((current) => current + 1)
+                      }}
+                    />
+                    {library && (
+                      <div className="journal-card-actions">
+                        <EntryQuickActions
+                          id={r.id}
+                          draft={r}
+                          storage="cloud"
+                          pinned={!!r.pinned_at}
+                          published={
+                            publishedSnapshot?.key !==
+                              rows.map((row) => row.id).join('|') ||
+                            publishedSnapshot.ids === null
+                              ? null
+                              : publishedSnapshot.ids.has(r.id)
+                          }
+                          onPin={async (next) => {
+                            if (!client) return false
+                            const changed = await updatePinnedState(
+                              client,
+                              r.id,
+                              next,
+                              'journal',
+                            )
+                            if (changed)
+                              setRows((current) =>
+                                current.map((row) =>
+                                  row.id === r.id
+                                    ? {
+                                        ...row,
+                                        pinned_at: next
+                                          ? new Date().toISOString()
+                                          : null,
+                                      }
+                                    : row,
+                                ),
+                              )
+                            return changed
+                          }}
+                        />
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </EntryQuickActionsProvider>
             {(page > 0 || nextCursor) && (
               <nav aria-label="Journal pages" className="row">
                 <button

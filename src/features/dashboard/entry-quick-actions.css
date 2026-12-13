@@ -1,0 +1,191 @@
+.journal-card-actions {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 158px;
+  inset-inline-end: 0;
+}
+
+.journal-quick-trigger {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0.82;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.journal-quick-trigger:hover,
+.journal-quick-trigger:focus-visible,
+.journal-quick-trigger[aria-expanded='true'] {
+  background: var(--elevated);
+  color: var(--text);
+  opacity: 1;
+}
+
+.journal-quick-trigger:active {
+  transform: scale(0.96);
+}
+
+.journal-device-draft-row,
+.journal-offline-action-card {
+  position: relative;
+  min-width: 0;
+}
+
+.journal-device-row-actions,
+.journal-list-actions {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+}
+
+.journal-card-title-spacer {
+  padding-inline-end: 40px;
+}
+
+.journal-device-draft-row .entry-row,
+.journal-offline-action-card .entry-row {
+  padding-inline-end: 50px;
+}
+
+.journal-device-draft-row .entry-row > div {
+  padding-inline-end: 0;
+}
+
+.journal-quick-menu {
+  position: fixed;
+  z-index: 10000;
+  display: grid;
+  width: min(208px, calc(100vw - 16px));
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--elevated);
+  box-shadow: 0 14px 38px rgb(0 0 0 / 28%);
+  transform-origin: top right;
+  animation: journal-quick-menu-in 160ms ease both;
+}
+
+.journal-quick-menu > :is(a, button) {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.journal-quick-menu > :is(a, button):hover,
+.journal-quick-menu > :is(a, button):focus-visible {
+  outline: none;
+  background: var(--accent-soft);
+}
+
+.journal-quick-menu > :is(a, button):disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.journal-quick-menu > :is(a, button) svg {
+  flex: 0 0 16px;
+  color: var(--muted);
+}
+
+.journal-quick-menu .journal-quick-destructive,
+.journal-quick-menu .journal-quick-destructive svg {
+  color: var(--danger, #d46b78);
+}
+
+.journal-quick-confirm-delete {
+  border-color: var(--danger, #d46b78);
+  background: transparent;
+  color: var(--danger, #d46b78);
+}
+
+.journal-quick-confirm-delete:hover {
+  background: color-mix(in srgb, var(--danger, #d46b78) 12%, transparent);
+  color: var(--danger, #d46b78);
+}
+
+.journal-quick-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+.journal-quick-feedback {
+  margin: 4px 8px 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+@keyframes journal-quick-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .journal-card-actions .journal-quick-trigger {
+    opacity: 0;
+  }
+
+  .pin-card:hover .journal-card-actions .journal-quick-trigger,
+  .pin-card:focus-within .journal-card-actions .journal-quick-trigger {
+    opacity: 0.9;
+  }
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  .journal-quick-trigger {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+
+  .journal-card-actions {
+    inset-inline-end: 0;
+  }
+
+  .journal-device-row-actions,
+  .journal-list-actions {
+    inset-inline-end: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journal-quick-trigger,
+  .journal-quick-menu {
+    animation: none;
+    transition: none;
+  }
+}

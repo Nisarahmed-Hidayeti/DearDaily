@@ -11,6 +11,7 @@ function notifyDraftsChanged() {
 export interface DeviceDraft extends Draft {
   id: string
   updated_at: string
+  pinnedAt?: string | null
 }
 
 function readAll(): DeviceDraft[] {
@@ -43,8 +44,15 @@ export function getDeviceDraft(id: string): DeviceDraft | undefined {
 
 export function saveDeviceDraft(draft: Draft, id: string): boolean {
   try {
-    const drafts = readAll().filter((item) => item.id !== id)
-    drafts.push({ ...draft, id, updated_at: new Date().toISOString() })
+    const current = readAll()
+    const pinnedAt = current.find((item) => item.id === id)?.pinnedAt
+    const drafts = current.filter((item) => item.id !== id)
+    drafts.push({
+      ...draft,
+      id,
+      updated_at: new Date().toISOString(),
+      ...(pinnedAt ? { pinnedAt } : {}),
+    })
     localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts))
     notifyDraftsChanged()
     return true
@@ -53,15 +61,33 @@ export function saveDeviceDraft(draft: Draft, id: string): boolean {
   }
 }
 
-export function deleteDeviceDraft(id: string): void {
+export function setDeviceDraftPin(id: string, pinned: boolean): boolean {
+  try {
+    const drafts = readAll()
+    const index = drafts.findIndex((draft) => draft.id === id)
+    if (index < 0) return false
+    drafts[index] = {
+      ...drafts[index],
+      pinnedAt: pinned ? new Date().toISOString() : null,
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts))
+    notifyDraftsChanged()
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function deleteDeviceDraft(id: string): boolean {
   try {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify(readAll().filter((draft) => draft.id !== id)),
     )
     notifyDraftsChanged()
+    return true
   } catch {
-    // Local storage may be unavailable or full.
+    return false
   }
 }
 

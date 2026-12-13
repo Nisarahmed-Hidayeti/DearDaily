@@ -1,7 +1,14 @@
 import { useOffline } from '../offline/OfflineProvider'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { ArrowRight, BookOpen, Plus } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { RequireAccount } from '../auth/AuthPages'
@@ -18,6 +25,10 @@ import { entryIcon } from '../rich-editor/emojis'
 import { HomeSanctuary } from './HomeSanctuary'
 import { JournalFilters } from './JournalFilters'
 import { useLocalJournalFilters } from './useLocalJournalFilters'
+import {
+  EntryQuickActions,
+  EntryQuickActionsProvider,
+} from './EntryQuickActions'
 
 const OfflineDashboard = lazy(() =>
   import('../offline/OfflinePages').then((module) => ({
@@ -74,36 +85,62 @@ function DeviceJournal({
       ) : !matching.length ? (
         <p>No matching pages.</p>
       ) : (
-        <div className="journal-gallery">
-          {(library ? matching : matching.slice(0, 3)).map((draft) => (
-            <Link
-              to={`/app/write/${draft.id}`}
-              className="entry-row"
-              key={draft.id}
-            >
-              <div className="library-cover" aria-hidden="true">
-                {draft.writing_document?.page ||
-                (draft.cover_preset && draft.cover_preset !== 'none') ? (
-                  <PageCover
-                    size="thumbnail"
-                    privateMedia
-                    document={draft.writing_document}
-                    preset={draft.cover_preset}
-                  />
-                ) : (
-                  <span>
-                    {entryIcon(draft.writing_document, draft.page_icon) || '✧'}
-                  </span>
-                )}
-              </div>
-              <time className="tiny muted" dateTime={draft.entry_date}>
-                {draft.entry_date}
-              </time>
-              <h3>{entryTitle(draft.title, draft.entry_date)}</h3>
-              <p>{draft.body.trim().slice(0, 150)}</p>
-            </Link>
-          ))}
-        </div>
+        <EntryQuickActionsProvider>
+          <div className="journal-gallery">
+            {(library ? matching : matching.slice(0, 3)).map((draft) => {
+              const content = (
+                <>
+                  <div className="library-cover" aria-hidden="true">
+                    {draft.writing_document?.page ||
+                    (draft.cover_preset && draft.cover_preset !== 'none') ? (
+                      <PageCover
+                        size="thumbnail"
+                        privateMedia
+                        document={draft.writing_document}
+                        preset={draft.cover_preset}
+                      />
+                    ) : (
+                      <span>
+                        {entryIcon(draft.writing_document, draft.page_icon) ||
+                          '✧'}
+                      </span>
+                    )}
+                  </div>
+                  <time className="tiny muted" dateTime={draft.entry_date}>
+                    {draft.entry_date}
+                  </time>
+                  <h3 className="journal-card-title-spacer">
+                    {entryTitle(draft.title, draft.entry_date)}
+                  </h3>
+                  <p>{draft.body.trim().slice(0, 150)}</p>
+                </>
+              )
+              return library ? (
+                <article className="pin-card" key={draft.id}>
+                  <Link to={`/app/write/${draft.id}`} className="entry-row">
+                    {content}
+                  </Link>
+                  <div className="journal-card-actions">
+                    <EntryQuickActions
+                      id={draft.id}
+                      draft={draft}
+                      storage="device"
+                      pinned={!!draft.pinnedAt}
+                    />
+                  </div>
+                </article>
+              ) : (
+                <Link
+                  to={`/app/write/${draft.id}`}
+                  className="entry-row"
+                  key={draft.id}
+                >
+                  {content}
+                </Link>
+              )
+            })}
+          </div>
+        </EntryQuickActionsProvider>
       )}
       {!library && !!drafts.length && (
         <Link to="/app/journal" className="home-secondary-link">
@@ -170,7 +207,19 @@ function GuestHome() {
 }
 
 function DeviceJournalPage() {
+  const location = useLocation()
+  const scrollRestored = useRef(false)
   const [drafts, setDrafts] = useState<DeviceDraft[]>(listDeviceDrafts)
+  useLayoutEffect(() => {
+    const state = location.state as { restoreJournalScroll?: number } | null
+    if (
+      typeof state?.restoreJournalScroll === 'number' &&
+      !scrollRestored.current
+    ) {
+      scrollRestored.current = true
+      window.scrollTo(0, state.restoreJournalScroll)
+    }
+  }, [location.state])
   useEffect(() => {
     const refresh = () => setDrafts(listDeviceDrafts())
     const timer = window.setTimeout(refresh, 0)
