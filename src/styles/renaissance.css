@@ -1977,3 +1977,83 @@
 .journal-library .journal-gallery .visibility {
   margin-bottom: 0;
 }
+
+/* Give the Journal library the wider editorial scale used on large desktops. */
+@media (min-width: 1200px) {
+  .studio-main .page.journal-library {
+    width: min(100%, 1736px);
+    max-width: 1736px;
+    padding-inline: 32px;
+  }
+  .studio-shell .studio-main > main > .page.journal-library:not(.editor-page) {
+    padding-block: 60px 64px;
+  }
+  .journal-library .page-heading .eyebrow {
+    margin-bottom: 20px;
+    font-size: clamp(11px, 0.76vw, 15px);
+    letter-spacing: 0.18em;
+  }
+  .journal-library .page-heading .page-heading-title {
+    font-size: clamp(44px, 3vw, 60px);
+    line-height: 1.05;
+    letter-spacing: -1.2px;
+  }
+  .journal-library .journal-heading-actions {
+    gap: 12px;
+  }
+  .journal-library .journal-new-entry {
+    min-height: 60px;
+    padding: 16px 24px;
+    gap: 10px;
+    border-radius: 12px;
+    font-size: clamp(14px, 0.9vw, 18px);
+  }
+  .journal-library .journal-heading-actions .explore-filter-trigger {
+    width: 56px;
+    height: 56px;
+  }
+  .journal-library .journal-search-toolbar {
+    margin-top: 32px;
+  }
+  .journal-library .home-memories .journal-search-toolbar {
+    margin-top: 32px;
+  }
+  .journal-library .explore-search {
+    min-height: 80px;
+    padding-inline: 28px;
+  }
+  .journal-library .explore-search input {
+    height: 78px;
+    font-size: clamp(15px, 0.95vw, 20px);
+  }
+  .journal-library .home-memories .journal-gallery {
+    margin-top: 30px;
+    column-gap: 32px;
+  }
+  .journal-library .journal-gallery {
+    row-gap: 24px;
+  }
+  .journal-library .journal-gallery .library-cover {
+    height: clamp(140px, 10.6vw, 208px);
+    margin-bottom: 8px;
+  }
+  .journal-library .journal-gallery .tiny {
+    font-size: clamp(12px, 0.85vw, 17px);
+  }
+  .journal-library .journal-gallery .entry-row h3 {
+    font-size: clamp(24px, 1.7vw, 34px);
+    line-height: 1.2;
+  }
+  .journal-library .journal-gallery .entry-row p {
+    font-size: clamp(12px, 0.8vw, 16px);
+    line-height: 1.5;
+  }
+  .journal-library .journal-gallery .visibility {
+    font-size: clamp(11px, 0.72vw, 14px);
+  }
+  .journal-library .journal-gallery > .pin-card .journal-card-actions {
+    inset-block-start: calc(
+      clamp(140px, 10.6vw, 208px) + clamp(30px, 2vw, 40px)
+    );
+  }
+}
