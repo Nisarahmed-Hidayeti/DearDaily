@@ -11,6 +11,7 @@ import {
   applyBlock,
   blockCommands,
   currentBlock,
+  editBlock,
   menuPosition,
   type BlockCommand,
 } from './editorCommands'
@@ -228,6 +229,21 @@ function ValidatedRichWriter({
         return false
       },
       handleKeyDown: (_view, event) => {
+        if (
+          event.ctrlKey &&
+          !event.altKey &&
+          !event.shiftKey &&
+          (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+        ) {
+          if (editorRef.current) {
+            editBlock(
+              editorRef.current,
+              event.key === 'ArrowUp' ? 'up' : 'down',
+            )
+          }
+          event.preventDefault()
+          return true
+        }
         const menu = slashRef.current
         if (menu) {
           const items = filtered(menu.query)
@@ -256,6 +272,36 @@ function ValidatedRichWriter({
             event.preventDefault()
             return true
           }
+        }
+        if (
+          event.ctrlKey &&
+          !event.altKey &&
+          !event.shiftKey &&
+          (event.key.toLowerCase() === 'c' || event.key.toLowerCase() === 'k')
+        ) {
+          const current = editorRef.current
+          const isCut = event.key.toLowerCase() === 'k'
+          if (!current || (!isCut && !current.state.selection.empty))
+            return false
+          const active = currentBlock(current)
+          const text = active.node.textBetween(0, active.node.content.size, '\n')
+          if (!text || !navigator.clipboard?.writeText) return false
+          event.preventDefault()
+          void navigator.clipboard
+            .writeText(text)
+            .then(() => {
+              if (!isCut || current.isDestroyed) return
+              const stillActive = currentBlock(current)
+              if (
+                stillActive.index === active.index &&
+                stillActive.node.eq(active.node)
+              )
+                editBlock(current, 'delete')
+            })
+            .catch(() =>
+              setError('Clipboard access is unavailable. Allow clipboard access and try again.'),
+            )
+          return true
         }
         return false
       },

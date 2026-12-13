@@ -278,7 +278,7 @@ export default function Editor() {
             ) : (
               <textarea
                 id="entry-body"
-                placeholder="/ for commands"
+                placeholder="/"
                 value={body}
                 onChange={(e) => changeDraft({ body: e.target.value })}
               />
