@@ -222,7 +222,7 @@ it('shows a voice-note choice for guests without attempting an upload', async ()
   expect(screen.getByRole('alert')).toHaveTextContent('Sign in')
 })
 
-it('converts the selected block from the six-dot menu without inserting a block', async () => {
+it('keeps the gutter to one plus and opens block actions from the context menu', async () => {
   render(
     <RichWriter
       value={documentFromText('First paragraph\nSecond paragraph')}
@@ -230,7 +230,11 @@ it('converts the selected block from the six-dot menu without inserting a block'
     />,
   )
   const editor = await screen.findByRole('textbox', { name: 'Journal body' })
-  fireEvent.click(screen.getByRole('button', { name: 'Block actions' }))
+  expect(
+    document.querySelectorAll('.block-gutter button'),
+  ).toHaveLength(1)
+  expect(screen.getByRole('button', { name: 'Insert block' })).toBeVisible()
+  fireEvent.contextMenu(editor)
   await userEvent.click(screen.getByRole('button', { name: /Convert to/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Heading 1' }))
   expect(editor.querySelectorAll('h1')).toHaveLength(1)
