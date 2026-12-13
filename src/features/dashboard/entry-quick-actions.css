@@ -11,14 +11,13 @@
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--surface);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
   color: var(--muted);
   cursor: pointer;
   opacity: 0.82;
   transition:
-    background 160ms ease,
     color 160ms ease,
     opacity 160ms ease,
     transform 160ms ease;
@@ -27,9 +26,13 @@
 .journal-quick-trigger:hover,
 .journal-quick-trigger:focus-visible,
 .journal-quick-trigger[aria-expanded='true'] {
-  background: var(--elevated);
   color: var(--text);
   opacity: 1;
+}
+
+.journal-quick-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .journal-quick-trigger:active {

@@ -49,7 +49,11 @@ export default function CloudDashboard({
   const [date, setDate] = useState('')
   const [deviceDrafts, setDeviceDrafts] = useState(() => listDeviceDrafts())
   const [order, setOrder] = useState(() =>
-    readSortPreference(journalSortKey, ['newest', 'oldest', 'title'] as const),
+    readSortPreference(
+      journalSortKey,
+      ['random', 'newest', 'oldest', 'title'] as const,
+      library ? 'newest' : 'random',
+    ),
   )
   const [shuffleSeed] = useState(() => crypto.randomUUID())
   const [homeRows, setHomeRows] = useState<EntrySummary[]>([])

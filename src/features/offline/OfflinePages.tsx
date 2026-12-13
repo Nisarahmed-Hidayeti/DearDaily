@@ -51,7 +51,9 @@ export function OfflineDashboard({ library }: { library: boolean }) {
   const [entries, setEntries] = useState<
     Awaited<ReturnType<OfflineJournal['list']>>
   >([])
-  const { toolbar, visiblePages } = useLocalJournalFilters()
+  const { toolbar, visiblePages } = useLocalJournalFilters({
+    defaultOrder: library ? 'newest' : 'random',
+  })
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const scrollRestored = useRef(false)
@@ -146,7 +148,10 @@ export function OfflineDashboard({ library }: { library: boolean }) {
           Offline settings
         </Link>
       </div>
-      <JournalFilters {...toolbar} />
+      <JournalFilters
+        {...toolbar}
+        defaultOrder={library ? 'newest' : 'random'}
+      />
       <EntryQuickActionsProvider>
         <div className="journal-gallery">
           {matching.map(({ id, copy, stamp }) => (

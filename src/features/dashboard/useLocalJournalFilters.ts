@@ -22,10 +22,16 @@ function shuffleRank(seed: string, id: string) {
   return rank >>> 0
 }
 
-export function useLocalJournalFilters() {
+export function useLocalJournalFilters({
+  defaultOrder = 'random',
+}: { defaultOrder?: JournalSort } = {}) {
   const [search, onSearch] = useState('')
   const [order, setOrder] = useState(() =>
-    readSortPreference(journalSortKey, ['newest', 'oldest', 'title'] as const),
+    readSortPreference(
+      journalSortKey,
+      ['random', 'newest', 'oldest', 'title'] as const,
+      defaultOrder,
+    ),
   )
   const [mood, setMood] = useState('All moods')
   const [date, setDate] = useState('')
