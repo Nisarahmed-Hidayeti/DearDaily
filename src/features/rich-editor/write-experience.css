@@ -570,6 +570,48 @@
   background: var(--elevated);
 }
 
+/* The cover control follows the writing-paper inset; keep a clear step to the title. */
+.editor-page .writing-paper > .page-appearance-controls {
+  margin-bottom: 12px;
+}
+
+/* Keep the desktop music control compact while retaining a generous hit target. */
+@media (min-width: 1101px) {
+  .editor-page .writing-paper > .page-appearance-controls {
+    margin-bottom: 8px;
+  }
+
+  .editor-page .editor-title-row .story-youtube-toggle {
+    width: 64px;
+  }
+
+  .editor-page .editor-title-row {
+    margin-bottom: 8px;
+  }
+
+  .editor-page .editor-title-row .title-input {
+    align-self: center;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1100px) {
+  .editor-page .editor-title-row {
+    margin-bottom: 8px;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 767px) {
+  .editor-page .editor-title-row {
+    margin-bottom: 4px;
+  }
+}
+
+@media (max-width: 359px) {
+  .editor-page .editor-title-row .editor-youtube {
+    margin-bottom: 4px;
+  }
+}
+
 @media (max-width: 767px) {
   .editor-page .writer-topbar {
     display: none;
