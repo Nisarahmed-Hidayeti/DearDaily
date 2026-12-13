@@ -2097,16 +2097,16 @@
 }
 
 /* The sample Explore cards share the 12-column editorial grid on desktop. */
-.explore .story-grid > .story-card {
+.explore .story-grid > :is(.story-card, .story-skeleton) {
   grid-column: span 4;
 }
 @media (max-width: 900px) {
-  .explore .story-grid > .story-card {
+  .explore .story-grid > :is(.story-card, .story-skeleton) {
     grid-column: span 3;
   }
 }
 @media (max-width: 600px) {
-  .explore .story-grid > .story-card {
+  .explore .story-grid > :is(.story-card, .story-skeleton) {
     grid-column: 1;
   }
 }
