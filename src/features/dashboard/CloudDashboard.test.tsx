@@ -5,7 +5,16 @@ import CloudDashboard from './CloudDashboard'
 import { readJournalOverview, readJournalPage } from '../journal/journalApi'
 
 vi.mock('../auth/AuthProvider', () => {
-  const auth = { client: {}, session: { user: { id: 'fixture' } } }
+  const auth = {
+    client: {
+      from: () => ({
+        select: () => ({
+          in: async () => ({ data: [], error: null }),
+        }),
+      }),
+    },
+    session: { user: { id: 'fixture' } },
+  }
   return { useAuth: () => auth }
 })
 vi.mock('../journal/journalApi', async (original) => ({

@@ -3,6 +3,21 @@ import { Pin } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import './pins.css'
 
+export async function updatePinnedState(
+  client: NonNullable<ReturnType<typeof useAuth>['client']>,
+  id: string,
+  pinned: boolean,
+  scope: 'journal' | 'profile',
+) {
+  const { error } = await client.rpc(
+    scope === 'journal' ? 'set_journal_pin' : 'set_profile_story_pin',
+    { target: id, pinned },
+  )
+  if (error?.code === '54000') return false
+  if (error) throw error
+  return true
+}
+
 export function PinControl({
   id,
   label,
@@ -32,20 +47,13 @@ export function PinControl({
           setBusy(true)
           setError('')
           try {
-            const { error } = await client.rpc(
-              scope === 'journal' ? 'set_journal_pin' : 'set_profile_story_pin',
-              {
-                target: id,
-                pinned: !pinned,
-              },
-            )
-            if (error?.code === '54000') {
+            const updated = await updatePinnedState(client, id, !pinned, scope)
+            if (!updated) {
               setError(
                 `You can pin up to six ${scope === 'journal' ? 'entries' : 'profile stories'}.`,
               )
               return
             }
-            if (error) throw error
             onChange()
           } catch {
             setError('Pin change could not be confirmed. Try again.')

@@ -90,6 +90,7 @@ function EntryForm({
   newId: string
   deviceDraftId?: string
 }) {
+  const location = useLocation()
   const state = useJournalEntry(existingId, newId, deviceDraftId !== undefined)
   const { draft, setDraft, ready, busy, error, dirty, row, published } = state
   const importedDeviceDraft = useRef<string | null>(null)
@@ -115,6 +116,9 @@ function EntryForm({
   const { appearance } = useAppearance()
   const font = appearance.font
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [detailsInitialPage, setDetailsInitialPage] = useState<
+    'details' | 'share'
+  >('details')
   const width = appearance.width
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
@@ -130,6 +134,7 @@ function EntryForm({
   const [confirmation, setConfirmation] = useState<
     'publish' | 'unpublish' | 'delete' | null
   >(null)
+  const handledQuickAction = useRef<string | null>(null)
   const navigate = useNavigate()
   const { client, session } = useAuth()
   const preferenceKey = session?.user.id
@@ -166,6 +171,46 @@ function EntryForm({
   )
   const approvePhotos =
     Boolean(photoApprovalKey) && approvedPhotosKey === photoApprovalKey
+  useEffect(() => {
+    const requested = new URLSearchParams(location.search).get('quickAction')
+    const marker = `${existingId ?? ''}:${requested ?? ''}`
+    if (
+      !existingId ||
+      !state.ready ||
+      !['publish', 'unpublish', 'delete'].includes(requested ?? '') ||
+      handledQuickAction.current === marker
+    )
+      return
+    handledQuickAction.current = marker
+    setConfirmation(requested as 'publish' | 'unpublish' | 'delete')
+  }, [existingId, location.search, state.ready])
+
+  function finishJournalQuickAction() {
+    const navState = location.state as {
+      journalQuickAction?: boolean
+      returnTo?: string
+      returnScrollY?: number
+    } | null
+    if (!navState?.journalQuickAction) {
+      navigate('/app')
+      return
+    }
+    const returnTo = navState.returnTo?.startsWith('/app/journal')
+      ? navState.returnTo
+      : '/app/journal'
+    navigate(returnTo, {
+      replace: true,
+      state: { restoreJournalScroll: navState.returnScrollY ?? 0 },
+    })
+  }
+  function dismissQuickAction() {
+    const quickAction = Boolean(
+      (location.state as { journalQuickAction?: boolean } | null)
+        ?.journalQuickAction,
+    )
+    if (quickAction) finishJournalQuickAction()
+    else setConfirmation(null)
+  }
   useEffect(() => {
     let active = true
     if (communityEnabled && client)
@@ -492,6 +537,7 @@ function EntryForm({
         </section>
         <EntryDetails
           open={detailsOpen}
+          initialPage={detailsInitialPage}
           onClose={() => setDetailsOpen(false)}
           sharing={
             <div className="details-sharing">
@@ -761,7 +807,7 @@ function EntryForm({
                 : 'Delete this entry?'
           }
           onClose={() => {
-            if (!busy) setConfirmation(null)
+            if (!busy) dismissQuickAction()
           }}
         >
           <p>
@@ -773,6 +819,17 @@ function EntryForm({
           </p>
           {confirmation === 'publish' && (
             <div>
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => {
+                  setConfirmation(null)
+                  setDetailsInitialPage('share')
+                  setDetailsOpen(true)
+                }}
+              >
+                Review sharing choices
+              </button>
               {shareMood && (
                 <p>
                   Public mood: <strong>{draft.mood}</strong>
@@ -825,7 +882,7 @@ function EntryForm({
             <button
               className="button secondary"
               disabled={busy}
-              onClick={() => setConfirmation(null)}
+              onClick={dismissQuickAction}
             >
               Cancel
             </button>
@@ -863,8 +920,17 @@ function EntryForm({
                 if (done) setConfirmation(null)
                 if (done && (kind === 'publish' || kind === 'unpublish'))
                   window.dispatchEvent(new Event('deardaily:public-stories'))
-                if (done && kind === 'delete')
-                  navigate('/app', { replace: true })
+                const quickAction = Boolean(
+                  (location.state as { journalQuickAction?: boolean } | null)
+                    ?.journalQuickAction,
+                )
+                if (
+                  done &&
+                  quickAction &&
+                  (kind === 'publish' || kind === 'unpublish')
+                )
+                  finishJournalQuickAction()
+                if (done && kind === 'delete') finishJournalQuickAction()
               }}
             >
               {confirmation === 'publish'

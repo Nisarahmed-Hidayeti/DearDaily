@@ -4,10 +4,11 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { LoadingState, PageHeading } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { HomeSanctuary } from '../dashboard/HomeSanctuary'
@@ -31,6 +32,10 @@ import type { VoiceNote } from '../audio/audio'
 import { OfflineAccess } from './OfflineAccess'
 import { DeviceEntryChanged, type OfflineJournal } from './database'
 import { OfflineWriteGuard, useOffline } from './OfflineProvider'
+import {
+  EntryQuickActions,
+  EntryQuickActionsProvider,
+} from '../dashboard/EntryQuickActions'
 import '../rich-editor/write-experience.css'
 
 const RichWriter = lazy(() =>
@@ -48,21 +53,43 @@ export function OfflineDashboard({ library }: { library: boolean }) {
   >([])
   const { toolbar, visiblePages } = useLocalJournalFilters()
   const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const scrollRestored = useRef(false)
+  const location = useLocation()
   useEffect(() => {
     if (!journal) return
     let active = true
     void journal
       .list()
       .then((rows) => {
-        if (active) setEntries(rows)
+        if (active) {
+          setEntries(rows)
+          setLoaded(true)
+        }
       })
       .catch(() => {
-        if (active) setFailed(true)
+        if (active) {
+          setFailed(true)
+          setLoaded(true)
+        }
       })
     return () => {
       active = false
     }
   }, [journal, changed])
+
+  useLayoutEffect(() => {
+    const state = location.state as { restoreJournalScroll?: number } | null
+    if (
+      library &&
+      loaded &&
+      !scrollRestored.current &&
+      typeof state?.restoreJournalScroll === 'number'
+    ) {
+      scrollRestored.current = true
+      window.scrollTo(0, state.restoreJournalScroll)
+    }
+  }, [library, loaded, location.state])
 
   if (!journal) return <OfflineAccess fullPage />
   const matching = visiblePages(entries, ({ id, copy }) => ({
@@ -120,37 +147,44 @@ export function OfflineDashboard({ library }: { library: boolean }) {
         </Link>
       </div>
       <JournalFilters {...toolbar} />
-      <div className="journal-gallery">
-        {matching.map(({ id, copy, stamp }) => (
-          <article className="entry-row" key={id}>
-            <Link to={'/app/write/' + id}>
-              <h2>{entryTitle(copy.draft.title, copy.draft.entry_date)}</h2>
-              <time>{copy.draft.entry_date}</time>
-              {copy.conflict && <p>Review conflicting versions</p>}
-            </Link>
-            <button
-              className="text-button"
-              type="button"
-              aria-pressed={!!copy.pinnedAt}
-              onClick={() =>
-                void journal
-                  .write(
-                    id,
-                    {
-                      ...copy,
-                      pinnedAt: copy.pinnedAt ? null : new Date().toISOString(),
-                    },
-                    stamp,
-                  )
-                  .then(offline.notifySaved)
-                  .catch(() => setFailed(true))
-              }
-            >
-              {copy.pinnedAt ? 'Unpin on this device' : 'Pin on this device'}
-            </button>
-          </article>
-        ))}
-      </div>
+      <EntryQuickActionsProvider>
+        <div className="journal-gallery">
+          {matching.map(({ id, copy, stamp }) => (
+            <article className="journal-offline-action-card" key={id}>
+              <Link to={'/app/write/' + id} className="entry-row">
+                <h2 className="journal-card-title-spacer">
+                  {entryTitle(copy.draft.title, copy.draft.entry_date)}
+                </h2>
+                <time>{copy.draft.entry_date}</time>
+                {copy.conflict && <p>Review conflicting versions</p>}
+              </Link>
+              <div className="journal-list-actions">
+                <EntryQuickActions
+                  id={id}
+                  draft={copy.draft}
+                  storage="offline"
+                  pinned={!!copy.pinnedAt}
+                  onPin={async (next) => {
+                    await journal.write(
+                      id,
+                      {
+                        ...copy,
+                        pinnedAt: next ? new Date().toISOString() : null,
+                      },
+                      stamp,
+                    )
+                    offline.notifySaved()
+                  }}
+                  onDelete={async () => {
+                    await journal.removeEntry(id, stamp)
+                    offline.notifySaved()
+                  }}
+                />
+              </div>
+            </article>
+          ))}
+        </div>
+      </EntryQuickActionsProvider>
       {!matching.length && (
         <p>
           {entries.length ? 'No matching pages.' : 'No downloaded pages found.'}
