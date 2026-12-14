@@ -2,7 +2,9 @@
 
 The [Web 1.0 investigation](FINAL_WEB_1_0_REPORT.md) records the December 6 release decision and current acceptance gaps. Earlier checkpoints below retain their original scope.
 
-Status: Phase 2 account foundation with an approved hosted schema in `deardaily-dev`; not a verified live authentication service or production release. Development connectivity, disabled hosted signup, enabled/forced RLS and anonymous HTTP read denial are verified. Real two-account authentication and isolation remain pending. Do not put real journal content into the temporary editor.
+> **Current status — 2026-12-15:** DearDaily v1.0.0 was released on 2026-12-11, and public email registration is enabled by owner authorization. The Phase 2/3 notes below are historical checkpoints, not a description of current production configuration or proof that email delivery succeeds. See [FINAL_WEB_1_0_REPORT.md](FINAL_WEB_1_0_REPORT.md) for the release record. Hosted settings and migration state must be verified against the live providers; local files alone do not prove them.
+
+**Historical status (October 2026):** Phase 2 account foundation with an approved hosted schema in `deardaily-dev`; not a verified live authentication service or production release. Development connectivity, disabled hosted signup, enabled/forced RLS and anonymous HTTP read denial were verified at that checkpoint. Real two-account authentication and isolation were still pending then. Do not apply that checkpoint to current production state without checking the later release record.
 
 ## Boundaries and assumptions
 
