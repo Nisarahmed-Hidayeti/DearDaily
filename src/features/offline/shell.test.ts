@@ -1,0 +1,81 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { prepareOfflineShell } from './shell'
+
+describe('prepareOfflineShell', () => {
+  const originalServiceWorker = Object.getOwnPropertyDescriptor(
+    navigator,
+    'serviceWorker',
+  )
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    if (originalServiceWorker)
+      Object.defineProperty(navigator, 'serviceWorker', originalServiceWorker)
+    else Reflect.deleteProperty(navigator, 'serviceWorker')
+  })
+
+  it('waits for the active registration when it is temporarily unavailable', async () => {
+    let portMessage: ((event: MessageEvent) => void) | null = null
+    const channel = {
+      port1: {
+        close: vi.fn(),
+        set onmessage(handler: ((event: MessageEvent) => void) | null) {
+          portMessage = handler
+        },
+      },
+      port2: {
+        postMessage: (data: unknown) => {
+          queueMicrotask(() => portMessage?.({ data } as MessageEvent))
+        },
+      },
+    }
+    vi.stubGlobal(
+      'MessageChannel',
+      class {
+        constructor() {
+          return channel
+        }
+      },
+    )
+
+    const postMessage = vi.fn((_message: string, ports: MessagePort[]) =>
+      ports[0].postMessage({ ready: true }),
+    )
+    const active = { postMessage } as unknown as ServiceWorker
+    const registration = { active } as ServiceWorkerRegistration
+    const serviceWorker = {
+      getRegistration: vi.fn().mockResolvedValueOnce(undefined),
+      ready: Promise.resolve(registration),
+    } as unknown as ServiceWorkerContainer
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: serviceWorker,
+    })
+
+    await expect(prepareOfflineShell()).resolves.toBeUndefined()
+    expect(serviceWorker.getRegistration).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledWith(
+      'prepare-offline-shell',
+      expect.any(Array),
+    )
+  })
+
+  it('retains a bounded recovery error when no active registration appears', async () => {
+    vi.useFakeTimers()
+    const serviceWorker = {
+      getRegistration: vi.fn().mockResolvedValue(undefined),
+      ready: new Promise<ServiceWorkerRegistration>(() => {}),
+    } as unknown as ServiceWorkerContainer
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: serviceWorker,
+    })
+
+    const pending = expect(prepareOfflineShell()).rejects.toThrow(
+      'Reload DearDaily to finish preparing offline access.',
+    )
+    await vi.advanceTimersByTimeAsync(8_000)
+    await pending
+  })
+})
