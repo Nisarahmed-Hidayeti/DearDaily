@@ -345,6 +345,20 @@ async function verifyRefresh(page, button, condition, message) {
       requests: backendRequests.slice(requestOffset),
       alerts: await page.getByRole('alert').allTextContents(),
       status: await page.getByRole('status').allTextContents(),
+      serviceWorker: await page.evaluate(async () => {
+        if (!('serviceWorker' in navigator)) return { supported: false }
+        const registrations = await navigator.serviceWorker.getRegistrations()
+        return {
+          supported: true,
+          controller: navigator.serviceWorker.controller?.state ?? null,
+          registrations: registrations.map((registration) => ({
+            scope: registration.scope,
+            active: registration.active?.state ?? null,
+            installing: registration.installing?.state ?? null,
+            waiting: registration.waiting?.state ?? null,
+          })),
+        }
+      }),
     })
     throw error
   }
