@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { PageAppearance } from './PageAppearance'
@@ -66,4 +66,15 @@ it('explains why offline uploads are disabled', async () => {
   await userEvent.click(screen.getByRole('button', { name: /Cover & page icon/ }))
   expect(screen.getByLabelText('Upload cover')).toBeDisabled()
   expect(screen.getByText('Reconnect to upload a private cover.')).toBeVisible()
+})
+
+it('keeps the appearance dialog open on picker cancel but honors dialog cancel', async () => {
+  render(<PageAppearance onApply={vi.fn()} onUpload={vi.fn()} />)
+  await userEvent.click(screen.getByRole('button', { name: /Cover & page icon/ }))
+  const input = screen.getByLabelText('Upload cover')
+  fireEvent(input, new Event('cancel', { bubbles: true }))
+  expect(input).toBeInTheDocument()
+  expect(input).toBeEnabled()
+  fireEvent(screen.getByRole('dialog'), new Event('cancel'))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

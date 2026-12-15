@@ -139,7 +139,12 @@ const backend = createServer(async (request, response) => {
       .end(JSON.stringify(data))
   if (request.method === 'OPTIONS') return send(200, {})
   const uri = new URL(request.url, backendOrigin)
-  const body = await Array.fromAsync(request)
+  // Closing a browser context can interrupt a pending private preview read.
+  const body = await Array.fromAsync(request).catch((error) => {
+    if (request.aborted && error.code === 'ECONNRESET') return null
+    throw error
+  })
+  if (!body) return
   const rawCoverUpload =
     uri.pathname === '/functions/v1/media-gateway' &&
     request.headers['x-action'] === 'upload'
@@ -596,6 +601,7 @@ async function testCoverUpload(mobile) {
     const small = { name: 'cover.webp', mimeType: 'image/webp', buffer: photo }
     if (mobile) {
       await choose([])
+      assert.equal(await input.isVisible(), true, 'Picker cancellation closed the dialog')
       assert.equal(coverUploads.length, 0)
       await choose({ name: 'photo.heic', mimeType: 'image/heic', buffer: Buffer.from('0000ftypheic') })
       await page.getByText(/For HEIC\/HEIF/).waitFor()
