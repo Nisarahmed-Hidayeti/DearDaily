@@ -341,16 +341,27 @@ async function verifyRefresh(page, button, condition, message) {
     await eventually(condition, message, 75_000)
     await eventually(() => button.isEnabled(), 'Journal refresh did not settle')
   } catch (error) {
-    console.error('Journal refresh diagnostic:', {
+    const diagnostic = {
       requests: backendRequests.slice(requestOffset),
       alerts: await page.getByRole('alert').allTextContents(),
       status: await page.getByRole('status').allTextContents(),
       serviceWorker: await page.evaluate(async () => {
         if (!('serviceWorker' in navigator)) return { supported: false }
+        const current = await navigator.serviceWorker.getRegistration(
+          window.location.href,
+        )
         const registrations = await navigator.serviceWorker.getRegistrations()
         return {
           supported: true,
           controller: navigator.serviceWorker.controller?.state ?? null,
+          current: current
+            ? {
+                scope: current.scope,
+                active: current.active?.state ?? null,
+                installing: current.installing?.state ?? null,
+                waiting: current.waiting?.state ?? null,
+              }
+            : null,
           registrations: registrations.map((registration) => ({
             scope: registration.scope,
             active: registration.active?.state ?? null,
@@ -359,7 +370,11 @@ async function verifyRefresh(page, button, condition, message) {
           })),
         }
       }),
-    })
+    }
+    console.error(
+      'Journal refresh diagnostic:',
+      JSON.stringify(diagnostic, null, 2),
+    )
     throw error
   }
 }
