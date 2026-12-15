@@ -64,7 +64,7 @@ it('waits for cover upload confirmation before applying a new private image', as
     screen.getByRole('button', { name: /Cover & page icon/ }),
   )
   await userEvent.upload(
-    screen.getByLabelText('Upload cover from computer'),
+    screen.getByLabelText('Upload cover'),
     new File(['synthetic'], 'synthetic.jpg', { type: 'image/jpeg' }),
   )
   expect(onApply).not.toHaveBeenCalled()
