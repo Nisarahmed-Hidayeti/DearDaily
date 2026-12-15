@@ -60,14 +60,9 @@ it('does not sign another user’s private audio even with a genuine session', a
     } as unknown as SupabaseClient,
     () =>
       ({
+        rpc: vi.fn(async () => ({ data: true, error: null })),
         auth: {
           getUser: async () => ({ data: { user: { id: who } }, error: null }),
-          mfa: {
-            getAuthenticatorAssuranceLevel: async () => ({
-              data: { currentLevel: 'aal2', nextLevel: 'aal2' },
-              error: null,
-            }),
-          },
         },
       }) as unknown as SupabaseClient,
     [],

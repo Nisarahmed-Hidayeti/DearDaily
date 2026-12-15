@@ -1,26 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-type AssuranceLevel = string | null
-type AssuranceResponse = {
-  currentLevel: AssuranceLevel
-  nextLevel: AssuranceLevel
-}
-
-export function accountAssuranceAllowsPrivateAction(
-  data: AssuranceResponse | null | undefined,
-  error: unknown,
-): boolean {
-  if (error || !data) return false
-  if (data.currentLevel === 'aal2' || data.currentLevel === 'aal3') return true
-  return data.currentLevel === 'aal1' && data.nextLevel === 'aal1'
-}
-
 export async function accountMfaGateSatisfied(
   client: SupabaseClient,
 ): Promise<boolean> {
   try {
-    const result = await client.auth.mfa.getAuthenticatorAssuranceLevel()
-    return accountAssuranceAllowsPrivateAction(result.data, result.error)
+    // Edge clients are stateless and carry the caller token as a global header,
+    // so auth.mfa.getAuthenticatorAssuranceLevel() has no persisted session.
+    // Ask the SECURITY DEFINER RPC to evaluate the verified caller's JWT and
+    // enrolled factors under the same policy used by table/RPC access.
+    const result = await client.rpc('deardaily_mfa_gate_satisfied')
+    return !result.error && result.data === true
   } catch {
     return false
   }
