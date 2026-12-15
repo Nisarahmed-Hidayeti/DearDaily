@@ -587,6 +587,30 @@ async function testCoverUpload(mobile) {
     await input.waitFor()
     assert.equal(await input.isEnabled(), true)
     assert.equal(await input.getAttribute('accept'), 'image/*')
+    // The last cover should sit just above the bottom padding at full scroll.
+    const layout = await page.locator('.page-style-body').evaluate(async (body) => {
+      const dialog = body.closest('dialog')
+      // Measure after the opening transform and web fonts have settled.
+      await Promise.all(dialog.getAnimations().map((animation) => animation.finished))
+      await body.ownerDocument.fonts.ready
+      const header = dialog.querySelector('.modal-header')
+      const gallery = body.querySelector('.cover-gallery')
+      const last = [...body.querySelectorAll('.cover-gallery button')].at(-1)
+      const top = header.getBoundingClientRect().top
+      body.scrollTop = body.scrollHeight
+      const result = {
+        gap: body.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom,
+        headerMoved: header.getBoundingClientRect().top !== top,
+        overflow: body.scrollWidth - body.clientWidth,
+        columns: window.getComputedStyle(gallery).gridTemplateColumns.split(' ').length,
+      }
+      body.scrollTop = 0
+      return result
+    })
+    assert.ok(layout.gap >= 0 && layout.gap <= 32, 'Gallery end clipped or padded excessively')
+    assert.equal(layout.headerMoved, false)
+    assert.equal(layout.overflow, 0)
+    if (mobile) assert.equal(layout.columns, 3)
     // The browser must emit a filechooser from a direct click/tap. Selecting
     // files below is automation, not a physical-device picker test.
     async function choose(files) {
