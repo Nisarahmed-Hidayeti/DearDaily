@@ -16,6 +16,15 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Set up Supabase-compatible Deno
+        uses: denoland/setup-deno@22d081ff23dcb242065de7822a05a8cf5f1bd2f9 # v2.0.5
+        with:
+          deno-version: v2.1.14
+      - name: Verify frozen voice-gateway dependencies
+        working-directory: supabase/functions/voice-gateway
+        run: |
+          deno install --frozen --entrypoint index.ts --node-modules-dir=none
+          deno check --frozen index.ts
       - name: Audit locked dependencies
         run: npm audit --audit-level=high
       - name: Generate CycloneDX dependency inventory
