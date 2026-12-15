@@ -43,6 +43,7 @@ it('keeps the previous cover on a cancelled or rejected mobile selection', async
   render(
     <PageAppearance
       document={documentFromText('Keep writing')}
+      showCover
       preset="forest"
       onApply={apply}
       onUpload={onUpload}
@@ -50,7 +51,8 @@ it('keeps the previous cover on a cancelled or rejected mobile selection', async
   )
   await userEvent.click(screen.getByRole('button', { name: /Cover & page icon/ }))
   const input = screen.getByLabelText('Upload cover')
-  expect(screen.getByRole('img', { name: 'forest cover' })).toBeInTheDocument()
+  const cover = screen.getByRole('img', { name: 'forest cover' })
+  expect(screen.getByRole('dialog')).not.toContainElement(cover)
   await userEvent.upload(input, [])
   expect(onUpload).not.toHaveBeenCalled()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()

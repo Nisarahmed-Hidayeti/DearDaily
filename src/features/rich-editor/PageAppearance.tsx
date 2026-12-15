@@ -141,76 +141,64 @@ export function PageAppearance({
             className="page-style-dialog"
             onClose={() => setOpen(false)}
           >
-            <div className="appearance-cover-tools">
-              {(draft.page || (cover && cover !== 'none')) && (
-                <div className="appearance-cover-preview">
-                  <PageCover
-                    privateMedia
-                    size={offline ? 'thumbnail' : 'full'}
-                    document={draft}
-                    preset={cover}
-                  />
-                </div>
-              )}
-              <div className="cover-upload-field">
-                <label className="cover-upload">
-                  Upload cover
-                  <input
-                    type="file"
-                    accept="image/*"
-                    aria-describedby={uploadHelpId}
-                    disabled={disabled || !onUpload || uploading || offline}
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0]
-                      e.currentTarget.value = ''
-                      if (
-                        !f ||
-                        !onUpload ||
-                        disabled ||
-                        offline ||
-                        inFlight.current
-                      )
-                        return
-                      inFlight.current = true
-                      setUploading(true)
-                      setError('')
-                      setSuccess(false)
-                      try {
-                        const id = await onUpload(f)
-                        const next = {
-                          ...draft,
-                          page: {
-                            cover: 'upload' as const,
-                            assetId: id,
-                            position: 50,
-                          },
-                        }
-                        commitStyle(next, null, emoji)
-                        setDraft(next)
-                        setCover(null)
-                        setSuccess(true)
-                      } catch (failure) {
-                        setError(
-                          (failure instanceof Error
-                            ? failure.message
-                            : 'Cover upload failed.') +
-                            ' Your previous cover is unchanged.',
-                        )
-                      } finally {
-                        inFlight.current = false
-                        setUploading(false)
+            <div className="cover-upload-field">
+              <label className="cover-upload">
+                Upload cover
+                <input
+                  type="file"
+                  accept="image/*"
+                  aria-describedby={uploadHelpId}
+                  disabled={disabled || !onUpload || uploading || offline}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0]
+                    e.currentTarget.value = ''
+                    if (
+                      !f ||
+                      !onUpload ||
+                      disabled ||
+                      offline ||
+                      inFlight.current
+                    )
+                      return
+                    inFlight.current = true
+                    setUploading(true)
+                    setError('')
+                    setSuccess(false)
+                    try {
+                      const id = await onUpload(f)
+                      const next = {
+                        ...draft,
+                        page: {
+                          cover: 'upload' as const,
+                          assetId: id,
+                          position: 50,
+                        },
                       }
-                    }}
-                  />
-                </label>
-                <small id={uploadHelpId} className="cover-upload-hint">
-                  {offline
-                    ? 'Reconnect to upload a private cover.'
-                    : !onUpload
-                      ? 'Private cover uploads are unavailable here.'
-                      : 'Choose a JPEG, PNG or WebP photo (up to 20 MiB, 24 MP).'}
-                </small>
-              </div>
+                      commitStyle(next, null, emoji)
+                      setDraft(next)
+                      setCover(null)
+                      setSuccess(true)
+                    } catch (failure) {
+                      setError(
+                        (failure instanceof Error
+                          ? failure.message
+                          : 'Cover upload failed.') +
+                          ' Your previous cover is unchanged.',
+                      )
+                    } finally {
+                      inFlight.current = false
+                      setUploading(false)
+                    }
+                  }}
+                />
+              </label>
+              <small id={uploadHelpId} className="cover-upload-hint">
+                {offline
+                  ? 'Reconnect to upload a private cover.'
+                  : !onUpload
+                    ? 'Private cover uploads are unavailable here.'
+                    : 'Choose a JPEG, PNG or WebP photo (up to 20 MiB, 24 MP).'}
+              </small>
             </div>
             {uploading && (
               <p role="status" className="cover-upload-message">
