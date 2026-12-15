@@ -77,6 +77,17 @@ export async function prepareCoverPhoto(file: File, count: number) {
     new Uint8Array(await file.slice(0, 16).arrayBuffer()),
     count,
   )
+  // Reject excessive dimensions before the phone allocates a full bitmap.
+  // Recheck the decoded dimensions in encodePhoto; never trust headers alone.
+  const { imageSize } = await import('image-size')
+  const header = new Uint8Array(await file.slice(0, 1024 * 1024).arrayBuffer())
+  let dimensions
+  try {
+    dimensions = imageSize(header)
+  } catch {
+    throw Error('Could not read the cover dimensions. Try exporting a JPEG copy.')
+  }
+  validateImageDimensions(dimensions.width, dimensions.height)
   const decoded = await decodeCover(file, kind)
   try {
     return await encodePhoto(decoded.source, decoded.width, decoded.height)
