@@ -27,10 +27,23 @@ assert.doesNotMatch(
   csp,
   /unsafe-eval|script-src[^;]*unsafe-inline|\*\s*(?:;|$)/,
 )
+const baseline = config.match(
+  /(?:^|\n)\s*Content-Security-Policy\s*=\s*"([^"]+)"/,
+ )?.[1]
+assert.ok(baseline, 'Deploy a tested narrow enforcing CSP baseline')
+assert.match(baseline, /base-uri 'self'/)
+assert.match(baseline, /object-src 'none'/)
+assert.match(baseline, /form-action 'self'/)
+assert.match(baseline, /frame-ancestors 'none'/)
 assert.doesNotMatch(
+  baseline,
+  /(?:default-src|script-src|style-src|img-src|connect-src|frame-src)\s/,
+  'Keep resource policy in report-only until integration coverage is complete',
+)
+assert.match(
   config,
-  /Content-Security-Policy\s*=/,
-  'Do not enforce CSP until compatibility checks pass',
+  /Content-Security-Policy-Report-Only\s*=/,
+  'Keep the stricter CSP in report-only mode while integrations are verified',
 )
 assert.match(
   config,
@@ -44,5 +57,6 @@ assert.match(
 )
 
 console.log('PASS Netlify browser permissions policy')
+console.log('PASS narrow enforcing CSP baseline')
 console.log('PASS restrictive CSP report-only policy')
 console.log('PASS production-only registration UI configuration')
