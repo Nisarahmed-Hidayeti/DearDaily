@@ -804,11 +804,6 @@
 .writer-focus .page-appearance-controls {
   display: none;
 }
-.appearance-cover-preview .writer-cover {
-  height: 150px;
-  border-radius: 8px;
-  margin: 16px 0;
-}
 .cover-gallery {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1465,15 +1460,6 @@
   line-height: 1;
   aspect-ratio: 1;
 }
-.appearance-cover-preview {
-  height: 120px;
-  overflow: hidden;
-  border-radius: 8px;
-}
-.appearance-cover-preview .writer-cover {
-  height: 120px;
-  margin: 0;
-}
 .cover-collection {
   min-height: 160px;
 }
@@ -1561,10 +1547,6 @@
 .page-style-dialog {
   width: min(480px, calc(100vw - 24px));
 }
-.page-style-dialog .appearance-cover-preview,
-.page-style-dialog .appearance-cover-preview .writer-cover {
-  height: 90px;
-}
 .page-style-dialog .cover-upload {
   margin-block: 12px;
 }
@@ -1646,27 +1628,13 @@
   max-width: 680px;
   padding: 20px;
 }
-.appearance-cover-tools {
-  display: flex;
-  align-items: end;
-  gap: 12px;
-  margin-block: 12px;
-}
-.page-style-dialog .appearance-cover-preview {
-  flex: 0 0 150px;
-  width: 150px;
-  height: 60px;
-}
-.page-style-dialog .appearance-cover-preview .writer-cover {
-  height: 60px;
-}
 .page-style-dialog .cover-upload {
   flex: 1;
   min-width: 0;
   margin: 0;
 }
 .page-style-dialog .cover-upload-field {
-  flex: 1;
+  margin-block: 12px;
   min-width: 0;
 }
 .page-style-dialog .cover-upload input {
@@ -1704,14 +1672,6 @@
 .page-style-dialog .cover-upload-message {
   margin: 8px 0 12px;
   overflow-wrap: anywhere;
-}
-@media (max-width: 480px) {
-  .appearance-cover-tools {
-    flex-wrap: wrap;
-  }
-  .page-style-dialog .cover-upload-field {
-    flex-basis: 100%;
-  }
 }
 .appearance-cover-adjustments {
   display: flex;
@@ -1765,14 +1725,6 @@
   height: 72px;
 }
 @media (max-width: 480px) {
-  .page-style-dialog .appearance-cover-preview {
-    flex-basis: 90px;
-    width: 90px;
-    height: 50px;
-  }
-  .page-style-dialog .appearance-cover-preview .writer-cover {
-    height: 50px;
-  }
   .page-style-dialog .cover-collection .cover-gallery {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
