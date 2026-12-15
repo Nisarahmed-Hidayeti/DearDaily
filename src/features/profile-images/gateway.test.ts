@@ -88,6 +88,46 @@ it('validates profile requests before any privileged access', async () => {
   expect(from).not.toHaveBeenCalled()
 })
 
+it('blocks private media operations for a signed-in account needing step-up', async () => {
+  const from = vi.fn(),
+    rpc = vi.fn()
+  const handler = createMediaHandler(
+    { from, rpc } as unknown as SupabaseClient,
+    () =>
+      ({
+        auth: {
+          getUser: async () => ({
+            data: { user: { id: '95000000-0000-4000-8000-000000000002' } },
+            error: null,
+          }),
+          mfa: {
+            getAuthenticatorAssuranceLevel: async () => ({
+              data: { currentLevel: 'aal1', nextLevel: 'aal2' },
+              error: null,
+            }),
+          },
+        },
+      }) as unknown as SupabaseClient,
+    ['https://safe.invalid'],
+  )
+  const response = await handler(
+    new Request('https://local.invalid', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer synthetic-token',
+        origin: 'https://safe.invalid',
+        'content-type': 'application/octet-stream',
+        'x-action': 'upload',
+        'x-entry-id': id,
+      },
+      body: 'synthetic',
+    }),
+  )
+  expect(response.status).toBe(403)
+  expect(from).not.toHaveBeenCalled()
+  expect(rpc).not.toHaveBeenCalled()
+})
+
 it('validates exact cleanup identifiers before pruning or privileged reads', async () => {
   const rpc = vi.fn(),
     from = vi.fn()
