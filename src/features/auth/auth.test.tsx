@@ -715,6 +715,45 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
       localStorage.removeItem(otherKey)
     }
   })
+  it('keeps protected account content available while recovery blocks sign-out', async () => {
+    const mock = mockClient(sessionA)
+    const ownKey = recoveryStorageKey('user-a', 'synthetic-entry')
+    localStorage.setItem(ownKey, '{"draft":{"body":"Disposable writing"}}')
+    try {
+      render(
+        <MemoryRouter initialEntries={['/account']}>
+          <AuthProvider client={mock.client}>
+            <StateProbe />
+            <AuthStatus />
+            <Routes>
+              <Route
+                path="/account"
+                element={
+                  <RequireAccount>
+                    <p>Private account settings</p>
+                  </RequireAccount>
+                }
+              />
+              <Route
+                path="/auth/sign-in"
+                element={<p>Sign in destination</p>}
+              />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>,
+      )
+      expect(await screen.findByText('Private account settings')).toBeVisible()
+      await userEvent.click(screen.getByRole('button', { name: 'Leave account' }))
+      expect(
+        await screen.findByRole('link', { name: 'Review recovery copies' }),
+      ).toHaveAttribute('href', '/account/privacy')
+      expect(screen.getByText('Private account settings')).toBeVisible()
+      expect(screen.queryByText('Sign in destination')).not.toBeInTheDocument()
+      expect(mock.auth.signOut).not.toHaveBeenCalled()
+    } finally {
+      localStorage.removeItem(ownKey)
+    }
+  })
   it.each(['success', 'failure'])(
     'ignores stale sign-out %s after a newer login',
     async (outcome) => {

@@ -696,7 +696,7 @@ export function AuthCallback() {
   )
 }
 export function RequireAccount({ children }: { children: React.ReactNode }) {
-  const { client, session, loading, error, recovery } = useAuth()
+  const { client, session, loading, recovery } = useAuth()
   if (loading)
     return (
       <div className="page" role="status">
@@ -704,8 +704,7 @@ export function RequireAccount({ children }: { children: React.ReactNode }) {
       </div>
     )
   if (recovery) return <Navigate replace to="/auth/reset-password" />
-  if (!session || error)
-    return <Navigate replace to="/auth/sign-in?next=%2Faccount" />
+  if (!session) return <Navigate replace to="/auth/sign-in?next=%2Faccount" />
   if (!client) return <Navigate replace to="/auth/sign-in?next=%2Faccount" />
   return (
     <AccountAssuranceGate
@@ -723,8 +722,7 @@ export function RequirePrivateAssurance({
 }: {
   children: React.ReactNode
 }) {
-  const { client, session, loading, error, recovery } = useAuth()
-  const location = useLocation()
+  const { client, session, loading, recovery } = useAuth()
   if (loading)
     return (
       <div className="page" role="status">
@@ -732,13 +730,6 @@ export function RequirePrivateAssurance({
       </div>
     )
   if (recovery) return <Navigate replace to="/auth/reset-password" />
-  if (session && error)
-    return (
-      <Navigate
-        replace
-        to={`/auth/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`}
-      />
-    )
   // Device-only writing remains available without an account session.
   if (!session) return children
   if (!client)
