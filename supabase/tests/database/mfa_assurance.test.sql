@@ -13,8 +13,8 @@ insert into public.public_stories (id,user_id,title,body) values
   ('82000000-0000-0000-0000-000000000001','81000000-0000-0000-0000-000000000001','Synthetic public snapshot','Explicitly public words');
 insert into public.public_profiles (user_id,username,display_name,visible)
 values ('81000000-0000-0000-0000-000000000001','mfa_synthetic','Synthetic profile',false);
-insert into auth.mfa_factors (id,user_id,factor_type,status,secret)
-values ('83000000-0000-0000-0000-000000000001','81000000-0000-0000-0000-000000000001','totp','verified','synthetic-test-only');
+insert into auth.mfa_factors (id,user_id,factor_type,status,secret,created_at)
+values ('83000000-0000-0000-0000-000000000001','81000000-0000-0000-0000-000000000001','totp','verified','synthetic-test-only',now());
 insert into deardaily_private.moderators(user_id)
 values ('81000000-0000-0000-0000-000000000001');
 insert into deardaily_private.reports(id,story_id,reporter_id,reason,explanation)
