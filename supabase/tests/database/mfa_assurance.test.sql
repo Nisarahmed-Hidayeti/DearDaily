@@ -12,7 +12,7 @@ insert into public.journal_entries (id,user_id,title,body) values
 insert into public.public_stories (id,user_id,title,body) values
   ('82000000-0000-0000-0000-000000000001','81000000-0000-0000-0000-000000000001','Synthetic public snapshot','Explicitly public words');
 insert into public.public_profiles (user_id,username,display_name,visible)
-values ('81000000-0000-0000-0000-000000000001','mfa_synthetic','Synthetic profile',false);
+values ('81000000-0000-0000-0000-000000000001','mfa_synthetic','Synthetic profile',true);
 insert into auth.mfa_factors (id,user_id,factor_type,status,secret,created_at,updated_at)
 values ('83000000-0000-0000-0000-000000000001','81000000-0000-0000-0000-000000000001','totp','verified','synthetic-test-only',now(),now());
 insert into deardaily_private.moderators(user_id)
@@ -28,7 +28,7 @@ select is((select count(*)::int from public.journal_entries where id='82000000-0
 select throws_ok($$insert into public.journal_entries(id,title,body) values ('82000000-0000-0000-0000-000000000011','Blocked AAL1 insert','Synthetic')$$,'42501',null,'verified-factor account at AAL1 cannot create private journal rows');
 select is((select count(*)::int from public.public_stories where id='82000000-0000-0000-0000-000000000001'),1,'explicit public snapshots remain publicly readable at AAL1');
 select throws_ok($$update public.public_stories set body='blocked AAL1 edit' where id='82000000-0000-0000-0000-000000000001'$$,'42501',null,'AAL1 cannot edit an explicit public snapshot');
-select is((select count(*)::int from public.public_profiles where user_id='81000000-0000-0000-0000-000000000001'),0,'hidden profile settings stay private at AAL1');
+select is((select count(*)::int from public.public_profiles where username='mfa_synthetic'),0,'factor-protected public profile is not readable at AAL1');
 select throws_ok($$select public.my_public_profile()$$,'42501',null,'definer RPC cannot return hidden profile settings at AAL1');
 select throws_ok($$select public.my_moderation_notices()$$,'42501',null,'definer RPC cannot return private moderation notices at AAL1');
 select throws_ok($$select public.account_storage_usage(null)$$,'42501',null,'definer RPC cannot return private usage at AAL1');
@@ -40,7 +40,7 @@ select throws_ok($$select public.moderate_report('84000000-0000-0000-0000-000000
 select set_config('request.jwt.claims','{"sub":"81000000-0000-0000-0000-000000000001","role":"authenticated","aal":"aal2"}',true);
 select is((select count(*)::int from public.journal_entries where id='82000000-0000-0000-0000-000000000001'),1,'verified-factor account can read its private journal at AAL2');
 select lives_ok($$update public.journal_entries set body='Synthetic AAL2 edit' where id='82000000-0000-0000-0000-000000000001'$$,'verified-factor account can save private writing at AAL2');
-select is((select count(*)::int from public.public_profiles where user_id='81000000-0000-0000-0000-000000000001'),1,'AAL2 can read its hidden profile settings');
+select is((select count(*)::int from public.public_profiles where username='mfa_synthetic'),1,'AAL2 can read its public profile row');
 select lives_ok($$select public.my_moderation_notices()$$,'gated private notices RPC works at AAL2');
 select ok(public.my_public_profile() is not null,'gated profile RPC works at AAL2');
 select ok(public.account_storage_usage(null) is not null,'gated usage RPC works at AAL2');
