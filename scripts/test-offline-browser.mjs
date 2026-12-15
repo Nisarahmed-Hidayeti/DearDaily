@@ -36,6 +36,10 @@ const quotaEntryId = 'fa000000-0000-4000-8000-000000000001'
 const interruptedEntryId = 'fa000000-0000-4000-8000-000000000002'
 const interruptedPhotoEntryId = 'fa000000-0000-4000-8000-000000000003'
 const interruptedPhotoId = 'fa000000-0000-4000-8000-000000000004'
+const coverFixtureEntryId = 'ab000000-0000-4000-8000-000000000001'
+const coverFixtureAssetId = 'ab000000-0000-4000-8000-000000000002'
+const coverUploads = []
+let rejectNextCoverUpload = false
 const photo = Buffer.from(
   'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==',
   'base64',
@@ -123,7 +127,7 @@ const backend = createServer(async (request, response) => {
   response.setHeader('access-control-allow-origin', origin)
   response.setHeader(
     'access-control-allow-headers',
-    'authorization, apikey, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer, range',
+    'authorization, apikey, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer, range, x-action, x-entry-id',
   )
   response.setHeader(
     'access-control-allow-methods',
@@ -136,7 +140,10 @@ const backend = createServer(async (request, response) => {
   if (request.method === 'OPTIONS') return send(200, {})
   const uri = new URL(request.url, backendOrigin)
   const body = await Array.fromAsync(request)
-  const json = body.length ? JSON.parse(Buffer.concat(body)) : null
+  const rawCoverUpload =
+    uri.pathname === '/functions/v1/media-gateway' &&
+    request.headers['x-action'] === 'upload'
+  const json = body.length && !rawCoverUpload ? JSON.parse(Buffer.concat(body)) : null
   const bearer = request.headers.authorization
   const identity =
     bearer === 'Bearer ' + token
@@ -144,6 +151,31 @@ const backend = createServer(async (request, response) => {
       : bearer === 'Bearer ' + otherToken
         ? user(otherAccount, otherEmail)
         : undefined
+
+  if (rawCoverUpload) {
+    const bytes = Buffer.concat(body)
+    const type = request.headers['content-type']
+    const supported =
+      (type === 'image/webp' && bytes.toString('ascii', 0, 4) === 'RIFF' &&
+        bytes.toString('ascii', 8, 12) === 'WEBP') ||
+      (type === 'image/png' && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ||
+      (type === 'image/jpeg' && bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])))
+    if (
+      identity?.id !== account ||
+      request.headers['x-entry-id'] !== coverFixtureEntryId ||
+      rows.get(coverFixtureEntryId)?.user_id !== identity.id ||
+      !bytes.length ||
+      bytes.length > 5 * 1024 * 1024 ||
+      !supported
+    )
+      return send(400, { error: 'Invalid synthetic cover upload' })
+    coverUploads.push({ size: bytes.length, type })
+    if (rejectNextCoverUpload) {
+      rejectNextCoverUpload = false
+      return send(403, { error: 'Synthetic quota rejection' })
+    }
+    return send(200, { id: coverFixtureAssetId })
+  }
 
   if (uri.pathname === '/auth/v1/token') {
     if (
@@ -171,7 +203,7 @@ const backend = createServer(async (request, response) => {
   if (
     uri.pathname === '/functions/v1/media-gateway' &&
     identity?.id === account &&
-    [photoId, cleanupPhotoId, interruptedPhotoId].includes(json?.id)
+    [photoId, cleanupPhotoId, interruptedPhotoId, coverFixtureAssetId].includes(json?.id)
   ) {
     return send(200, { url: `${backendOrigin}/synthetic-private-photo` })
   }
@@ -527,6 +559,109 @@ async function testOfflineUpdate() {
   }
 }
 
+
+async function testCoverUpload(mobile) {
+  const coverBrowser = await browserType.launch({ headless: true })
+  rows.set(coverFixtureEntryId, fixtureRow(coverFixtureEntryId, 'Cover fixture', 'Keep synthetic writing'))
+  const initialWrites = authenticatedWrites.length
+  coverUploads.length = 0
+  try {
+    const context = await coverBrowser.newContext({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1200, height: 800 },
+      hasTouch: mobile,
+      ...(engine === 'firefox' ? {} : { isMobile: mobile }),
+    })
+    const page = await context.newPage()
+    await signIn(page, email)
+    await page.goto(origin + '/app/write/' + coverFixtureEntryId)
+    const writing = page.getByRole('textbox', { name: 'Journal body' })
+    await writing.waitFor()
+    assert.equal(await writing.innerText(), 'Keep synthetic writing')
+    await page.getByRole('button', { name: /Cover & page icon/ }).click()
+    const input = page.getByLabel('Upload cover', { exact: true })
+    await input.waitFor()
+    assert.equal(await input.isEnabled(), true)
+    assert.equal(await input.getAttribute('accept'), 'image/*')
+    // The browser must emit a filechooser from a direct click/tap. Selecting
+    // files below is automation, not a physical-device picker test.
+    async function choose(files) {
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        mobile && engine !== 'firefox'
+          ? input.tap({ position: { x: 30, y: 20 } })
+          : input.click({ position: { x: 30, y: 20 } }),
+      ])
+      await chooser.setFiles(files)
+    }
+    const small = { name: 'cover.webp', mimeType: 'image/webp', buffer: photo }
+    if (mobile) {
+      await choose([])
+      assert.equal(coverUploads.length, 0)
+      await choose({ name: 'photo.heic', mimeType: 'image/heic', buffer: Buffer.from('0000ftypheic') })
+      await page.getByText(/For HEIC\/HEIF/).waitFor()
+      assert.equal(coverUploads.length, 0)
+      rejectNextCoverUpload = true
+      await choose(small)
+      await page.getByText(/Photo upload not confirmed/).waitFor()
+      assert.equal(rows.get(coverFixtureEntryId).writing_document.page.assetId, photoId)
+      // Retry the exact same filename and bytes.
+      await choose(small)
+      await page.getByText('Cover uploaded. Changes save with your page.').waitFor()
+      assert.equal(coverUploads.length, 2)
+      const encoded = await page.evaluate(() => {
+        const canvas = window.document.createElement('canvas')
+        canvas.width = 1800
+        canvas.height = 1400
+        const ctx = canvas.getContext('2d')
+        const data = ctx.createImageData(canvas.width, canvas.height)
+        let seed = 123456789
+        for (let i = 0; i < data.data.length; i += 4) {
+          for (let c = 0; c < 3; c++) {
+            seed ^= seed << 13
+            seed ^= seed >>> 17
+            seed ^= seed << 5
+            data.data[i + c] = seed & 255
+          }
+          data.data[i + 3] = 255
+        }
+        ctx.putImageData(data, 0, 0)
+        return canvas.toDataURL('image/png').split(',')[1]
+      })
+      const original = Buffer.from(encoded, 'base64')
+      assert.ok(original.length > 5 * 1024 * 1024)
+      await choose({ name: 'large-phone.png', mimeType: 'application/octet-stream', buffer: original })
+      await page.getByText('Cover uploaded. Changes save with your page.').waitFor()
+      assert.equal(coverUploads.length, 3)
+      assert.ok(coverUploads.at(-1).size <= 5 * 1024 * 1024)
+    } else {
+      await choose(small)
+      await page.getByText('Cover uploaded. Changes save with your page.').waitFor()
+      assert.equal(coverUploads.length, 1)
+    }
+    const position = page.getByRole('slider', { name: 'Cover position' })
+    await position.press('End')
+    await page.getByRole('button', { name: 'Close dialog' }).click()
+    await eventually(
+      () => rows.get(coverFixtureEntryId).writing_document.page.assetId === coverFixtureAssetId &&
+        rows.get(coverFixtureEntryId).writing_document.page.position === 100,
+      'Uploaded cover and its position were not persisted',
+    )
+    assert.equal(rows.get(coverFixtureEntryId).body, 'Keep synthetic writing')
+    await page.reload()
+    await writing.waitFor()
+    assert.equal(await writing.innerText(), 'Keep synthetic writing')
+    await page.locator('.editor-cover-action .writer-cover img').waitFor()
+    await page.getByRole('button', { name: /Cover & page icon/ }).click()
+    assert.equal(await page.getByRole('slider', { name: 'Cover position' }).inputValue(), '100')
+    console.log('PASS cover upload ' + engine + (mobile ? ' mobile viewport' : ' desktop'))
+  } finally {
+    await coverBrowser.close()
+    rows.delete(coverFixtureEntryId)
+    authenticatedWrites.splice(initialWrites)
+    rejectNextCoverUpload = false
+  }
+}
+
 const build = spawnSync('npm', ['run', 'build'], {
   stdio: 'inherit',
   env: {
@@ -575,6 +710,9 @@ try {
         .catch(() => false),
     'Fixture preview never started',
   )
+
+  await testCoverUpload(true)
+  await testCoverUpload(false)
 
   browser = await browserType.launchPersistentContext(profile, {
     headless: true,

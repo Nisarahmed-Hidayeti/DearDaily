@@ -94,13 +94,17 @@ async function encodePhoto(source: CanvasImageSource, width: number, height: num
     const context = canvas.getContext('2d')
     if (!context) throw Error('Photo preparation unavailable')
     context.drawImage(source, 0, 0, canvas.width, canvas.height)
-    const blob = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(Error('Could not prepare photo'))),
-        'image/webp',
-        0.85,
-      ),
-    )
+    const encode = (type: string) =>
+      new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(Error('Could not prepare photo'))),
+          type,
+          0.85,
+        ),
+      )
+    let blob = await encode('image/webp')
+    if (blob.type === 'image/png' && blob.size > imageLimits.bytes)
+      blob = await encode('image/jpeg')
     // Safari can return PNG if WebP encoding is unavailable. The gateway
     // independently decodes supported formats and re-encodes to WebP.
     if (!blob.size || blob.size > imageLimits.bytes)

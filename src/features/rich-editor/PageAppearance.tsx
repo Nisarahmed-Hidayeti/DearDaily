@@ -160,43 +160,47 @@ export function PageAppearance({
                     accept="image/*"
                     aria-describedby={uploadHelpId}
                     disabled={disabled || !onUpload || uploading || offline}
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0]
-                    e.currentTarget.value = ''
-                    if (!f || !onUpload || disabled || offline || inFlight.current) return
-                    inFlight.current = true
-                    setUploading(true)
-                    setError('')
-                    setSuccess(false)
-                    try {
-                      const id = await onUpload(f)
-                      setDraft((current) => ({
-                        ...current,
-                        page: { cover: 'upload', assetId: id, position: 50 },
-                      }))
-                      setCover(null)
-                      const next = {
-                        ...draft,
-                        page: {
-                          cover: 'upload' as const,
-                          assetId: id,
-                          position: 50,
-                        },
-                      }
-                      commitStyle(next, null, emoji)
-                      setSuccess(true)
-                    } catch (failure) {
-                      setError(
-                        (failure instanceof Error
-                          ? failure.message
-                          : 'Cover upload failed.') +
-                          ' Your previous cover is unchanged.',
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0]
+                      e.currentTarget.value = ''
+                      if (
+                        !f ||
+                        !onUpload ||
+                        disabled ||
+                        offline ||
+                        inFlight.current
                       )
-                    } finally {
-                      inFlight.current = false
-                      setUploading(false)
-                    }
-                  }}
+                        return
+                      inFlight.current = true
+                      setUploading(true)
+                      setError('')
+                      setSuccess(false)
+                      try {
+                        const id = await onUpload(f)
+                        const next = {
+                          ...draft,
+                          page: {
+                            cover: 'upload' as const,
+                            assetId: id,
+                            position: 50,
+                          },
+                        }
+                        commitStyle(next, null, emoji)
+                        setDraft(next)
+                        setCover(null)
+                        setSuccess(true)
+                      } catch (failure) {
+                        setError(
+                          (failure instanceof Error
+                            ? failure.message
+                            : 'Cover upload failed.') +
+                            ' Your previous cover is unchanged.',
+                        )
+                      } finally {
+                        inFlight.current = false
+                        setUploading(false)
+                      }
+                    }}
                   />
                 </label>
                 <small id={uploadHelpId} className="cover-upload-hint">
@@ -208,9 +212,19 @@ export function PageAppearance({
                 </small>
               </div>
             </div>
-            {uploading && <p role="status" className="cover-upload-message">Preparing and uploading private cover…</p>}
-            {error && <p role="alert" className="cover-upload-message">{error}</p>}
-            {success && !uploading && <p role="status" className="cover-upload-message">Cover uploaded. Changes save with your page.</p>}
+            {uploading && (
+              <p role="status" className="cover-upload-message">
+                Preparing and uploading private cover…
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="cover-upload-message">{error}</p>
+            )}
+            {success && !uploading && (
+              <p role="status" className="cover-upload-message">
+                Cover uploaded. Changes save with your page.
+              </p>
+            )}
             <div className="appearance-cover-adjustments">
               <button
                 type="button"

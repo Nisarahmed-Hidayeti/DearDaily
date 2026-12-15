@@ -43,18 +43,20 @@ it('keeps the previous cover on a cancelled or rejected mobile selection', async
   render(
     <PageAppearance
       document={documentFromText('Keep writing')}
-      preset="none"
+      preset="forest"
       onApply={apply}
       onUpload={onUpload}
     />,
   )
   await userEvent.click(screen.getByRole('button', { name: /Cover & page icon/ }))
   const input = screen.getByLabelText('Upload cover')
+  expect(screen.getByRole('img', { name: 'forest cover' })).toBeInTheDocument()
   await userEvent.upload(input, [])
   expect(onUpload).not.toHaveBeenCalled()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   await userEvent.upload(input, new File(['heic'], 'photo.heic', { type: 'image/heic' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Your previous cover is unchanged.')
+  expect(screen.getByRole('img', { name: 'forest cover' })).toBeInTheDocument()
   expect(apply).not.toHaveBeenCalled()
 })
 it('explains why offline uploads are disabled', async () => {
