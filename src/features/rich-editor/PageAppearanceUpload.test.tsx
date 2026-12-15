@@ -19,7 +19,8 @@ it('explains a cover rejection and permits retrying the same file without losing
   await userEvent.click(
     screen.getByRole('button', { name: /Cover & page icon/ }),
   )
-  const input = screen.getByLabelText('Upload cover from computer')
+  const input = screen.getByLabelText('Upload cover')
+  expect(input).toHaveAttribute('accept', 'image/*')
   const file = new File(['synthetic'], 'fixture.jpg', { type: 'image/jpeg' })
   await userEvent.upload(input, file)
   expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -34,4 +35,33 @@ it('explains a cover rejection and permits retrying the same file without losing
   expect(apply.mock.calls[0][0].document.page.assetId).toBe(
     '11000000-0000-0000-0000-000000000001',
   )
+})
+
+it('keeps the previous cover on a cancelled or rejected mobile selection', async () => {
+  const onUpload = vi.fn().mockRejectedValue(Error('Choose a JPEG, PNG or WebP photo.'))
+  const apply = vi.fn()
+  render(
+    <PageAppearance
+      document={documentFromText('Keep writing')}
+      preset="none"
+      onApply={apply}
+      onUpload={onUpload}
+    />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: /Cover & page icon/ }))
+  const input = screen.getByLabelText('Upload cover')
+  await userEvent.upload(input, [])
+  expect(onUpload).not.toHaveBeenCalled()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await userEvent.upload(input, new File(['heic'], 'photo.heic', { type: 'image/heic' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Your previous cover is unchanged.')
+  expect(apply).not.toHaveBeenCalled()
+})
+it('explains why offline uploads are disabled', async () => {
+  render(
+    <PageAppearance offline document={documentFromText('Private writing')} onApply={vi.fn()} onUpload={vi.fn()} />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: /Cover & page icon/ }))
+  expect(screen.getByLabelText('Upload cover')).toBeDisabled()
+  expect(screen.getByText('Reconnect to upload a private cover.')).toBeVisible()
 })

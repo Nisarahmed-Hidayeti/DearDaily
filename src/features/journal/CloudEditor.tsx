@@ -391,8 +391,9 @@ function EntryForm({
           {richEditorEnabled && (
             <PageAppearance
               showCover
+              offline={!online}
               onUpload={
-                mediaEnabled && client
+                mediaEnabled && client && online
                   ? (file) =>
                       uploadEntryPhoto(
                         client,
@@ -400,6 +401,7 @@ function EntryForm({
                         documentAssetIds(draft.writing_document).length,
                         row,
                         () => state.save(),
+                        'cover',
                       )
                   : undefined
               }

@@ -1,6 +1,6 @@
 import { EmojiPicker } from './EmojiPicker'
 import { compatibleLegacyIcon, entryIcon } from './emojis'
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Modal } from '../../components/Shared'
 import {
   documentFromText,
@@ -40,7 +40,10 @@ export function PageAppearance({
     [cover, setCover] = useState<CoverPreset | null>(preset ?? null),
     [emoji, setEmoji] = useState(entryIcon(document, icon) ?? ''),
     [uploading, setUploading] = useState(false),
-    [error, setError] = useState('')
+    [error, setError] = useState(''),
+    [success, setSuccess] = useState(false)
+  const uploadHelpId = useId()
+  const inFlight = useRef(false)
   let unsupported = false
   try {
     if (document) validateDocument(document)
@@ -70,12 +73,16 @@ export function PageAppearance({
     })
   }
   const choosePhoto = (id: PhotoCoverId) => {
+    setSuccess(false)
+    setError('')
     const next = { ...draft, page: { cover: id, position: 50 } }
     setDraft(next)
     setCover(null)
     commitStyle(next, null, emoji)
   }
   const chooseColor = (id: CoverPreset) => {
+    setSuccess(false)
+    setError('')
     const next = { ...draft }
     delete next.page
     setDraft(next)
@@ -86,6 +93,10 @@ export function PageAppearance({
     setDraft(document ?? documentFromText(''))
     setCover(preset ?? null)
     setEmoji(entryIcon(document, icon) ?? '')
+    if (!inFlight.current) {
+      setError('')
+      setSuccess(false)
+    }
     setOpen(true)
   }
   return (
@@ -141,18 +152,22 @@ export function PageAppearance({
                   />
                 </div>
               )}
-              <label className="cover-upload">
-                Upload cover from computer
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  disabled={!onUpload || uploading}
+              <div className="cover-upload-field">
+                <label className="cover-upload">
+                  Upload cover
+                  <input
+                    type="file"
+                    accept="image/*"
+                    aria-describedby={uploadHelpId}
+                    disabled={disabled || !onUpload || uploading || offline}
                   onChange={async (e) => {
                     const f = e.target.files?.[0]
                     e.currentTarget.value = ''
-                    if (!f || !onUpload) return
+                    if (!f || !onUpload || disabled || offline || inFlight.current) return
+                    inFlight.current = true
                     setUploading(true)
                     setError('')
+                    setSuccess(false)
                     try {
                       const id = await onUpload(f)
                       setDraft((current) => ({
@@ -169,6 +184,7 @@ export function PageAppearance({
                         },
                       }
                       commitStyle(next, null, emoji)
+                      setSuccess(true)
                     } catch (failure) {
                       setError(
                         (failure instanceof Error
@@ -177,14 +193,24 @@ export function PageAppearance({
                           ' Your previous cover is unchanged.',
                       )
                     } finally {
+                      inFlight.current = false
                       setUploading(false)
                     }
                   }}
-                />
-              </label>
-              {uploading && <p role="status">Preparing private cover…</p>}
-              {error && <p role="alert">{error}</p>}
+                  />
+                </label>
+                <small id={uploadHelpId} className="cover-upload-hint">
+                  {offline
+                    ? 'Reconnect to upload a private cover.'
+                    : !onUpload
+                      ? 'Private cover uploads are unavailable here.'
+                      : 'Choose a JPEG, PNG or WebP photo (up to 20 MiB, 24 MP).'}
+                </small>
+              </div>
             </div>
+            {uploading && <p role="status" className="cover-upload-message">Preparing and uploading private cover…</p>}
+            {error && <p role="alert" className="cover-upload-message">{error}</p>}
+            {success && !uploading && <p role="status" className="cover-upload-message">Cover uploaded. Changes save with your page.</p>}
             <div className="appearance-cover-adjustments">
               <button
                 type="button"
