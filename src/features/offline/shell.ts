@@ -1,9 +1,35 @@
 export const offlineJournalEnabled =
   import.meta.env.VITE_ENABLE_OFFLINE_JOURNAL === 'true'
 
-async function activeServiceWorkerRegistration() {
-  const current = await navigator.serviceWorker.getRegistration()
+async function registeredForCurrentPage() {
+  const current = await navigator.serviceWorker.getRegistration(
+    window.location.href,
+  )
   if (current?.active) return current
+
+  // Firefox can briefly return no matching registration while the active
+  // worker is already present in the origin's registration list. Resolve the
+  // page's most-specific scope before waiting on `ready`, which can otherwise
+  // remain pending for the full timeout.
+  const registrations = await navigator.serviceWorker
+    .getRegistrations()
+    .catch(() => [])
+  const pageUrl = new URL(window.location.href)
+  const matching = registrations
+    .filter((registration) => {
+      const scopeUrl = new URL(registration.scope)
+      return (
+        scopeUrl.origin === pageUrl.origin &&
+        pageUrl.href.startsWith(scopeUrl.href)
+      )
+    })
+    .sort((left, right) => right.scope.length - left.scope.length)[0]
+  return matching?.active ? matching : undefined
+}
+
+async function activeServiceWorkerRegistration() {
+  const current = await registeredForCurrentPage()
+  if (current) return current
 
   let timeout: number | undefined
   const ready = await Promise.race([
@@ -16,8 +42,8 @@ async function activeServiceWorkerRegistration() {
   })
   if (ready?.active) return ready
 
-  const latest = await navigator.serviceWorker.getRegistration()
-  if (latest?.active) return latest
+  const latest = await registeredForCurrentPage()
+  if (latest) return latest
   throw new Error('Reload DearDaily to finish preparing offline access.')
 }
 
