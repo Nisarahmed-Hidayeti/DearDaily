@@ -598,6 +598,10 @@ async function testCoverUpload(mobile) {
     await page.goto(origin + '/app/write/' + coverFixtureEntryId)
     const writing = page.getByRole('textbox', { name: 'Journal body' })
     await writing.waitFor()
+    await eventually(
+      async () => (await writing.innerText()) === 'Keep synthetic writing',
+      'Cover fixture writing did not finish loading',
+    )
     assert.equal(await writing.innerText(), 'Keep synthetic writing')
     await page.getByRole('button', { name: /Cover & page icon/ }).click()
     const input = page.getByLabel('Upload cover', { exact: true })
@@ -696,6 +700,10 @@ async function testCoverUpload(mobile) {
     assert.equal(rows.get(coverFixtureEntryId).body, 'Keep synthetic writing')
     await page.reload()
     await writing.waitFor()
+    await eventually(
+      async () => (await writing.innerText()) === 'Keep synthetic writing',
+      'Cover fixture writing did not reload',
+    )
     assert.equal(await writing.innerText(), 'Keep synthetic writing')
     await page.locator('.editor-cover-action .writer-cover img').waitFor()
     await page.getByRole('button', { name: /Cover & page icon/ }).click()
