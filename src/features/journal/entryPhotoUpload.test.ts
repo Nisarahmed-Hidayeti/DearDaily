@@ -1,11 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { uploadEntryPhoto } from './entryPhotoUpload'
-import { uploadPhoto } from '../media/mediaApi'
+import { prepareCoverPhoto, uploadPhoto, uploadPreparedPhoto } from '../media/mediaApi'
 import type { JournalEntry } from './journalApi'
 vi.mock('../media/mediaApi', () => ({
   mediaEnabled: true,
   uploadPhoto: vi.fn(),
+  prepareCoverPhoto: vi.fn(),
+  uploadPreparedPhoto: vi.fn(),
 }))
 const client = {} as SupabaseClient
 function file(valid = true) {
@@ -21,6 +23,8 @@ function file(valid = true) {
 }
 beforeEach(() => {
   vi.mocked(uploadPhoto).mockReset()
+  vi.mocked(prepareCoverPhoto).mockReset()
+  vi.mocked(uploadPreparedPhoto).mockReset()
 })
 it('creates one confirmed private entry before uploading from a new page', async () => {
   const save = vi.fn(async () => ({ id: 'private-fixture' }) as JournalEntry)
@@ -74,4 +78,24 @@ it('waits for the shared initial save before uploading while autosave is pending
     expect.anything(),
     0,
   )
+})
+
+it('prepares a cover locally before saving and uploads only the prepared payload', async () => {
+  const prepared = new Blob(['prepared fixture'], { type: 'image/webp' })
+  const save = vi.fn(async () => ({ id: 'cover-entry' }) as JournalEntry)
+  vi.mocked(prepareCoverPhoto).mockImplementation(async () => {
+    expect(save).not.toHaveBeenCalled()
+    return prepared
+  })
+  vi.mocked(uploadPreparedPhoto).mockResolvedValue('cover-asset')
+  expect(await uploadEntryPhoto(client, file(), 0, null, save, 'cover')).toBe('cover-asset')
+  expect(uploadPreparedPhoto).toHaveBeenCalledWith(client, 'cover-entry', prepared)
+  expect(uploadPhoto).not.toHaveBeenCalled()
+})
+it('does not save or upload when cover preparation fails', async () => {
+  const save = vi.fn()
+  vi.mocked(prepareCoverPhoto).mockRejectedValue(Error('Cannot decode photo'))
+  await expect(uploadEntryPhoto(client, file(), 0, null, save, 'cover')).rejects.toThrow('Cannot decode photo')
+  expect(save).not.toHaveBeenCalled()
+  expect(uploadPreparedPhoto).not.toHaveBeenCalled()
 })

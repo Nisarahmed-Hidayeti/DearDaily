@@ -100,7 +100,10 @@ export function Modal({
       className={`modal ${className}`}
       style={style}
       aria-labelledby={titleId}
-      onCancel={onClose}
+      onCancel={(event) => {
+        // A nested file picker also emits cancel when dismissed.
+        if (event.target === event.currentTarget) onClose()
+      }}
       onClick={(event) => {
         if (closeOnBackdrop && event.target === event.currentTarget) onClose()
       }}

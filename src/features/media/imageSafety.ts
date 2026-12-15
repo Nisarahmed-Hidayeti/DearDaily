@@ -5,6 +5,9 @@ export const imageLimits = {
   perEntry: 10,
   pixels: 24_000_000,
 } as const
+/** Only the local cover preparation step may read a larger original.
+ * The prepared payload and the trusted gateway retain the 5 MiB limit. */
+export const coverSourceByteLimit = 20 * 1024 * 1024
 export type ImageKind = 'image/jpeg' | 'image/png' | 'image/webp'
 export function detectImage(bytes: Uint8Array): ImageKind | null {
   if (bytes.length < 12) return null
@@ -24,6 +27,21 @@ export function validateImageInput(
   header: Uint8Array,
   currentCount: number,
 ): ImageKind {
+  return validatePhotoInput(input, header, currentCount, false)
+}
+export function validateCoverImageInput(
+  input: { name: string; type: string; size: number },
+  header: Uint8Array,
+  currentCount: number,
+): ImageKind {
+  return validatePhotoInput(input, header, currentCount, true)
+}
+function validatePhotoInput(
+  input: { name: string; type: string; size: number },
+  header: Uint8Array,
+  currentCount: number,
+  cover: boolean,
+): ImageKind {
   if (
     !Number.isInteger(currentCount) ||
     currentCount < 0 ||
@@ -33,18 +51,32 @@ export function validateImageInput(
   if (
     !Number.isSafeInteger(input.size) ||
     input.size <= 0 ||
-    input.size > imageLimits.bytes
+    input.size > (cover ? coverSourceByteLimit : imageLimits.bytes)
   )
-    throw new Error('Choose a photo smaller than 5 MiB.')
+    throw new Error(
+      cover
+        ? 'Choose a cover photo no larger than 20 MiB.'
+        : 'Choose a photo smaller than 5 MiB.',
+    )
   const kind = detectImage(header)
   const extensions: Record<ImageKind, RegExp> = {
     'image/jpeg': /\.jpe?g$/i,
     'image/png': /\.png$/i,
     'image/webp': /\.webp$/i,
   }
-  if (!kind || kind !== input.type || !extensions[kind].test(input.name))
+  // Some device galleries omit MIME metadata. Only a matching extension
+  // AND a supported signature may substitute for a generic MIME type.
+  const genericType =
+    cover && (input.type === '' || input.type === 'application/octet-stream')
+  if (
+    !kind ||
+    (!genericType && kind !== input.type) ||
+    !extensions[kind].test(input.name)
+  )
     throw new Error(
-      'Choose a matching JPEG, PNG or WebP photo. SVG and other formats are unavailable.',
+      cover
+        ? 'Choose a JPEG, PNG or WebP photo. For HEIC/HEIF or other formats, export as JPEG and try again.'
+        : 'Choose a matching JPEG, PNG or WebP photo. SVG and other formats are unavailable.',
     )
   return kind
 }

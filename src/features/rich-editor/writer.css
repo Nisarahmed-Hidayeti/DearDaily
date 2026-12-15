@@ -1665,9 +1665,53 @@
   min-width: 0;
   margin: 0;
 }
+.page-style-dialog .cover-upload-field {
+  flex: 1;
+  min-width: 0;
+}
 .page-style-dialog .cover-upload input {
   width: 100%;
   min-width: 0;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.page-style-dialog .cover-upload input::file-selector-button {
+  min-height: 44px;
+  padding: 8px 12px;
+  margin-inline-end: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.page-style-dialog .cover-upload input:disabled,
+.page-style-dialog .cover-upload input:disabled::file-selector-button {
+  cursor: not-allowed;
+}
+.page-style-dialog .cover-upload input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.cover-upload-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.page-style-dialog .cover-upload-message {
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .appearance-cover-tools {
+    flex-wrap: wrap;
+  }
+  .page-style-dialog .cover-upload-field {
+    flex-basis: 100%;
+  }
 }
 .appearance-cover-adjustments {
   display: flex;
