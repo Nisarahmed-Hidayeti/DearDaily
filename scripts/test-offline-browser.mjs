@@ -588,8 +588,11 @@ async function testCoverUpload(mobile) {
     assert.equal(await input.isEnabled(), true)
     assert.equal(await input.getAttribute('accept'), 'image/*')
     // The last cover should sit just above the bottom padding at full scroll.
-    const layout = await page.locator('.page-style-body').evaluate((body) => {
+    const layout = await page.locator('.page-style-body').evaluate(async (body) => {
       const dialog = body.closest('dialog')
+      // Measure after the opening transform and web fonts have settled.
+      await Promise.all(dialog.getAnimations().map((animation) => animation.finished))
+      await body.ownerDocument.fonts.ready
       const header = dialog.querySelector('.modal-header')
       const gallery = body.querySelector('.cover-gallery')
       const last = [...body.querySelectorAll('.cover-gallery button')].at(-1)
