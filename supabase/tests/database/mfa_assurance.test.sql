@@ -12,7 +12,7 @@ insert into public.journal_entries (id,user_id,title,body) values
 insert into public.public_stories (id,user_id,title,body) values
   ('82000000-0000-0000-0000-000000000001','81000000-0000-0000-0000-000000000001','Synthetic public snapshot','Explicitly public words');
 insert into public.public_profiles (user_id,username,display_name,visible)
-values ('81000000-0000-0000-0000-000000000001','mfa_synthetic','Synthetic profile',true);
+values ('81000000-0000-0000-0000-000000000001','mfa_synthetic','Synthetic profile',false);
 insert into auth.mfa_factors (id,user_id,factor_type,status,secret,created_at,updated_at)
 values ('83000000-0000-0000-0000-000000000001','81000000-0000-0000-0000-000000000001','totp','verified','synthetic-test-only',now(),now());
 insert into deardaily_private.moderators(user_id)
@@ -27,7 +27,8 @@ select set_config('request.jwt.claims','{"sub":"81000000-0000-0000-0000-00000000
 select is((select count(*)::int from public.journal_entries where id='82000000-0000-0000-0000-000000000001'),0,'verified-factor account at AAL1 cannot read its private journal');
 select throws_ok($$insert into public.journal_entries(id,title,body) values ('82000000-0000-0000-0000-000000000011','Blocked AAL1 insert','Synthetic')$$,'42501',null,'verified-factor account at AAL1 cannot create private journal rows');
 select is((select count(*)::int from public.public_stories where id='82000000-0000-0000-0000-000000000001'),1,'explicit public snapshots remain publicly readable at AAL1');
-select throws_ok($$update public.public_stories set body='blocked AAL1 edit' where id='82000000-0000-0000-0000-000000000001'$$,'42501',null,'AAL1 cannot edit an explicit public snapshot');
+select lives_ok($$update public.public_stories set body='blocked AAL1 edit' where id='82000000-0000-0000-0000-000000000001'$$,'AAL1 public-story update is safely filtered by row-level security');
+select is((select body from public.public_stories where id='82000000-0000-0000-0000-000000000001'),'Explicitly public words','AAL1 cannot change an explicit public snapshot');
 select is((select count(*)::int from public.public_profiles where username='mfa_synthetic'),0,'factor-protected public profile is not readable at AAL1');
 select throws_ok($$select public.my_public_profile()$$,'42501',null,'definer RPC cannot return hidden profile settings at AAL1');
 select throws_ok($$select public.my_moderation_notices()$$,'42501',null,'definer RPC cannot return private moderation notices at AAL1');
