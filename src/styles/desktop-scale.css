@@ -269,49 +269,7 @@
   }
 
   .explore .story-grid {
-    gap: 44px 29px;
-  }
-
-  .explore .editorial-story-card .story-art {
-    border-radius: 16px;
-  }
-
-  .explore .editorial-story-card[data-art='text'] {
-    min-height: 318px;
-    padding: clamp(26px, 2.4vw, 44px);
-    border-radius: 16px;
-  }
-
-  .explore .editorial-story-card[data-art='text'] .story-content {
-    min-height: 241px;
-  }
-
-  .explore .editorial-story-card[data-art='text'] h2 {
-    font-size: clamp(30px, 2.1vw, 44px);
-  }
-
-  .explore .editorial-story-card[data-art='text'] .story-excerpt {
-    margin: 5px 0 26px;
-    font-size: 19px;
-  }
-
-  .explore .editorial-story-card .story-content {
-    padding-top: 20px;
-  }
-
-  .explore .editorial-story-card h2 {
-    margin-bottom: 14px;
-    font-size: clamp(26px, 1.8vw, 35px);
-  }
-
-  .explore .editorial-story-card .story-metadata {
-    gap: 8px 12px;
-    font-size: 14px;
-  }
-
-  .explore .editorial-story-card .story-listen {
-    margin-top: 16px;
-    font-size: 14px;
+    gap: 28px;
   }
 
   .explore > section[aria-labelledby='explore-people-title'] {

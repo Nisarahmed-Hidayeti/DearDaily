@@ -83,6 +83,12 @@ export function StoryCard({
             <span>{s.title}</span>
           </Link>
         </h2>
+        {editorial && excerpt && (
+          <p className="story-excerpt">
+            {excerpt}
+            {body.length > excerpt.length ? '…' : ''}
+          </p>
+        )}
         <div className="story-metadata">
           <PublicAuthor username={s.public_username} compact />
           {s.public_category && <span>{s.public_category}</span>}
@@ -98,12 +104,6 @@ export function StoryCard({
           >
             ♫ Listen
           </Link>
-        )}
-        {editorial && excerpt && (
-          <p className="story-excerpt">
-            {excerpt}
-            {body.length > excerpt.length ? '…' : ''}
-          </p>
         )}
       </div>
     </article>
