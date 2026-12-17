@@ -396,10 +396,11 @@
     padding-inline: 9px;
   }
   .studio-sidebar > nav {
-    margin-block: auto;
-  }
-  .studio-sidebar > .studio-account {
-    margin-top: 0;
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline: 9px;
+    margin: 0;
+    transform: translateY(-50%);
   }
   .studio-sidebar .studio-brand {
     justify-content: center;
