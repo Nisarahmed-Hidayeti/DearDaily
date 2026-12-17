@@ -397,7 +397,7 @@
   }
   .studio-sidebar > nav {
     position: absolute;
-    inset-block-start: 50%;
+    inset-block-start: 43%;
     inset-inline: 9px;
     margin: 0;
     transform: translateY(-50%);
