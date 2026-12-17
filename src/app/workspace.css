@@ -395,6 +395,12 @@
   .studio-sidebar {
     padding-inline: 9px;
   }
+  .studio-sidebar > nav {
+    margin-block: auto;
+  }
+  .studio-sidebar > .studio-account {
+    margin-top: 0;
+  }
   .studio-sidebar .studio-brand {
     justify-content: center;
   }
