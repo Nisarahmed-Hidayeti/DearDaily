@@ -67,7 +67,7 @@ const blend = (a: string, b: string, weight: number) =>
     )
     .join('')
 export const themeAccents = {
-  'midnight-purple': '#b05cff',
+  'midnight-purple': '#b888f8',
   'forest-green': '#8ccba5',
   'paper-white': '#70532c',
   'obsidian-black': '#c4c4c4',
