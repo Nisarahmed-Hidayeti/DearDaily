@@ -14,7 +14,7 @@ export const defaultAppearance: Appearance = {
   accent: null,
   background: null,
   surface: 'default',
-  font: 'sans',
+  font: 'serif',
   size: 16,
   width: 'wide',
   spacing: 'compact',

@@ -139,7 +139,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', colors.background ?? themeBackgrounds[theme])
-    root.dataset.writingFont = appearance.font
+    root.dataset.writingFont = 'serif'
     root.dataset.writingSpacing = appearance.spacing
     root.dataset.writingTexture = appearance.texture
     return () => {

@@ -1,4 +1,3 @@
-import { studioPolishEnabled, writingFonts } from '../rich-editor/studioPolish'
 import { useTheme } from '../theme/ThemeProvider'
 import { useState } from 'react'
 import { useAppearance } from './AppearanceProvider'
@@ -83,49 +82,6 @@ export function AdvancedAppearance() {
               Use saved custom colors on this browser
             </label>
           </div>
-          <label>
-            Surface
-            <select
-              value={draft.surface}
-              onChange={(e) =>
-                change({ surface: e.target.value as Appearance['surface'] })
-              }
-            >
-              <option value="default">Balanced</option>
-              <option value="soft">Soft</option>
-              <option value="flat">Quiet</option>
-            </select>
-          </label>
-          <label>
-            Writing font
-            <select
-              value={draft.font}
-              onChange={(e) =>
-                change({ font: e.target.value as Appearance['font'] })
-              }
-            >
-              {(studioPolishEnabled
-                ? writingFonts
-                : writingFonts.slice(0, 2)
-              ).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Background texture
-            <select
-              value={draft.texture}
-              onChange={(e) =>
-                change({ texture: e.target.value as Appearance['texture'] })
-              }
-            >
-              <option value="none">None</option>
-              <option value="paper">Subtle paper</option>
-            </select>
-          </label>
           {status === 'blocked' && (
             <p className="auth-notice">
               Account style synchronization requires the reviewed Renaissance
