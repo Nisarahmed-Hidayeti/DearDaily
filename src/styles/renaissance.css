@@ -470,7 +470,7 @@
   font-family: var(--serif);
 }
 [data-writing-font='sans'] .detail .rich-read .tiptap {
-  font-family: Inter, sans-serif;
+  font-family: var(--serif);
 }
 .studio-shell .notion-editor .rich-writer .tiptap,
 .detail .rich-read .tiptap {
