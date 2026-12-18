@@ -2,32 +2,32 @@
 :root:not([data-theme]),
 [data-theme='midnight-purple'] {
   color-scheme: dark;
-  --bg: #0e071c;
-  --elevated: #151024;
-  --surface: #211631;
-  --sidebar: #120d20;
-  --accent: #c37bff;
-  --emphasis: #cda8ff;
+  --bg: #0e061d;
+  --elevated: #151025;
+  --surface: #211533;
+  --sidebar: #120d21;
+  --accent: #c676ff;
+  --emphasis: #cea6ff;
   --text: #f6f3ff;
   --muted: #aaa5bd;
-  --border: #302a42;
-  --border-strong: #736383;
-  --button-start: #c99afa;
-  --button-end: #ab77ea;
-  --button-hover: #d4b2ff;
+  --border: #302a44;
+  --border-strong: #746285;
+  --button-start: #cb97ff;
+  --button-end: #ad73f0;
+  --button-hover: #d5b0ff;
   --on-accent: #1b102b;
-  --focus: #dabaff;
-  --heat-0: #272335;
-  --heat-1: #503b69;
-  --heat-2: #79559e;
-  --heat-3: #a675d2;
-  --heat-4: #d4acff;
-  --sky-top: #10152c;
-  --sky-middle: #3c3055;
-  --sky-horizon: #ae7996;
-  --ridge-back: #342d4d;
-  --ridge-front: #101524;
-  --moon: #e0c9f5;
+  --focus: #dbb8ff;
+  --heat-0: #272336;
+  --heat-1: #513a6c;
+  --heat-2: #7a53a2;
+  --heat-3: #a872d7;
+  --heat-4: #d6aaff;
+  --sky-top: #10152e;
+  --sky-middle: #3c2f57;
+  --sky-horizon: #b07797;
+  --ridge-back: #342c4f;
+  --ridge-front: #101525;
+  --moon: #e1c8f8;
   --scene-opacity: 1;
 }
 [data-theme='forest-green'] {
