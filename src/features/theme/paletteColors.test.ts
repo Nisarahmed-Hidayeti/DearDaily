@@ -49,11 +49,11 @@ it('preserves the original Midnight Purple palette and readable button colors', 
     expect(rule!.style.getPropertyValue('--bg').trim()).toBe(
       themeBackgrounds[defaultTheme],
     )
-    expect(themeBackgrounds[defaultTheme]).toBe('#0d0918')
+    expect(themeBackgrounds[defaultTheme]).toBe('#0e071c')
     expect(rule!.style.getPropertyValue('--accent').trim()).toBe(
       themeAccents[defaultTheme],
     )
-    expect(themeAccents[defaultTheme]).toBe('#b888f8')
+    expect(themeAccents[defaultTheme]).toBe('#c37bff')
     expect(rule!.style.getPropertyValue('--button-start').trim()).toBe(
       '#c99afa',
     )

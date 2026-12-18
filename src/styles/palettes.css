@@ -2,11 +2,11 @@
 :root:not([data-theme]),
 [data-theme='midnight-purple'] {
   color-scheme: dark;
-  --bg: #0d0918;
+  --bg: #0e071c;
   --elevated: #151024;
   --surface: #211631;
   --sidebar: #120d20;
-  --accent: #b888f8;
+  --accent: #c37bff;
   --emphasis: #cda8ff;
   --text: #f6f3ff;
   --muted: #aaa5bd;
