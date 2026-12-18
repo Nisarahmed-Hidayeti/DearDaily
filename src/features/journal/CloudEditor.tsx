@@ -94,6 +94,7 @@ function EntryForm({
   const state = useJournalEntry(existingId, newId, deviceDraftId !== undefined)
   const { draft, setDraft, ready, busy, error, dirty, row, published } = state
   const importedDeviceDraft = useRef<string | null>(null)
+  const [retainedDeviceCopy, setRetainedDeviceCopy] = useState(false)
   useEffect(() => {
     if (
       !ready ||
@@ -109,8 +110,12 @@ function EntryForm({
   }, [ready, existingId, deviceDraftId, setDraft])
   useEffect(() => {
     if (!row || !importedDeviceDraft.current) return
-    deleteDeviceDraft(importedDeviceDraft.current)
-    importedDeviceDraft.current = null
+    if (deleteDeviceDraft(importedDeviceDraft.current)) {
+      importedDeviceDraft.current = null
+      setRetainedDeviceCopy(false)
+    } else {
+      setRetainedDeviceCopy(true)
+    }
   }, [row])
   useSuppressSavePage()
   const { appearance } = useAppearance()
@@ -385,6 +390,13 @@ function EntryForm({
             </button>
           ) : null}
         </div>
+      )}
+      {retainedDeviceCopy && (
+        <p className="draft-notice" role="status">
+          The cloud copy is saved. The guest copy remains in this browser’s
+          device journal because its removal could not be confirmed. To remove
+          it, sign out and delete that device copy from My Journal.
+        </p>
       )}
       <div className="editor-layout">
         <section className="writing-paper">

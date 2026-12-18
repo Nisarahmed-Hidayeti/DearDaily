@@ -6,7 +6,13 @@ import { Modal, LoadingState } from '../../components/Shared'
 import { downloadPublicStory } from './publicExport'
 import { entryTitle, exportMarkdown, newDraft } from './journalApi'
 import type { Draft } from './journalApi'
-import { getDeviceDraft, saveDeviceDraft } from './localDrafts'
+import {
+  getDeviceDraft,
+  getDeviceDraftStorageRecoveryCopy,
+  getDeviceDraftStorageSnapshot,
+  saveDeviceDraftIfUnchanged,
+} from './localDrafts'
+import type { DeviceDraft } from './localDrafts'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { authConfig } from '../../lib/supabase/client'
 import { useAppearance } from '../appearance/AppearanceProvider'
@@ -28,6 +34,34 @@ const RichWriter = lazy(() =>
     default: module.RichWriter,
   })),
 )
+
+function downloadRecoveryFile(filename: string, contents: string, type: string) {
+  const url = URL.createObjectURL(new Blob([contents], { type }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function exportCurrentRecovery(draft: Draft) {
+  downloadRecoveryFile(
+    'deardaily-current-draft-recovery.json',
+    JSON.stringify({ version: 1, draft }, null, 2),
+    'application/json;charset=utf-8',
+  )
+}
+
+function exportStoredRecovery() {
+  const raw = getDeviceDraftStorageRecoveryCopy()
+  if (raw !== null)
+    downloadRecoveryFile(
+      'deardaily-browser-drafts-recovery.txt',
+      raw,
+      'text/plain;charset=utf-8',
+    )
+}
+
 function hasMeaningfulDraft(draft: Draft) {
   const hasRichContent = Boolean(
     draft.writing_document &&
@@ -49,13 +83,19 @@ function hasMeaningfulDraft(draft: Draft) {
 }
 export default function Editor() {
   const { id: routeId } = useParams()
+  return <DeviceEditor key={routeId ?? 'new'} routeId={routeId} />
+}
+
+function DeviceEditor({ routeId }: { routeId?: string }) {
   const navigate = useNavigate()
   const [id] = useState(() => routeId ?? crypto.randomUUID())
-  const [draft, setDraft] = useState<Draft>(
-    () => getDeviceDraft(routeId ?? id) ?? newDraft(),
+  const [initialDraft] = useState<DeviceDraft | null>(
+    () => getDeviceDraft(routeId ?? id) ?? null,
   )
+  const [draft, setDraft] = useState<Draft>(() => initialDraft ?? newDraft())
   const latestDraft = useRef(draft)
   const persistedDraft = useRef(draft)
+  const expectedDraft = useRef<DeviceDraft | null>(initialDraft)
   const { title, body, mood, tags } = draft
   const [tag, setTag] = useState('')
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -65,16 +105,33 @@ export default function Editor() {
   const [publishGate, setPublishGate] = useState(false)
   const signupAvailable =
     authConfig?.allowSignup === true && !!authConfig.captchaSiteKey
-  const [storageUnavailable, setStorageUnavailable] = useState(false)
+  const [storageIssue, setStorageIssue] = useState<
+    'conflict' | 'unavailable' | null
+  >(() => {
+    const status = getDeviceDraftStorageSnapshot().status
+    return status === 'valid' || status === 'missing' ? null : 'unavailable'
+  })
+  const [savedLocally, setSavedLocally] = useState(() => initialDraft !== null)
   const hasDraftContent = hasMeaningfulDraft(draft)
   useEffect(() => {
     if (!hasDraftContent && !routeId) return
     const timer = window.setTimeout(() => {
-      if (persistedDraft.current === draft || saveDeviceDraft(draft, id)) {
+      if (persistedDraft.current === draft) return
+      const result = saveDeviceDraftIfUnchanged(
+        draft,
+        id,
+        expectedDraft.current,
+      )
+      if (result.ok) {
+        expectedDraft.current = result.draft
         persistedDraft.current = draft
-        setStorageUnavailable(false)
+        setSavedLocally(true)
+        setStorageIssue(null)
         if (!routeId) navigate(`/app/write/${id}`, { replace: true })
-      } else setStorageUnavailable(true)
+      } else {
+        setSavedLocally(false)
+        setStorageIssue(result.reason === 'conflict' ? 'conflict' : 'unavailable')
+      }
     }, 900)
     return () => window.clearTimeout(timer)
   }, [draft, hasDraftContent, id, navigate, routeId])
@@ -83,10 +140,23 @@ export default function Editor() {
       const current = latestDraft.current
       if (
         persistedDraft.current !== current &&
-        (hasMeaningfulDraft(current) || routeId) &&
-        saveDeviceDraft(current, id)
-      )
-        persistedDraft.current = current
+        (hasMeaningfulDraft(current) || routeId)
+      ) {
+        const result = saveDeviceDraftIfUnchanged(
+          current,
+          id,
+          expectedDraft.current,
+        )
+        if (result.ok) {
+          expectedDraft.current = result.draft
+          persistedDraft.current = current
+        } else {
+          setSavedLocally(false)
+          setStorageIssue(
+            result.reason === 'conflict' ? 'conflict' : 'unavailable',
+          )
+        }
+      }
     }
     const whenHidden = () => {
       if (document.visibilityState === 'hidden') checkpoint()
@@ -102,6 +172,7 @@ export default function Editor() {
   const changeDraft = (updates: Partial<typeof draft>) => {
     const next = { ...latestDraft.current, ...updates }
     latestDraft.current = next
+    setSavedLocally(false)
     setDraft(next)
   }
   function addTag() {
@@ -206,12 +277,44 @@ export default function Editor() {
         <Link to="/app/journal" className="writer-breadcrumb">
           Journal <span>/</span> <span>Private page</span>
         </Link>
+        <div className="writer-storage-state">
+          <span role="status">
+            {savedLocally
+              ? 'Saved in this browser only.'
+              : 'Guest writing is not saved yet.'}
+          </span>
+          <details>
+            <summary>About browser storage</summary>
+            <p>
+              Guest entries stay in this browser profile on this device. Anyone
+              with access to the profile may be able to read them, and clearing
+              site data can remove them. They are not uploaded or synced.
+            </p>
+          </details>
+        </div>
       </header>
-      {storageUnavailable && (
-        <p className="draft-notice" role="alert">
-          This browser could not store your changes. Export your entry before
-          leaving.
-        </p>
+      {storageIssue && (
+        <div className="auth-notice guest-recovery-notice" role="alert">
+          <p>
+            {storageIssue === 'conflict'
+              ? 'This entry changed in another tab. Your current words are still here, and the other saved copy is preserved. Export this version before reloading.'
+              : 'This browser could not safely update its saved drafts. Your current words remain here. Export a recovery copy before leaving.'}
+          </p>
+          <button
+            className="button secondary"
+            onClick={() => exportCurrentRecovery(draft)}
+          >
+            Export current writing
+          </button>
+          {getDeviceDraftStorageRecoveryCopy() !== null && (
+            <button
+              className="button secondary"
+              onClick={exportStoredRecovery}
+            >
+              Export original browser storage
+            </button>
+          )}
+        </div>
       )}
       <div className="editor-layout">
         <section className="writing-paper">

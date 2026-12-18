@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CloudEditor from './CloudEditor'
-import { publishStory, saveEntry, unpublishStory } from './journalApi'
+import { newDraft, publishStory, saveEntry, unpublishStory } from './journalApi'
+import { saveDeviceDraft } from './localDrafts'
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({ client: {}, session: { user: { id: 'writer-a' } } }),
 }))
@@ -15,7 +16,9 @@ vi.mock('./journalApi', async (original) => ({
   readStories: vi.fn().mockResolvedValue([]),
 }))
 beforeEach(() => {
+  vi.restoreAllMocks()
   vi.clearAllMocks()
+  localStorage.clear()
   vi.mocked(saveEntry).mockImplementation(async (_client, user, id, draft) => ({
     ...draft,
     id,
@@ -32,9 +35,9 @@ beforeEach(() => {
   })
   vi.mocked(unpublishStory).mockResolvedValue(undefined)
 })
-function editor() {
+function editor(initialEntry = '/app/write') {
   render(
-    <MemoryRouter initialEntries={['/app/write']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/app/write" element={<CloudEditor />} />
       </Routes>
@@ -131,5 +134,45 @@ describe('real editor presentation', () => {
     )
     expect(document.querySelector('.editor-canvas script')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
+  })
+
+  it('keeps and identifies the guest copy when transfer cleanup cannot write', async () => {
+    const id = '33000000-0000-4000-8000-000000000001'
+    expect(
+      saveDeviceDraft(
+        {
+          ...newDraft(),
+          title: 'Synthetic transfer',
+          body: 'Synthetic transfer writing',
+        },
+        id,
+      ),
+    ).toBe(true)
+    const original = localStorage.getItem('deardaily.device-drafts.v1')
+    const setItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === 'deardaily.device-drafts.v1')
+        throw new DOMException('Synthetic local write failure', 'SecurityError')
+      return setItem.call(this, key, value)
+    })
+
+    editor(`/app/write?deviceDraft=${id}`)
+    await waitFor(() => {
+      expect(saveEntry).toHaveBeenCalledWith(
+        {},
+        'writer-a',
+        id,
+        expect.objectContaining({ body: 'Synthetic transfer writing' }),
+        null,
+      )
+    }, { timeout: 4000 })
+    expect(
+      await screen.findByText(/The cloud copy is saved\./),
+    ).toBeInTheDocument()
+    expect(localStorage.getItem('deardaily.device-drafts.v1')).toBe(original)
   })
 })

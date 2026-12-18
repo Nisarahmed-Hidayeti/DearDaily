@@ -25,6 +25,56 @@
   width: min(100%, 980px);
 }
 
+.editor-page .writer-storage-state {
+  order: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.editor-page .writer-storage-state details {
+  position: relative;
+}
+
+.editor-page .writer-storage-state summary {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.editor-page .writer-storage-state details p {
+  position: absolute;
+  z-index: 5;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  width: min(320px, calc(100vw - 40px));
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--elevated);
+  color: var(--text);
+  line-height: 1.5;
+  box-shadow: 0 12px 30px var(--shadow, #0003);
+}
+
+.editor-page .guest-recovery-notice {
+  width: min(100%, 980px);
+  margin: 12px auto;
+}
+
+.editor-page .guest-recovery-notice .button {
+  margin-inline-end: 8px;
+  margin-block-end: 8px;
+}
+
 .editor-page .writer-topbar-actions {
   order: 1;
   align-self: flex-start;

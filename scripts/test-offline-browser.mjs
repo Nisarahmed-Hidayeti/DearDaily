@@ -692,6 +692,67 @@ async function testCoverUpload(mobile) {
   }
 }
 
+async function testGuestDraftRecovery() {
+  const guestProfile = await mkdtemp(join(tmpdir(), 'deardaily-guest-fixture-'))
+  let guestBrowser
+  try {
+    guestBrowser = await browserType.launchPersistentContext(guestProfile, {
+      headless: true,
+      acceptDownloads: true,
+    })
+    const first = guestBrowser.pages()[0] ?? (await guestBrowser.newPage())
+    await first.goto(origin + '/app/write')
+    const firstBody = first.getByLabel('Journal body')
+    await firstBody.fill('Initial synthetic guest draft')
+    await first.waitForURL(/\/app\/write\/[0-9a-f-]{36}$/)
+    const entryUrl = first.url()
+    const entryId = entryUrl.split('/').at(-1)
+    await first.getByText('Saved in this browser only.', { exact: true }).waitFor()
+
+    const second = await guestBrowser.newPage()
+    await second.goto(entryUrl)
+    await second.getByLabel('Journal body').waitFor()
+    await second.getByLabel('Journal body').fill('Committed tab B version')
+    await second.getByText('Saved in this browser only.', { exact: true }).waitFor()
+    await first.bringToFront()
+    await firstBody.fill('Unsaved tab A recovery version')
+    await first.getByRole('alert').waitFor()
+    assert.equal(await firstBody.innerText(), 'Unsaved tab A recovery version')
+    const saved = await first.evaluate(() =>
+      JSON.parse(localStorage.getItem('deardaily.device-drafts.v1') ?? '[]'),
+    )
+    assert.equal(saved.find((draft) => draft.id === entryId)?.body, 'Committed tab B version')
+
+    const downloadReady = first.waitForEvent('download')
+    await first.getByRole('button', { name: 'Export current writing' }).click()
+    const download = await downloadReady
+    const recoveryPath = await download.path()
+    assert.ok(recoveryPath, 'Recovery export has a local fixture path')
+    const recovery = JSON.parse(await readFile(recoveryPath, 'utf8'))
+    assert.equal(recovery.draft.body, 'Unsaved tab A recovery version')
+
+    await second.goto(origin + '/app/write')
+    await second.getByLabel('Journal body').fill('Independent entry from tab B')
+    await second.waitForURL(/\/app\/write\/[0-9a-f-]{36}$/)
+    const secondEntryUrl = second.url()
+    const secondEntryId = secondEntryUrl.split('/').at(-1)
+    await second.getByText('Saved in this browser only.', { exact: true }).waitFor()
+    await first.reload()
+    assert.equal(await first.getByLabel('Journal body').innerText(), 'Committed tab B version')
+    await second.reload()
+    assert.equal(await second.getByLabel('Journal body').innerText(), 'Independent entry from tab B')
+    const allDrafts = await first.evaluate(() =>
+      JSON.parse(localStorage.getItem('deardaily.device-drafts.v1') ?? '[]'),
+    )
+    assert.equal(allDrafts.find((draft) => draft.id === entryId)?.body, 'Committed tab B version')
+    assert.equal(allDrafts.find((draft) => draft.id === secondEntryId)?.body, 'Independent entry from tab B')
+    console.log('PASS ' + engine + ' guest draft reload, two-tab conflict recovery, export and independent-entry merge')
+  } finally {
+    await guestBrowser?.close()
+    await rm(guestProfile, { recursive: true, force: true })
+  }
+}
+
 const build = spawnSync('npm', ['run', 'build'], {
   stdio: 'inherit',
   env: {
@@ -743,6 +804,7 @@ try {
 
   await testCoverUpload(true)
   await testCoverUpload(false)
+  await testGuestDraftRecovery()
 
   browser = await browserType.launchPersistentContext(profile, {
     headless: true,
