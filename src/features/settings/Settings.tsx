@@ -1,7 +1,5 @@
 import { OfflineAccess } from '../offline/OfflineAccess'
 import { useAppearance } from '../appearance/AppearanceProvider'
-import { MediaMaintenance } from '../media/MediaMaintenance'
-import { StorageUsage } from './StorageUsage'
 import { AdvancedAppearance } from '../appearance/AdvancedAppearance'
 import {
   Check,
@@ -153,8 +151,6 @@ export default function Settings() {
           Cover credits & licenses ↗
         </a>
       </p>
-      <StorageUsage key={session?.user.id} />
-      <MediaMaintenance />
       <section className="panel settings-privacy">
         <LockKeyhole size={23} />
         <div>

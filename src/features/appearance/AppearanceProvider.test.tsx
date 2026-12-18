@@ -66,10 +66,10 @@ it('rejects an old preview after a remote appearance refresh', async () => {
       <Probe />
     </AppearanceProvider>,
   )
-  await screen.findByText('synced / sans')
+  await screen.findByText('synced / serif')
   const base = current.appearance
   f.replace({
-    appearance: { ...defaultAppearance, font: 'serif' },
+    appearance: { ...defaultAppearance, accent: '#abcdef' },
     updated_at: 'revision-2',
   })
   act(() => window.dispatchEvent(new Event('focus')))
@@ -92,7 +92,7 @@ it('does not claim success or apply an unconfirmed cloud update', async () => {
       <Probe />
     </AppearanceProvider>,
   )
-  await screen.findByText('synced / sans')
+  await screen.findByText('synced / serif')
   f.q.single.mockResolvedValueOnce({
     data: null as never,
     error: { message: 'Conflict' } as never,
@@ -105,7 +105,7 @@ it('does not claim success or apply an unconfirmed cloud update', async () => {
     )
   })
   expect(saved).toBe(false)
-  expect(screen.getByText('error / sans')).toBeInTheDocument()
+  expect(screen.getByText('error / serif')).toBeInTheDocument()
   expect(f.conditions).toContainEqual(['updated_at', 'revision-1'])
   expect(localStorage.length).toBe(0)
 })
@@ -140,7 +140,7 @@ it('clears account styling and ignores a late response after switching users', a
       <Probe />
     </AppearanceProvider>,
   )
-  await screen.findByText('synced / sans')
+  await screen.findByText('synced / serif')
   await act(async () => {
     resolve({
       data: {
@@ -154,7 +154,7 @@ it('clears account styling and ignores a late response after switching users', a
       error: null,
     })
   })
-  expect(screen.getByText('synced / sans')).toBeInTheDocument()
+  expect(screen.getByText('synced / serif')).toBeInTheDocument()
   expect(document.documentElement.style.getPropertyValue('--bg')).toBe('')
 })
 it('stores only safe guest appearance and never imports it into an authenticated account', async () => {
@@ -183,7 +183,7 @@ it('stores only safe guest appearance and never imports it into an authenticated
     </AppearanceProvider>,
   )
   await waitFor(() =>
-    expect(screen.getByText('synced / sans')).toBeInTheDocument(),
+    expect(screen.getByText('synced / serif')).toBeInTheDocument(),
   )
   expect(f.update).not.toHaveBeenCalled()
 })
