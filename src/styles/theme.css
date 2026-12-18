@@ -1,5 +1,5 @@
 :root {
-  font-family: Inter, Arial, sans-serif;
+  font-family: var(--serif);
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
@@ -572,7 +572,7 @@ footer a:not(.logo) {
   padding: 24px;
 }
 .panel h2 {
-  font-family: Inter, Arial, sans-serif;
+  font-family: var(--serif);
   font-size: 14px;
   font-weight: 500;
 }
@@ -918,7 +918,7 @@ footer a:not(.logo) {
   font-size: 48px;
 }
 .explore-label {
-  font-family: Inter, sans-serif;
+  font-family: var(--serif);
   font-size: 15px;
   margin-top: 44px;
   display: flex;
@@ -2581,7 +2581,7 @@ main:focus {
 
 .journal-search-toolbar .explore-heading-row h2 {
   margin: 0;
-  font-family: Inter, Arial, sans-serif;
+  font-family: var(--serif);
   font-size: 26px;
   line-height: 1.25;
 }
