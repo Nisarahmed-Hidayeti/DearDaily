@@ -44,7 +44,7 @@ Keep public crawl rules accessible. [OpenAI crawler documentation](https://devel
 
 **Name:** DearDaily  
 **Tagline:** A browser journal for private writing and optional public stories.  
-**Short description:** Start a journal in your browser without signing up. Write from a reflection prompt, organize entries with moods and tags, and export your own copy. Guest writing stays in that browser. Existing members can sync their journals and choose which stories to publish. New registrations are currently closed.  
+**Short description:** Start a journal in your browser without signing up. Write from a reflection prompt, organize entries with moods and tags, and export your own copy. Guest writing stays in that browser. Existing members can sync their journals and choose which stories to publish. Current account creation availability is shown on the sign-up screen.
 **Project introduction:** DearDaily is maintained in the public DearDaily repository. It puts the writing workspace first and keeps private entries separate from stories readers can discover.  
 **Media:** Capture a guest Home, a guest editor with clearly fictional writing, and a phone-width view of the guide. Use the checked-in brand icon. Crop out browser accounts, developer tools, and any personal entries.  
 **Links:** [Official site](https://deardaily.blog/) · [Writing guide](https://deardaily.blog/journal-guide.html) · [Repository](https://github.com/Nisarahmed-Hidayeti/DearDaily) · [Support](mailto:deardailywebsite@gmail.com)

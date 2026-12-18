@@ -42,6 +42,28 @@ for (const [file, canonical, expectedTitle] of pages) {
   assert.ok(urls.includes(canonical), `${canonical} must be in sitemap`)
 }
 
+const registrationCopyPages = [
+  'public/online-journal.html',
+  'public/about.html',
+  'public/journal-guide.html',
+  'public/guides/journaling-for-students.html',
+]
+for (const file of registrationCopyPages) {
+  const html = await read(file)
+  assert.match(html, /href="\/auth\/sign-up"/, `${file} must link to live registration availability`)
+  assert.doesNotMatch(
+    html,
+    /(?:registration|account registration) is currently closed|new account registration is closed/i,
+    `${file} must not hard-code a registration state that can drift from the account screen`,
+  )
+  try {
+    const built = await read(`dist/${file.slice('public/'.length)}`)
+    assert.equal(built, html, `${file} must be present unchanged in the production build`)
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error
+  }
+}
+
 const html = await read('index.html')
 assert.match(html, /<!-- homepage-preview -->[\s\S]*<h1>DearDaily — Your personal journal<\/h1>[\s\S]*<!-- \/homepage-preview -->/, 'homepage needs a crawlable visible HTML preview')
 assert.match(html, /href="\/online-journal"/, 'homepage should link to the online journal page')

@@ -67,9 +67,13 @@ Run `npm run db:start`, `npm run db:reset`, `npm run db:test` on a Docker-capabl
 - Before storing real records, establish backup retention, encryption/access responsibilities, tested restore procedures, deletion retention, incident response, and recovery ownership. Hosted backup/PITR availability depends on project configuration and plan.
 - Privacy notice, data retention/export/deletion procedures, age/consent requirements, processing agreements, regional hosting, and applicable legal review remain launch requirements.
 
-## Release recommendation
+## Current registration note — December 18, 2026
 
-The local foundation can be reviewed independently. Do not announce working hosted authentication, enable public registration, or admit real journal users until the development integrations and security checks are verified. Phase 3 journal persistence, draft editing/deletion, and synchronization are deliberately deferred; public publishing remains a later phase.
+The December 11 release record states that the owner authorized public email registration. The production frontend flag is enabled, but this source tree cannot establish current hosted settings, mail delivery or account confirmation. Keep those boundaries explicit; do not change provider settings or deployment switches based on a frontend check alone. Guest writing remains available independently of account creation.
+
+## Historical Phase 2 release recommendation — October 2026
+
+At the initial account-foundation checkpoint, the local foundation could be reviewed independently while hosted signup and durable journal flows remained deferred. This recommendation is historical and is superseded by the dated production release records above.
 
 ## Executed database verification — October 28, 2026
 

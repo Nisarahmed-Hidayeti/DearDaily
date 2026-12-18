@@ -34,7 +34,7 @@ Use the [official 512px logo](../../public/brand/deardaily-512.png) and the [gue
 
 **Hand Daily Reviews — submission note**
 
-DearDaily is a free browser journal that works in guest mode. A useful review workflow is to open a fresh browser profile, write a short sample entry, reload to check persistence, and export a copy. The public story feed is separate from guest writing. The demo is available at https://deardaily.blog/ and account registration is currently closed.
+DearDaily is a free browser journal that works in guest mode. A useful review workflow is to open a fresh browser profile, write a short sample entry, reload to check persistence, and export a copy. The public story feed is separate from guest writing. The demo is available at https://deardaily.blog/; current account creation availability is shown on its sign-up screen.
 
 **ElizabethJournals — editorial pitch**
 

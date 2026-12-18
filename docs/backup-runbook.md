@@ -47,6 +47,17 @@ Enter each only at the private prompt that identifies it. Do not repeat exports
 just because a restore test failed: preserve the existing archives and repair the
 isolated restore procedure first.
 
+### API key compatibility
+
+The owner-run Storage exporter accepts the legacy `service_role` JWT or a new
+`sb_secret_` API key. It always sends the key in `apikey`; it sends
+`Authorization: Bearer` only for the legacy JWT. New secret keys are opaque and
+must not be treated as JWTs. This compatibility change does not create or activate
+a new key, alter any hosted configuration, or deactivate the legacy key. The
+project's Edge Functions and other backend clients still need a separately tested
+migration before any legacy key can be retired. See [Supabase's API key migration
+guide](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys).
+
 ## Operational gaps
 
 - The two verified snapshots are not transactionally coordinated. A future

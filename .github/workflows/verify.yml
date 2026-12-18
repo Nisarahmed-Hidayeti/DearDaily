@@ -40,6 +40,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npm run seo:check
+      - run: node scripts/check-pwa.mjs
       - run: node scripts/test-service-worker.mjs
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:offline-browser
