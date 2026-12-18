@@ -33,7 +33,7 @@ it('renders every palette on the document root and defaults to Midnight Purple',
   }
 })
 
-it('keeps Midnight Purple accents and button text readable', () => {
+it('brightens the Midnight Purple background and preserves its button palette', () => {
   const style = document.createElement('style')
   style.textContent = readFileSync('src/styles/palettes.css', 'utf8')
   document.head.append(style)
@@ -46,9 +46,22 @@ it('keeps Midnight Purple accents and button text readable', () => {
         ),
     ) as CSSStyleRule | undefined
     expect(rule).toBeDefined()
+    expect(rule!.style.getPropertyValue('--bg').trim()).toBe(
+      themeBackgrounds[defaultTheme],
+    )
     expect(rule!.style.getPropertyValue('--accent').trim()).toBe(
       themeAccents[defaultTheme],
     )
+    expect(rule!.style.getPropertyValue('--button-start').trim()).toBe(
+      '#c99afa',
+    )
+    expect(rule!.style.getPropertyValue('--button-end').trim()).toBe('#ab77ea')
+    expect(
+      contrast(
+        rule!.style.getPropertyValue('--bg').trim(),
+        rule!.style.getPropertyValue('--text').trim(),
+      ),
+    ).toBeGreaterThanOrEqual(4.5)
     const foreground = rule!.style.getPropertyValue('--on-accent').trim()
     for (const token of ['--button-start', '--button-end'])
       expect(
