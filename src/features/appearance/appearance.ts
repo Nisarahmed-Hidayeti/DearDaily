@@ -39,7 +39,7 @@ export function validateAppearance(value: unknown): Appearance {
     !['none', 'paper'].includes(v.texture)
   )
     throw Error('Unsupported appearance value')
-  return v
+  return { ...v, size: 16, width: 'wide', spacing: 'compact' }
 }
 function rgb(color: string) {
   return [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
