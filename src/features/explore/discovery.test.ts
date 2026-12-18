@@ -139,6 +139,36 @@ describe('More from this author ranking', () => {
       'new-other',
     ])
   })
+
+  it('uses unseen stories to break relevance ties, while keeping related stories ahead', () => {
+    const current = story('current', 'Growth', ['reflection'], '2026-12-02')
+    const rows = [
+      current,
+      story('seen-related', 'Growth', ['reflection'], '2026-12-01'),
+      story('unseen-related', 'Growth', ['reflection'], '2026-11-01'),
+      story('unseen-other', 'Travel', ['journey'], '2026-12-03'),
+    ]
+
+    expect(
+      rankMoreByAuthor(rows, current, 3, ['current', 'seen-related']).map(
+        ({ id }) => id,
+      ),
+    ).toEqual(['unseen-related', 'seen-related', 'unseen-other'])
+  })
+
+  it('uses shared title words to recommend related writing without tags', () => {
+    const current = story('current', 'Personal', [], '2026-12-02')
+    current.title = 'Finding calm in a quiet morning'
+    const related = story('related', 'Work', [], '2026-11-01')
+    related.title = 'A quiet morning walk'
+    const unrelated = story('unrelated', 'Work', [], '2026-12-01')
+    unrelated.title = 'Learning to cook pasta'
+
+    expect(rankMoreByAuthor([unrelated, related], current, 2)).toEqual([
+      related,
+      unrelated,
+    ])
+  })
 })
 
 describe('local discovery memory', () => {

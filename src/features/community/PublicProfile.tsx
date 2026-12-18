@@ -305,6 +305,7 @@ export function PublicProfileSurface({
             title={profile.display_name}
             level={preview ? 2 : 1}
           />
+          <ProfileDetails profile={profile} />
           <p className="profile-bio">{profile.bio}</p>
         </div>
         <PublicRhythm
@@ -315,52 +316,49 @@ export function PublicProfileSurface({
         />
       </section>
       <div className="profile-writing-layout">
-        <div>
-          <details
-            className="profile-stories-disclosure"
-            open={!profile.stories_collapsed}
-          >
-            <summary>Published stories · {storyCount}</summary>
-            <div className="story-grid" ref={grid}>
-              {stories.map((story) => (
-                <StoryCard
-                  key={story.id}
-                  story={story}
-                  onPinChange={
-                    !preview &&
-                    story.public_username === profile.username &&
-                    onPinChange
-                      ? refreshPins
-                      : undefined
-                  }
-                />
-              ))}
-            </div>
-            {!stories.length && (
-              <p className="panel">
-                A quiet beginning. No attributed stories here yet.
-              </p>
-            )}
-            <div className="row">
-              <button
-                className="button secondary"
-                disabled={!page}
-                onClick={() => onPageChange((current) => current - 1)}
-              >
-                Previous
-              </button>
-              <span>Page {page + 1}</span>
-              <button
-                className="button secondary"
-                disabled={!more}
-                onClick={() => onPageChange((current) => current + 1)}
-              >
-                Next
-              </button>
-            </div>
-          </details>
-        </div>
-        <ProfileDetails profile={profile} />
+        <details
+          className="profile-stories-disclosure"
+          open={!profile.stories_collapsed}
+        >
+          <summary>Published stories · {storyCount}</summary>
+          <div className="story-grid" ref={grid}>
+            {stories.map((story) => (
+              <StoryCard
+                key={story.id}
+                story={story}
+                onPinChange={
+                  !preview &&
+                  story.public_username === profile.username &&
+                  onPinChange
+                    ? refreshPins
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+          {!stories.length && (
+            <p className="panel">
+              A quiet beginning. No attributed stories here yet.
+            </p>
+          )}
+          <div className="row">
+            <button
+              className="button secondary"
+              disabled={!page}
+              onClick={() => onPageChange((current) => current - 1)}
+            >
+              Previous
+            </button>
+            <span>Page {page + 1}</span>
+            <button
+              className="button secondary"
+              disabled={!more}
+              onClick={() => onPageChange((current) => current + 1)}
+            >
+              Next
+            </button>
+          </div>
+        </details>
       </div>
     </div>
   )
@@ -388,7 +386,12 @@ function ProfileDetails({ profile }: { profile: Profile }) {
         </div>
       )}
       {panel?.link && (
-        <a href={panel.link} target="_blank" rel="noopener noreferrer">
+        <a
+          className="tag profile-website-link"
+          href={panel.link}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           Personal website ↗
         </a>
       )}

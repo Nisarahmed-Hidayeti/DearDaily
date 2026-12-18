@@ -774,9 +774,7 @@
 }
 .profile-writing-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 210px;
-  gap: 36px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
 }
 .profile-stories-disclosure > summary {
   margin-bottom: 18px;
@@ -788,44 +786,25 @@
   margin-bottom: 0;
 }
 .profile-details {
-  padding-block: 10px;
-  font-size: 13px;
-}
-.profile-details dl {
-  display: grid;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-}
-.profile-details dt {
-  color: var(--muted);
-}
-.profile-details dd {
-  margin: 0 0 14px;
-  font-size: 18px;
+  margin: 0 0 16px;
+  font-size: 12px;
 }
 .profile-interests {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-block: 16px;
+  margin: 0;
 }
-@media (max-width: 767px) {
-  .profile-writing-layout {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-  .profile-details {
-    order: -1;
-    width: 100%;
-  }
-  .profile-details dl {
-    display: flex;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .profile-details dt {
-    margin: 0;
-  }
+.profile-website-link {
+  color: var(--emphasis);
+  text-decoration: none;
+}
+.profile-website-link:hover {
+  background: var(--surface-hover);
 }
 .detail > .writing-music,
 .detail > .voice-notes {
@@ -1089,9 +1068,6 @@
   }
 }
 
-.profile-writing-layout:not(:has(.profile-details)) {
-  grid-template-columns: minmax(0, 1fr);
-}
 .profile-settings {
   max-width: 1220px;
 }
