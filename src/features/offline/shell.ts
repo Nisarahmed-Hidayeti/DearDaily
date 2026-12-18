@@ -32,15 +32,23 @@ async function activeServiceWorkerRegistration() {
   if (current) return current
 
   let timeout: number | undefined
-  const ready = await Promise.race([
-    navigator.serviceWorker.ready.catch(() => undefined),
+  const serviceWorker = navigator.serviceWorker
+  // A registration can exist without an active worker after a failed or
+  // interrupted installation. Re-registering the same root worker is
+  // idempotent and lets the browser finish installation before we retry.
+  const recovered = await Promise.race([
+    (async () => {
+      const registration = await serviceWorker.register('/sw.js')
+      if (registration.active) return registration
+      return serviceWorker.ready
+    })().catch(() => undefined),
     new Promise<undefined>((resolve) => {
       timeout = window.setTimeout(() => resolve(undefined), 8_000)
     }),
   ]).finally(() => {
     if (timeout !== undefined) window.clearTimeout(timeout)
   })
-  if (ready?.active) return ready
+  if (recovered?.active) return recovered
 
   const latest = await registeredForCurrentPage()
   if (latest) return latest

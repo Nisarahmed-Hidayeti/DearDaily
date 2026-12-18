@@ -3,15 +3,15 @@ import { AndroidAuthLinks } from './features/auth/AndroidAuthLinks'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AppearanceProvider } from './features/appearance/AppearanceProvider'
 import { LoadingState } from './components/Shared'
-const RichWritingSecurityCheck = lazy(
-  () => import('./features/auth/RichWritingSecurityCheck'),
-)
-const CommunityPreview = lazy(
-  () => import('./features/community/CommunityPreview'),
-)
-const CommunitySecurityCheck = lazy(
-  () => import('./features/auth/CommunitySecurityCheck'),
-)
+const RichWritingSecurityCheck = import.meta.env.DEV
+  ? lazy(() => import('./features/auth/RichWritingSecurityCheck'))
+  : null
+const CommunityPreview = import.meta.env.DEV
+  ? lazy(() => import('./features/community/CommunityPreview'))
+  : null
+const CommunitySecurityCheck = import.meta.env.DEV
+  ? lazy(() => import('./features/auth/CommunitySecurityCheck'))
+  : null
 import { communityEnabled } from './features/community/communityApi'
 const PublicProfile = lazy(() => import('./features/community/PublicProfile'))
 const ProfileSettings = lazy(
@@ -70,13 +70,16 @@ import {
   AuthPage,
   AuthCallback,
   RequireAccount,
+  RequirePrivateAssurance,
 } from './features/auth/AuthPages'
 const Account = lazy(() => import('./features/auth/Account'))
 const OwnerAdmin = lazy(() => import('./features/admin/OwnerAdmin'))
-const SecurityCheck = lazy(() => import('./features/auth/SecurityCheck'))
-const JournalSecurityCheck = lazy(
-  () => import('./features/auth/JournalSecurityCheck'),
-)
+const SecurityCheck = import.meta.env.DEV
+  ? lazy(() => import('./features/auth/SecurityCheck'))
+  : null
+const JournalSecurityCheck = import.meta.env.DEV
+  ? lazy(() => import('./features/auth/JournalSecurityCheck'))
+  : null
 import { ThemeProvider } from './features/theme/ThemeProvider'
 export function AppRoutes({ client }: { client?: SupabaseClient } = {}) {
   return (
@@ -186,7 +189,7 @@ function ThemedRoutes() {
                   }
                 />
               )}
-              {import.meta.env.DEV && (
+              {import.meta.env.DEV && SecurityCheck && (
                 <Route path="/dev/security-check" element={<SecurityCheck />} />
               )}
               {import.meta.env.DEV && OwnerSecurityCheck && (
@@ -219,19 +222,19 @@ function ThemedRoutes() {
                   }
                 />
               )}
-              {import.meta.env.DEV && (
+              {import.meta.env.DEV && JournalSecurityCheck && (
                 <Route
                   path="/dev/journal-check"
                   element={<JournalSecurityCheck />}
                 />
               )}
-              {import.meta.env.DEV && (
+              {import.meta.env.DEV && CommunityPreview && (
                 <Route
                   path="/dev/community-preview"
                   element={<CommunityPreview />}
                 />
               )}
-              {import.meta.env.DEV && (
+              {import.meta.env.DEV && CommunitySecurityCheck && (
                 <Route
                   path="/dev/community-check"
                   element={<CommunitySecurityCheck />}
@@ -274,7 +277,7 @@ function ThemedRoutes() {
                   />
                 </>
               )}
-              {import.meta.env.DEV && (
+              {import.meta.env.DEV && RichWritingSecurityCheck && (
                 <>
                   <Route
                     path="/dev/rich-check"
@@ -286,9 +289,23 @@ function ThemedRoutes() {
                   />
                 </>
               )}
-              <Route index element={<Dashboard />} />
+              <Route
+                index
+                element={
+                  <RequirePrivateAssurance>
+                    <Dashboard />
+                  </RequirePrivateAssurance>
+                }
+              />
               <Route path="/app" element={<LegacyHome />} />
-              <Route path="/app/journal" element={<Dashboard library />} />
+              <Route
+                path="/app/journal"
+                element={
+                  <RequirePrivateAssurance>
+                    <Dashboard library />
+                  </RequirePrivateAssurance>
+                }
+              />
               <Route
                 path="/account"
                 element={
@@ -301,12 +318,37 @@ function ThemedRoutes() {
                   </RequireAccount>
                 }
               />
-              <Route path="/app/write" element={<Editor />} />
-              <Route path="/app/write/:id" element={<Editor />} />
-              <Route path="/app/settings" element={<Settings />} />
+              <Route
+                path="/app/write"
+                element={
+                  <RequirePrivateAssurance>
+                    <Editor />
+                  </RequirePrivateAssurance>
+                }
+              />
+              <Route
+                path="/app/write/:id"
+                element={
+                  <RequirePrivateAssurance>
+                    <Editor />
+                  </RequirePrivateAssurance>
+                }
+              />
+              <Route
+                path="/app/settings"
+                element={
+                  <RequirePrivateAssurance>
+                    <Settings />
+                  </RequirePrivateAssurance>
+                }
+              />
               <Route
                 path="/app/entries/:id"
-                element={<StoryDetail personal />}
+                element={
+                  <RequirePrivateAssurance>
+                    <StoryDetail personal />
+                  </RequirePrivateAssurance>
+                }
               />
               <Route path="/explore" element={<Explore />} />
               <Route path="/explore/samples" element={<DemoExplore />} />

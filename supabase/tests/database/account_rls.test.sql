@@ -8,7 +8,7 @@ insert into auth.users (id) values
  ('00000000-0000-0000-0000-000000000002');
 select ok((select relrowsecurity from pg_class where oid='public.profiles'::regclass), 'profiles RLS enabled');
 select ok((select relrowsecurity from pg_class where oid='public.user_settings'::regclass), 'settings RLS enabled');
-select is((select count(*)::int from pg_policies where schemaname='public' and tablename in ('profiles','user_settings')), 8, 'explicit per-operation policies');
+select is((select count(*)::int from pg_policies where schemaname='public' and tablename in ('profiles','user_settings')), 10, 'explicit owner and restrictive assurance policies');
 select ok(not has_table_privilege('anon','public.profiles','SELECT'), 'anonymous profile grants revoked');
 select ok(not has_table_privilege('anon','public.user_settings','SELECT'), 'anonymous settings grants revoked');
 select ok(not has_column_privilege('authenticated','public.profiles','id','UPDATE'), 'profile owner update denied');

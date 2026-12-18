@@ -47,9 +47,14 @@ const photo = Buffer.from(
 const email = 'offline-fixture@example.test'
 const password = 'synthetic-password-only'
 const passphrase = 'synthetic trail aubergine window'
-const token = 'synthetic-fixture-access-token'
+// Supabase's MFA assurance helper decodes the access token to determine AAL.
+// Use a minimal synthetic AAL1 JWT so this no-MFA fixture exercises the real
+// account assurance gate instead of failing on a non-JWT placeholder token.
+const token =
+  'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhYWwiOiJhYWwxIiwiYW1yIjpbXX0.c3ludGhldGljLWZpeHR1cmUtc2lnbmF0dXJl'
 const otherEmail = 'other-fixture@example.test'
-const otherToken = 'other-fixture-access-token'
+const otherToken =
+  'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhYWwiOiJhYWwxIiwiYW1yIjpbXX0.b3RoZXItc3ludGhldGljLXNpZ25hdHVyZQ'
 const otherAccount = 'aa000000-0000-4000-8000-000000000002'
 const user = (id = account, address = email) => ({
   id,
@@ -299,7 +304,19 @@ async function signIn(page, address) {
       return false
     }
   }, address)
-  await page.getByRole('heading', { name: 'Make yourself at home.' }).waitFor()
+  try {
+    await page
+      .getByRole('heading', { name: 'Make yourself at home.' })
+      .waitFor()
+  } catch (error) {
+    console.error(
+      'Post-sign-in account gate diagnostic:',
+      await page.locator('body').innerText().then((text) => text.slice(-1200)),
+      'synthetic auth requests:',
+      backendRequests.filter((request) => request.includes('/auth/v1/')),
+    )
+    throw error
+  }
 }
 
 async function openSettings(page) {
@@ -581,6 +598,10 @@ async function testCoverUpload(mobile) {
     await page.goto(origin + '/app/write/' + coverFixtureEntryId)
     const writing = page.getByRole('textbox', { name: 'Journal body' })
     await writing.waitFor()
+    await eventually(
+      async () => (await writing.innerText()) === 'Keep synthetic writing',
+      'Cover fixture writing did not finish loading',
+    )
     assert.equal(await writing.innerText(), 'Keep synthetic writing')
     await page.getByRole('button', { name: /Cover & page icon/ }).click()
     const input = page.getByLabel('Upload cover', { exact: true })
@@ -679,6 +700,10 @@ async function testCoverUpload(mobile) {
     assert.equal(rows.get(coverFixtureEntryId).body, 'Keep synthetic writing')
     await page.reload()
     await writing.waitFor()
+    await eventually(
+      async () => (await writing.innerText()) === 'Keep synthetic writing',
+      'Cover fixture writing did not reload',
+    )
     assert.equal(await writing.innerText(), 'Keep synthetic writing')
     await page.locator('.editor-cover-action .writer-cover img').waitFor()
     await page.getByRole('button', { name: /Cover & page icon/ }).click()
@@ -1511,9 +1536,19 @@ try {
       .getByRole('alert')
       .getByText(/Pending writing must sync or be resolved/)
       .waitFor()
+    const retainedSession = await signOutPage.evaluate(() => {
+      const key = Object.keys(localStorage).find((item) =>
+        item.endsWith('-auth-token'),
+      )
+      try {
+        return JSON.parse(localStorage.getItem(key ?? '') ?? '{}').user?.email
+      } catch {
+        return undefined
+      }
+    })
     assert.equal(
-      await signOutPage.getByRole('button', { name: 'Sign out' }).count(),
-      1,
+      retainedSession,
+      email,
       'Sign-out must leave the authenticated session intact while the vault exists',
     )
     const retained = await signOutPage.evaluate(
@@ -1542,6 +1577,18 @@ try {
       .getByRole('alert')
       .getByRole('link', { name: 'Offline settings' })
       .click()
+    try {
+      await signOutPage
+        .getByRole('button', { name: 'Remove offline data' })
+        .waitFor({ timeout: 5000 })
+    } catch (error) {
+      console.error(
+        'Offline settings after denied sign-out diagnostic:',
+        signOutPage.url(),
+        await signOutPage.locator('body').innerText().then((text) => text.slice(-1500)),
+      )
+      throw error
+    }
     signOutPage.once('dialog', (dialog) => dialog.accept())
     await signOutPage
       .getByRole('button', { name: 'Remove offline data' })

@@ -15,7 +15,7 @@ describe('prepareOfflineShell', () => {
     else Reflect.deleteProperty(navigator, 'serviceWorker')
   })
 
-  it('waits for the active registration when it is temporarily unavailable', async () => {
+  it('re-registers the root worker when its registration has no active worker', async () => {
     let portMessage: ((event: MessageEvent) => void) | null = null
     const channel = {
       port1: {
@@ -44,9 +44,16 @@ describe('prepareOfflineShell', () => {
     )
     const active = { postMessage } as unknown as ServiceWorker
     const registration = { active } as ServiceWorkerRegistration
+    const inactive = {
+      scope: window.location.origin + '/',
+      active: null,
+      installing: null,
+      waiting: null,
+    } as unknown as ServiceWorkerRegistration
     const serviceWorker = {
-      getRegistration: vi.fn().mockResolvedValueOnce(undefined),
-      getRegistrations: vi.fn().mockResolvedValue([]),
+      getRegistration: vi.fn().mockResolvedValue(inactive),
+      getRegistrations: vi.fn().mockResolvedValue([inactive]),
+      register: vi.fn().mockResolvedValue(registration),
       ready: Promise.resolve(registration),
     } as unknown as ServiceWorkerContainer
     Object.defineProperty(navigator, 'serviceWorker', {
@@ -56,6 +63,7 @@ describe('prepareOfflineShell', () => {
 
     await expect(prepareOfflineShell()).resolves.toBeUndefined()
     expect(serviceWorker.getRegistration).toHaveBeenCalledTimes(1)
+    expect(serviceWorker.register).toHaveBeenCalledWith('/sw.js')
     expect(postMessage).toHaveBeenCalledWith(
       'prepare-offline-shell',
       expect.any(Array),
