@@ -649,7 +649,10 @@ function PublicStories() {
                 : 'No public stories yet. A good story takes its time.'}
         </p>
       )}
-      <div className="story-grid" aria-busy={status === 'loading'}>
+      <div
+        className="story-grid editorial-story-grid"
+        aria-busy={status === 'loading'}
+      >
         {status === 'loading' ? (
           <>
             <span className="sr-only" role="status">
