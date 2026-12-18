@@ -664,6 +664,8 @@
 .studio-shell .editor-page .editor-canvas > #entry-body {
   flex: 1 0 auto;
   min-height: 9rem;
+  text-align: left;
+  word-spacing: normal;
 }
 
 .studio-shell .editor-page .editor-canvas .voice-notes,
