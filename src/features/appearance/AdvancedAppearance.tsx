@@ -115,46 +115,6 @@ export function AdvancedAppearance() {
             </select>
           </label>
           <label>
-            Reading text size
-            <select
-              value={draft.size}
-              onChange={(e) =>
-                change({ size: Number(e.target.value) as Appearance['size'] })
-              }
-            >
-              {[16, 18, 20].map((n) => (
-                <option key={n} value={n}>
-                  {n}px
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Writing width
-            <select
-              value={draft.width}
-              onChange={(e) =>
-                change({ width: e.target.value as Appearance['width'] })
-              }
-            >
-              {['narrow', 'standard', 'wide'].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Spacing
-            <select
-              value={draft.spacing}
-              onChange={(e) =>
-                change({ spacing: e.target.value as Appearance['spacing'] })
-              }
-            >
-              <option value="comfortable">Comfortable</option>
-              <option value="compact">Compact</option>
-            </select>
-          </label>
-          <label>
             Background texture
             <select
               value={draft.texture}

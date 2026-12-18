@@ -15,9 +15,9 @@ export const defaultAppearance: Appearance = {
   background: null,
   surface: 'default',
   font: 'sans',
-  size: 18,
-  width: 'standard',
-  spacing: 'comfortable',
+  size: 16,
+  width: 'wide',
+  spacing: 'compact',
   texture: 'paper',
 }
 const hex = (v: unknown) =>
