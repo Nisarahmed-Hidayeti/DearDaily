@@ -1,7 +1,11 @@
 import { expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { defaultTheme, themes } from './themes'
-import { themeBackgrounds } from '../appearance/appearance'
+import {
+  contrast,
+  themeAccents,
+  themeBackgrounds,
+} from '../appearance/appearance'
 
 it('renders every palette on the document root and defaults to Midnight Purple', () => {
   const style = document.createElement('style')
@@ -25,6 +29,32 @@ it('renders every palette on the document root and defaults to Midnight Purple',
     }
   } finally {
     delete root.dataset.theme
+    style.remove()
+  }
+})
+
+it('keeps Midnight Purple accents and button text readable', () => {
+  const style = document.createElement('style')
+  style.textContent = readFileSync('src/styles/palettes.css', 'utf8')
+  document.head.append(style)
+  try {
+    const rule = Array.from(style.sheet!.cssRules).find(
+      (item) =>
+        item.type === CSSRule.STYLE_RULE &&
+        (item as CSSStyleRule).selectorText.includes(
+          "[data-theme='midnight-purple']",
+        ),
+    ) as CSSStyleRule | undefined
+    expect(rule).toBeDefined()
+    expect(rule!.style.getPropertyValue('--accent').trim()).toBe(
+      themeAccents[defaultTheme],
+    )
+    const foreground = rule!.style.getPropertyValue('--on-accent').trim()
+    for (const token of ['--button-start', '--button-end'])
+      expect(
+        contrast(rule!.style.getPropertyValue(token).trim(), foreground),
+      ).toBeGreaterThanOrEqual(4.5)
+  } finally {
     style.remove()
   }
 })

@@ -746,6 +746,7 @@ function writeRecentSearches(searches: string[]) {
 export function PublishedStory() {
   const { id } = useParams()
   const { client, session } = useAuth()
+  const viewerId = session?.user.id
   const [story, setStory] = useState<CommunityStory | null>(null)
   const [status, setStatus] = useState('loading')
   const [related, setRelated] = useState<CommunityStory[]>([])
@@ -777,6 +778,7 @@ export function PublishedStory() {
               candidates.candidates,
               current,
               3,
+              readViewedStoryIds(viewerId),
             )
             const result = await storiesByIds(
               client,
@@ -804,12 +806,12 @@ export function PublishedStory() {
       window.removeEventListener('focus', load)
       document.removeEventListener('visibilitychange', load)
     }
-  }, [client, id])
+  }, [client, id, viewerId])
   const published = status === 'ready' && story?.id === id ? story : null
   const publishedId = published?.id
   useEffect(() => {
-    if (publishedId) rememberViewedStory(publishedId, session?.user.id)
-  }, [publishedId, session?.user.id])
+    if (publishedId) rememberViewedStory(publishedId, viewerId)
+  }, [publishedId, viewerId])
   usePublicMetadata({
     title: published
       ? `${published.title} | DearDaily`

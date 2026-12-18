@@ -173,30 +173,60 @@ export function rankSearchStories<T extends StoryDiscoveryCandidate>(
     .map(({ story }) => story)
 }
 
-/** Rank an author's other public stories by shared topic, then date. */
+function titleTerms(title: string): Set<string> {
+  return new Set(
+    title
+      .normalize('NFKC')
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((term) => term.length > 2),
+  )
+}
+
+/** Prefer stories related to the open story, then unseen ones and newer dates. */
 export function rankMoreByAuthor(
   stories: StoryDiscoveryCandidate[],
   current: StoryDiscoveryCandidate,
   limit = 3,
+  viewedIds: Iterable<string> = [],
 ): StoryDiscoveryCandidate[] {
   const currentTags = new Set(
-    (current.public_tags ?? []).map((tag) => tag.toLocaleLowerCase()),
+    (current.public_tags ?? [])
+      .map((tag) => tag.trim().toLowerCase())
+      .filter(Boolean),
   )
+  const currentTitleTerms = titleTerms(current.title)
+  const viewed = new Set(viewedIds)
   return [...new Map(stories.map((story) => [story.id, story])).values()]
     .filter((story) => story.id !== current.id)
     .map((story) => {
-      const sharedTags = (story.public_tags ?? []).filter((tag) =>
-        currentTags.has(tag.toLocaleLowerCase()),
-      ).length
+      const sharedTags = new Set(
+        (story.public_tags ?? [])
+          .map((tag) => tag.trim().toLowerCase())
+          .filter((tag) => currentTags.has(tag)),
+      ).size
       const sameCategory =
         Boolean(current.public_category) &&
-        current.public_category?.toLocaleLowerCase() ===
-          story.public_category?.toLocaleLowerCase()
-      return { story, score: sharedTags * 2 + Number(sameCategory) }
+        current.public_category?.toLowerCase() ===
+          story.public_category?.toLowerCase()
+      const storyTitleTerms = titleTerms(story.title)
+      const sharedTitleTerms = [...storyTitleTerms].filter((term) =>
+        currentTitleTerms.has(term),
+      ).length
+      const titleSimilarity =
+        sharedTitleTerms /
+        Math.max(
+          1,
+          currentTitleTerms.size + storyTitleTerms.size - sharedTitleTerms,
+        )
+      const relevance =
+        sharedTags * 5 + Number(sameCategory) * 2 + titleSimilarity * 2
+      return { story, relevance, unseen: !viewed.has(story.id) }
     })
     .sort(
       (a, b) =>
-        b.score - a.score ||
+        b.relevance - a.relevance ||
+        Number(b.unseen) - Number(a.unseen) ||
         b.story.published_at.localeCompare(a.story.published_at) ||
         a.story.id.localeCompare(b.story.id),
     )
