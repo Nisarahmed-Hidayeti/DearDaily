@@ -282,7 +282,7 @@
   }
 
   .studio-shell .editor-page {
-    --writing-width: 1014px;
+    --writing-width: 100%;
     width: min(100%, 1736px);
     max-width: 1736px;
     padding: 26px clamp(24px, 4vw, 73px) 64px;

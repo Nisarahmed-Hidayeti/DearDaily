@@ -9,6 +9,9 @@ import {
 } from './appearance'
 it('accepts only bounded style tokens, never CSS or journal fields', () => {
   expect(validateAppearance({})).toEqual(defaultAppearance)
+  expect(
+    validateAppearance({ size: 20, width: 'narrow', spacing: 'comfortable' }),
+  ).toMatchObject({ size: 16, width: 'wide', spacing: 'compact' })
   for (const value of [
     { accent: 'url(https://tracker.invalid)' },
     { background: 'red;display:none' },
