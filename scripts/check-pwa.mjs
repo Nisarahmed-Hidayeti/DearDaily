@@ -1,12 +1,21 @@
 import console from 'node:console'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 
 const manifest = JSON.parse(await readFile('dist/manifest.webmanifest', 'utf8'))
 assert.equal(manifest.display, 'standalone')
 assert.equal(manifest.start_url, '/')
 assert(manifest.icons.some((icon) => icon.purpose === 'maskable'))
 const homepage = await readFile('dist/index.html', 'utf8')
+const assets = await readdir('dist/assets')
+assert(
+  !assets.some((asset) =>
+    /^(?:CommunityPreview|CommunitySecurityCheck|EditorPreview|JournalSecurityCheck|ProfilePhotoWorkshop|RegistrationSecurityCheck|RichWritingSecurityCheck|SecurityCheck|VoiceSecurityCheck)-.+\.js$/.test(
+      asset,
+    ),
+  ),
+  'Development-only harness chunks are excluded from the production build',
+)
 const homepageTheme = homepage.match(/<meta\s+name="theme-color"\s+content="([^"]+)"/)?.[1]
 assert(homepageTheme, 'Homepage declares its browser theme color')
 assert.equal(manifest.theme_color, homepageTheme, 'Installed PWA uses the homepage palette')
