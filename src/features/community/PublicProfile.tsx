@@ -1,4 +1,5 @@
 import { usePublicMetadata } from '../../app/usePublicMetadata'
+import { navigateToNotFound } from '../../app/navigateToNotFound'
 import { liveRhythmEnabled } from './liveRhythm'
 import ActivityHeatmap from '../dashboard/ActivityHeatmap'
 import { publicRhythmEnabled, rhythmActivity } from './publicRhythm'
@@ -70,6 +71,7 @@ function ProfileRoute({ username }: { username: string }) {
   const [page, setPage] = useState(0)
   const [more, setMore] = useState(false)
   const [status, setStatus] = useState('loading')
+  const [resolvedUsername, setResolvedUsername] = useState<string | null>(null)
   useEffect(() => {
     let active = true
     if (!client || !communityEnabled || !validUsername(username)) return
@@ -95,6 +97,7 @@ function ProfileRoute({ username }: { username: string }) {
         setStories(list.stories)
         setStoryCount(list.count)
         setMore(list.more)
+        setResolvedUsername(username)
         setStatus('ready')
       }
     })().catch(() => {
@@ -120,6 +123,14 @@ function ProfileRoute({ username }: { username: string }) {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [client, username, page, revision])
+  useEffect(() => {
+    if (
+      resolvedUsername === username &&
+      status === 'ready' &&
+      !profile
+    )
+      navigateToNotFound()
+  }, [profile, resolvedUsername, status, username])
   function refreshAfterPin() {
     setPage(0)
     setRevision((current) => current + 1)
