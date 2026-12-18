@@ -69,7 +69,7 @@ it('rejects an old preview after a remote appearance refresh', async () => {
   await screen.findByText('synced / serif')
   const base = current.appearance
   f.replace({
-    appearance: { ...defaultAppearance, font: 'serif' },
+    appearance: { ...defaultAppearance, accent: '#abcdef' },
     updated_at: 'revision-2',
   })
   act(() => window.dispatchEvent(new Event('focus')))
