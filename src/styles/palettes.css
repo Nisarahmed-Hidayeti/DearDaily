@@ -2,7 +2,7 @@
 :root:not([data-theme]),
 [data-theme='midnight-purple'] {
   color-scheme: dark;
-  --bg: #4b1d78;
+  --bg: #35165a;
   --elevated: #151024;
   --surface: #211631;
   --sidebar: #120d20;

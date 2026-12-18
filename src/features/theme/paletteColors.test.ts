@@ -33,7 +33,7 @@ it('renders every palette on the document root and defaults to Midnight Purple',
   }
 })
 
-it('brightens the Midnight Purple background and preserves its button palette', () => {
+it('uses a dark saturated Midnight Purple background and preserves button colors', () => {
   const style = document.createElement('style')
   style.textContent = readFileSync('src/styles/palettes.css', 'utf8')
   document.head.append(style)
@@ -49,6 +49,7 @@ it('brightens the Midnight Purple background and preserves its button palette', 
     expect(rule!.style.getPropertyValue('--bg').trim()).toBe(
       themeBackgrounds[defaultTheme],
     )
+    expect(themeBackgrounds[defaultTheme]).toBe('#35165a')
     expect(rule!.style.getPropertyValue('--accent').trim()).toBe(
       themeAccents[defaultTheme],
     )
