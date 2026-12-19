@@ -46,7 +46,11 @@ export function HomeSanctuary({
       : hour < 18
         ? 'Good afternoon.'
         : 'Good evening.'
-  const latest = memories[0]
+  const latest = [...memories].sort((a, b) =>
+    (b.updated_at ?? b.entry_date).localeCompare(
+      a.updated_at ?? a.entry_date,
+    ),
+  )[0]
   const weekStart = parseLocalDate(today)
   weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7))
   const written = new Set(
@@ -99,7 +103,9 @@ export function HomeSanctuary({
         </span>
         <p className="eyebrow">A MOMENT TO REFLECT</p>
         <h2>{promptFor(today)}</h2>
-        <Link to={latest ? `/app/write/${latest.id}` : '/app/write'}>
+        <Link
+          to={`/app/write?prompt=${encodeURIComponent(promptFor(today))}`}
+        >
           Begin with this <ArrowRight size={15} />
         </Link>
       </aside>

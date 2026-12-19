@@ -1,4 +1,4 @@
-/* global process, console, window, Buffer, URL, setTimeout, clearTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response, Event, MessageChannel, IDBObjectStore, DOMException */
+/* global process, console, window, document, requestAnimationFrame, Buffer, URL, setTimeout, clearTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response, Event, MessageChannel, IDBObjectStore, DOMException */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -11,6 +11,12 @@ import { chromium, firefox, webkit } from 'playwright'
 const engine = process.env.DEARDAILY_TEST_BROWSER ?? 'chromium'
 const browserType = { chromium, firefox, webkit }[engine]
 assert.ok(browserType, 'Choose chromium, firefox or webkit')
+const browserLaunchOptions = () => ({
+  headless: true,
+  ...(engine === 'webkit' && process.env.DEARDAILY_TEST_BROWSER_EXECUTABLE
+    ? { executablePath: process.env.DEARDAILY_TEST_BROWSER_EXECUTABLE }
+    : {}),
+})
 async function freePort() {
   const server = createNetServer()
   await new Promise((resolve, reject) => {
@@ -148,7 +154,8 @@ const backend = createServer(async (request, response) => {
   const rawCoverUpload =
     uri.pathname === '/functions/v1/media-gateway' &&
     request.headers['x-action'] === 'upload'
-  const json = body.length && !rawCoverUpload ? JSON.parse(Buffer.concat(body)) : null
+  const json =
+    body.length && !rawCoverUpload ? JSON.parse(Buffer.concat(body)) : null
   const bearer = request.headers.authorization
   const identity =
     bearer === 'Bearer ' + token
@@ -161,10 +168,15 @@ const backend = createServer(async (request, response) => {
     const bytes = Buffer.concat(body)
     const type = request.headers['content-type']
     const supported =
-      (type === 'image/webp' && bytes.toString('ascii', 0, 4) === 'RIFF' &&
+      (type === 'image/webp' &&
+        bytes.toString('ascii', 0, 4) === 'RIFF' &&
         bytes.toString('ascii', 8, 12) === 'WEBP') ||
-      (type === 'image/png' && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ||
-      (type === 'image/jpeg' && bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])))
+      (type === 'image/png' &&
+        bytes
+          .subarray(0, 8)
+          .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ||
+      (type === 'image/jpeg' &&
+        bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])))
     if (
       identity?.id !== account ||
       request.headers['x-entry-id'] !== coverFixtureEntryId ||
@@ -208,7 +220,9 @@ const backend = createServer(async (request, response) => {
   if (
     uri.pathname === '/functions/v1/media-gateway' &&
     identity?.id === account &&
-    [photoId, cleanupPhotoId, interruptedPhotoId, coverFixtureAssetId].includes(json?.id)
+    [photoId, cleanupPhotoId, interruptedPhotoId, coverFixtureAssetId].includes(
+      json?.id,
+    )
   ) {
     return send(200, { url: `${backendOrigin}/synthetic-private-photo` })
   }
@@ -278,6 +292,166 @@ async function eventually(condition, message, limit = 25000) {
     await new Promise((resolve) => setTimeout(resolve, 250))
   }
   throw new Error(message)
+}
+
+async function placeCaretAtTextOffset(editor, text, offset) {
+  assert.ok(offset >= 0 && offset <= text.length, 'caret offset is in the text')
+  assert.equal(await editor.innerText(), text, 'the plain-text paragraph is available')
+
+  // Focus can restore a browser-specific ProseMirror selection after autosave
+  // or route creation. Read that actual position, then move by the measured
+  // distance instead of relying on Home shortcuts, which differ across engines
+  // for wrapped contenteditables.
+  await editor.focus()
+  const initial = await editor.evaluate((root) => {
+    const selection = root.ownerDocument.getSelection()
+    if (!selection?.anchorNode || !root.contains(selection.anchorNode))
+      return { focused: false, collapsed: false, text: null, offset: -1 }
+    return {
+      focused: root.ownerDocument.activeElement === root,
+      collapsed: selection.isCollapsed,
+      text: selection.anchorNode.textContent,
+      offset: selection.anchorOffset,
+    }
+  })
+  assert.equal(initial.focused, true, 'the filled editor has focus')
+  assert.equal(initial.text, text, 'the caret is in the plain-text paragraph')
+  assert.equal(initial.collapsed, true, 'the editor has a caret, not a text selection')
+  const key = offset < initial.offset ? 'ArrowLeft' : 'ArrowRight'
+  const movement = Math.abs(offset - initial.offset)
+  for (let character = 0; character < movement; character += 1)
+    await editor.press(key)
+
+  const current = await editor.evaluate((root) => {
+    const selection = root.ownerDocument.getSelection()
+    if (!selection?.anchorNode || !root.contains(selection.anchorNode))
+      return { focused: false, text: null, offset: -1 }
+    return {
+      focused: root.ownerDocument.activeElement === root,
+      text: selection.anchorNode.textContent,
+      offset: selection.anchorOffset,
+    }
+  })
+  assert.equal(current.focused, true, 'the editor has focus at the requested text offset')
+  assert.equal(current.text, text, 'the caret is in the plain-text paragraph')
+  assert.equal(current.offset, offset, 'the caret is at the requested text offset')
+}
+
+async function testJournalTitleResize() {
+  const titleBrowser = await browserType.launch(browserLaunchOptions())
+  const widths = [320, 768, 1366]
+  try {
+    for (let open = 1; open <= 21; open += 1) {
+      const context = await titleBrowser.newContext({
+        viewport: { width: widths[0], height: 900 },
+        reducedMotion: 'reduce',
+      })
+      const page = await context.newPage()
+      const failures = []
+      page.on('pageerror', (error) => failures.push(`pageerror: ${error.message}`))
+      page.on('console', (message) => {
+        if (
+          message.type() === 'error' ||
+          /ResizeObserver loop/i.test(message.text())
+        )
+          failures.push(`console: ${message.text()}`)
+      })
+      page.on('requestfailed', (request) => {
+        if (new URL(request.url()).origin === origin)
+          failures.push(`requestfailed: ${new URL(request.url()).pathname}`)
+      })
+      await page.route('**/*', (route) => {
+        const requestOrigin = new URL(route.request().url()).origin
+        return requestOrigin === origin || requestOrigin === backendOrigin
+          ? route.continue()
+          : route.abort('blockedbyclient')
+      })
+      try {
+        await page.goto(
+          `${origin}/app/write?title-resize=${engine}-${open}`,
+          { waitUntil: 'domcontentloaded' },
+        )
+        const title = page.getByLabel('Entry title', { exact: true })
+        const body = page.getByRole('textbox', {
+          name: 'Journal body',
+          exact: true,
+        })
+        await title.waitFor({ state: 'visible' })
+        await body.waitFor({ state: 'visible' })
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 900 })
+          await title.fill(
+            `A synthetic title that wraps at narrow widths ${'and stays readable '.repeat(5)}${open}`,
+          )
+          await page.waitForURL(/\/app\/write\/[0-9a-f-]{36}(?:\?.*)?$/)
+          await title.waitFor({ state: 'visible' })
+          let stable
+          try {
+            stable = await page.evaluate(async () => {
+              await document.fonts.ready
+              await Promise.all(
+                Array.from(document.images, (image) =>
+                  image.decode().catch(() => undefined),
+                ),
+              )
+              let previous = ''
+              let stableFrames = 0
+              for (let frame = 0; frame < 60; frame += 1) {
+                await new Promise((resolve) => requestAnimationFrame(resolve))
+                const field = document.querySelector('#entry-title')
+                if (!field) return false
+                const rect = field.getBoundingClientRect()
+                const current = [
+                  rect.x,
+                  rect.y,
+                  rect.width,
+                  rect.height,
+                  field.scrollHeight,
+                ]
+                  .map((value) => Math.round(value * 10) / 10)
+                  .join(':')
+                if (current === previous) stableFrames += 1
+                else stableFrames = 0
+                if (stableFrames >= 2) return true
+                previous = current
+              }
+              return false
+            })
+          } catch (error) {
+            throw new Error(
+              `${engine} writer open ${open}, width ${width}, page closed ${page.isClosed()}`,
+              { cause: error },
+            )
+          }
+          assert.equal(stable, true, `${engine} title layout did not stabilize`)
+          const measure = await title.evaluate((field) => ({
+            width: field.clientWidth,
+            clientHeight: field.clientHeight,
+            scrollHeight: field.scrollHeight,
+            scrollWidth: field.scrollWidth,
+          }))
+          assert.ok(
+            measure.scrollHeight <= measure.clientHeight + 1,
+            `${engine} clipped a wrapped title: ${JSON.stringify(measure)}`,
+          )
+          assert.ok(
+            measure.scrollWidth <= measure.width + 1,
+            `${engine} title overflowed horizontally: ${JSON.stringify(measure)}`,
+          )
+          assert.deepEqual(
+            failures,
+            [],
+            `${engine} writer open ${open}, width ${width} reported browser errors`,
+          )
+        }
+      } finally {
+        await context.close()
+      }
+    }
+  } finally {
+    await titleBrowser.close()
+  }
+  console.log(`PASS ${engine} title resize: 21 fresh opens, 63 wrapped widths`)
 }
 
 async function signIn(page, address) {
@@ -419,7 +593,7 @@ async function verifyRefresh(page, button, condition, message) {
 async function testOfflineUpdate() {
   // This scenario serves a different worker at the same URL. Use a fresh
   // browser, after the other scenarios finish with the original worker.
-  const updateBrowser = await browserType.launch({ headless: true })
+  const updateBrowser = await browserType.launch(browserLaunchOptions())
   try {
     const context = await updateBrowser.newContext()
     const page = await context.newPage()
@@ -553,8 +727,13 @@ async function testOfflineUpdate() {
     await page
       .getByRole('link', { name: /App update recovery fixture/ })
       .click()
+    const recoveredBody = page.getByRole('textbox', { name: 'Journal body' })
+    await recoveredBody.waitFor()
+    await page
+      .getByText('Unsynchronized writing survives the update', { exact: true })
+      .waitFor()
     assert.equal(
-      await page.getByRole('textbox', { name: 'Journal body' }).innerText(),
+      await recoveredBody.innerText(),
       'Unsynchronized writing survives the update',
     )
   } finally {
@@ -564,15 +743,19 @@ async function testOfflineUpdate() {
   }
 }
 
-
 async function testCoverUpload(mobile) {
-  const coverBrowser = await browserType.launch({ headless: true })
-  rows.set(coverFixtureEntryId, fixtureRow(coverFixtureEntryId, 'Cover fixture', 'Keep synthetic writing'))
+  const coverBrowser = await browserType.launch(browserLaunchOptions())
+  rows.set(
+    coverFixtureEntryId,
+    fixtureRow(coverFixtureEntryId, 'Cover fixture', 'Keep synthetic writing'),
+  )
   const initialWrites = authenticatedWrites.length
   coverUploads.length = 0
   try {
     const context = await coverBrowser.newContext({
-      viewport: mobile ? { width: 390, height: 844 } : { width: 1200, height: 800 },
+      viewport: mobile
+        ? { width: 390, height: 844 }
+        : { width: 1200, height: 800 },
       hasTouch: mobile,
       ...(engine === 'firefox' ? {} : { isMobile: mobile }),
     })
@@ -581,6 +764,10 @@ async function testCoverUpload(mobile) {
     await page.goto(origin + '/app/write/' + coverFixtureEntryId)
     const writing = page.getByRole('textbox', { name: 'Journal body' })
     await writing.waitFor()
+    await eventually(
+      async () => (await writing.innerText()) === 'Keep synthetic writing',
+      'The cover fixture text did not load',
+    )
     assert.equal(await writing.innerText(), 'Keep synthetic writing')
     await page.getByRole('button', { name: /Cover & page icon/ }).click()
     const input = page.getByLabel('Upload cover', { exact: true })
@@ -588,55 +775,91 @@ async function testCoverUpload(mobile) {
     assert.equal(await input.isEnabled(), true)
     assert.equal(await input.getAttribute('accept'), 'image/*')
     // The last cover should sit just above the bottom padding at full scroll.
-    const layout = await page.locator('.page-style-body').evaluate(async (body) => {
-      const dialog = body.closest('dialog')
-      // Measure after the opening transform and web fonts have settled.
-      await Promise.all(dialog.getAnimations().map((animation) => animation.finished))
-      await body.ownerDocument.fonts.ready
-      const header = dialog.querySelector('.modal-header')
-      const gallery = body.querySelector('.cover-gallery')
-      const last = [...body.querySelectorAll('.cover-gallery button')].at(-1)
-      const top = header.getBoundingClientRect().top
-      body.scrollTop = body.scrollHeight
-      const result = {
-        gap: body.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom,
-        headerMoved: header.getBoundingClientRect().top !== top,
-        overflow: body.scrollWidth - body.clientWidth,
-        columns: window.getComputedStyle(gallery).gridTemplateColumns.split(' ').length,
-      }
-      body.scrollTop = 0
-      return result
-    })
-    assert.ok(layout.gap >= 0 && layout.gap <= 32, 'Gallery end clipped or padded excessively')
+    const layout = await page
+      .locator('.page-style-body')
+      .evaluate(async (body) => {
+        const dialog = body.closest('dialog')
+        // Measure after the opening transform and web fonts have settled.
+        await Promise.all(
+          dialog.getAnimations().map((animation) => animation.finished),
+        )
+        await body.ownerDocument.fonts.ready
+        const header = dialog.querySelector('.modal-header')
+        const gallery = body.querySelector('.cover-gallery')
+        const last = [...body.querySelectorAll('.cover-gallery button')].at(-1)
+        const top = header.getBoundingClientRect().top
+        body.scrollTop = body.scrollHeight
+        const result = {
+          gap:
+            body.getBoundingClientRect().bottom -
+            last.getBoundingClientRect().bottom,
+          headerMoved: header.getBoundingClientRect().top !== top,
+          overflow: body.scrollWidth - body.clientWidth,
+          columns: window
+            .getComputedStyle(gallery)
+            .gridTemplateColumns.split(' ').length,
+        }
+        body.scrollTop = 0
+        return result
+      })
+    assert.ok(
+      layout.gap >= 0 && layout.gap <= 32,
+      'Gallery end clipped or padded excessively',
+    )
     assert.equal(layout.headerMoved, false)
     assert.equal(layout.overflow, 0)
     if (mobile) assert.equal(layout.columns, 3)
     // The browser must emit a filechooser from a direct click/tap. Selecting
     // files below is automation, not a physical-device picker test.
     async function choose(files) {
+      await eventually(() => input.isEnabled(), 'Cover chooser stayed disabled')
+      // Firefox headless does not surface its native picker as a Playwright
+      // filechooser event for this visible file input. Keep Firefox coverage
+      // on the actual input/change/upload path; other engines also verify the
+      // user-activated picker event above the automation boundary.
+      if (engine === 'firefox') {
+        await input.setInputFiles(files)
+        return
+      }
       const [chooser] = await Promise.all([
         page.waitForEvent('filechooser'),
         mobile && engine !== 'firefox'
           ? input.tap({ position: { x: 30, y: 20 } })
-          : input.click({ position: { x: 30, y: 20 } }),
+          : input.click({
+              position:
+                engine === 'firefox' ? { x: 12, y: 12 } : { x: 30, y: 20 },
+            }),
       ])
       await chooser.setFiles(files)
     }
     const small = { name: 'cover.webp', mimeType: 'image/webp', buffer: photo }
     if (mobile) {
       await choose([])
-      assert.equal(await input.isVisible(), true, 'Picker cancellation closed the dialog')
+      assert.equal(
+        await input.isVisible(),
+        true,
+        'Picker cancellation closed the dialog',
+      )
       assert.equal(coverUploads.length, 0)
-      await choose({ name: 'photo.heic', mimeType: 'image/heic', buffer: Buffer.from('0000ftypheic') })
+      await choose({
+        name: 'photo.heic',
+        mimeType: 'image/heic',
+        buffer: Buffer.from('0000ftypheic'),
+      })
       await page.getByText(/For HEIC\/HEIF/).waitFor()
       assert.equal(coverUploads.length, 0)
       rejectNextCoverUpload = true
       await choose(small)
       await page.getByText(/Photo upload not confirmed/).waitFor()
-      assert.equal(rows.get(coverFixtureEntryId).writing_document.page.assetId, photoId)
+      assert.equal(
+        rows.get(coverFixtureEntryId).writing_document.page.assetId,
+        photoId,
+      )
       // Retry the exact same filename and bytes.
       await choose(small)
-      await page.getByText('Cover uploaded. Changes save with your page.').waitFor()
+      await page
+        .getByText('Cover uploaded. Changes save with your page.')
+        .waitFor()
       assert.equal(coverUploads.length, 2)
       const encoded = await page.evaluate(() => {
         const canvas = window.document.createElement('canvas')
@@ -659,36 +882,271 @@ async function testCoverUpload(mobile) {
       })
       const original = Buffer.from(encoded, 'base64')
       assert.ok(original.length > 5 * 1024 * 1024)
-      await choose({ name: 'large-phone.png', mimeType: 'application/octet-stream', buffer: original })
-      await page.getByText('Cover uploaded. Changes save with your page.').waitFor()
+      await choose({
+        name: 'large-phone.png',
+        mimeType: 'application/octet-stream',
+        buffer: original,
+      })
+      await page
+        .getByText('Cover uploaded. Changes save with your page.')
+        .waitFor()
       assert.equal(coverUploads.length, 3)
       assert.ok(coverUploads.at(-1).size <= 5 * 1024 * 1024)
     } else {
       await choose(small)
-      await page.getByText('Cover uploaded. Changes save with your page.').waitFor()
+      await page
+        .getByText('Cover uploaded. Changes save with your page.')
+        .waitFor()
       assert.equal(coverUploads.length, 1)
     }
     const position = page.getByRole('slider', { name: 'Cover position' })
     await position.press('End')
     await page.getByRole('button', { name: 'Close dialog' }).click()
     await eventually(
-      () => rows.get(coverFixtureEntryId).writing_document.page.assetId === coverFixtureAssetId &&
+      () =>
+        rows.get(coverFixtureEntryId).writing_document.page.assetId ===
+          coverFixtureAssetId &&
         rows.get(coverFixtureEntryId).writing_document.page.position === 100,
       'Uploaded cover and its position were not persisted',
     )
     assert.equal(rows.get(coverFixtureEntryId).body, 'Keep synthetic writing')
     await page.reload()
     await writing.waitFor()
+    await eventually(
+      async () => (await writing.innerText()) === 'Keep synthetic writing',
+      'The cover fixture text did not load after reload',
+    )
+    await page.getByText('Keep synthetic writing', { exact: true }).waitFor()
     assert.equal(await writing.innerText(), 'Keep synthetic writing')
     await page.locator('.editor-cover-action .writer-cover img').waitFor()
     await page.getByRole('button', { name: /Cover & page icon/ }).click()
-    assert.equal(await page.getByRole('slider', { name: 'Cover position' }).inputValue(), '100')
-    console.log('PASS cover upload ' + engine + (mobile ? ' mobile viewport' : ' desktop'))
+    assert.equal(
+      await page.getByRole('slider', { name: 'Cover position' }).inputValue(),
+      '100',
+    )
+    console.log(
+      'PASS cover upload ' +
+        engine +
+        (mobile ? ' mobile viewport' : ' desktop'),
+    )
   } finally {
     await coverBrowser.close()
     rows.delete(coverFixtureEntryId)
     authenticatedWrites.splice(initialWrites)
     rejectNextCoverUpload = false
+  }
+}
+
+async function testGuestDraftRecovery() {
+  const guestProfile = await mkdtemp(join(tmpdir(), 'deardaily-guest-fixture-'))
+  let guestBrowser
+  try {
+    guestBrowser = await browserType.launchPersistentContext(guestProfile, {
+      ...browserLaunchOptions(),
+      acceptDownloads: true,
+    })
+    const first = guestBrowser.pages()[0] ?? (await guestBrowser.newPage())
+    await first.goto(origin + '/app/write')
+    const firstBody = first.getByLabel('Journal body')
+    const initialText = 'Initial synthetic guest draft'
+    await firstBody.fill(initialText)
+    await first.waitForURL(/\/app\/write\/[0-9a-f-]{36}$/)
+    const entryUrl = first.url()
+    const entryId = entryUrl.split('/').at(-1)
+    await first
+      .getByText('Saved in this browser only.', { exact: true })
+      .waitFor()
+    await placeCaretAtTextOffset(firstBody, initialText, initialText.length)
+    await first.getByRole('button', { name: 'Insert block' }).click()
+    await first.getByRole('option', { name: /Bullet list/ }).click()
+    await firstBody.pressSequentially(' after the menu')
+    assert.equal(
+      await firstBody.locator('ul > li > p').innerText(),
+      'Initial synthetic guest draft after the menu',
+      'the + menu preserves the active paragraph, text and caret in the list item',
+    )
+    assert.equal(
+      await firstBody.locator(':scope > p').count(),
+      0,
+      'converting a paragraph does not leave a stray root paragraph',
+    )
+    await firstBody.press('Control+z')
+    assert.equal(
+      await firstBody.innerText(),
+      'Initial synthetic guest draft',
+      'undo restores the original writing without losing its text',
+    )
+    await firstBody.press('Control+Shift+z')
+    assert.equal(
+      await firstBody.locator('ul > li > p').innerText(),
+      'Initial synthetic guest draft after the menu',
+      'redo restores the list text without changing the block schema',
+    )
+    await first
+      .getByText('Saved in this browser only.', { exact: true })
+      .waitFor()
+
+    const second = await guestBrowser.newPage()
+    await second.goto(entryUrl)
+    const secondBody = second.getByLabel('Journal body')
+    await secondBody.locator('ul > li > p').waitFor()
+    assert.equal(
+      await secondBody.locator('ul > li > p').innerText(),
+      'Initial synthetic guest draft after the menu',
+      'the saved list survives a separate-tab reload',
+    )
+    await secondBody.fill('Committed tab B version')
+    await second
+      .getByText('Saved in this browser only.', { exact: true })
+      .waitFor()
+    await first.bringToFront()
+    await firstBody.fill('Unsaved tab A recovery version')
+    await first.getByRole('alert').waitFor()
+    assert.equal(await firstBody.innerText(), 'Unsaved tab A recovery version')
+    const saved = await first.evaluate(() =>
+      JSON.parse(localStorage.getItem('deardaily.device-drafts.v1') ?? '[]'),
+    )
+    assert.equal(
+      saved.find((draft) => draft.id === entryId)?.body,
+      'Committed tab B version',
+    )
+
+    const downloadReady = first.waitForEvent('download')
+    await first.getByRole('button', { name: 'Export current writing' }).click()
+    const download = await downloadReady
+    const recoveryPath = await download.path()
+    assert.ok(recoveryPath, 'Recovery export has a local fixture path')
+    const recovery = JSON.parse(await readFile(recoveryPath, 'utf8'))
+    assert.equal(recovery.draft.body, 'Unsaved tab A recovery version')
+
+    await second.goto(origin + '/app/write')
+    await second.getByLabel('Journal body').fill('Independent entry from tab B')
+    await second.waitForURL(/\/app\/write\/[0-9a-f-]{36}$/)
+    const secondEntryUrl = second.url()
+    const secondEntryId = secondEntryUrl.split('/').at(-1)
+    await second
+      .getByText('Saved in this browser only.', { exact: true })
+      .waitFor()
+    await first.reload()
+    assert.equal(
+      await first.getByLabel('Journal body').innerText(),
+      'Committed tab B version',
+    )
+    await second.reload()
+    assert.equal(
+      await second.getByLabel('Journal body').innerText(),
+      'Independent entry from tab B',
+    )
+    const allDrafts = await first.evaluate(() =>
+      JSON.parse(localStorage.getItem('deardaily.device-drafts.v1') ?? '[]'),
+    )
+    assert.equal(
+      allDrafts.find((draft) => draft.id === entryId)?.body,
+      'Committed tab B version',
+    )
+    assert.equal(
+      allDrafts.find((draft) => draft.id === secondEntryId)?.body,
+      'Independent entry from tab B',
+    )
+    console.log(
+      'PASS ' +
+        engine +
+        ' guest draft reload, two-tab conflict recovery, export and independent-entry merge',
+    )
+  } finally {
+    await guestBrowser?.close()
+    await rm(guestProfile, { recursive: true, force: true })
+  }
+}
+
+async function testGuestListConversions(context) {
+  const cases = [
+    {
+      name: 'Bullet list',
+      item: 'ul:not([data-type="taskList"]) > li > p',
+      list: 'ul:not([data-type="taskList"])',
+      itemCount: 'ul:not([data-type="taskList"]) > li',
+    },
+    {
+      name: 'Numbered list',
+      item: 'ol > li > p',
+      list: 'ol',
+      itemCount: 'ol > li',
+    },
+    {
+      name: 'Checklist',
+      item: 'ul[data-type="taskList"] li > div > p',
+      list: 'ul[data-type="taskList"]',
+      itemCount: 'ul[data-type="taskList"] li',
+    },
+  ]
+  for (const [index, item] of cases.entries()) {
+    const page = await context.newPage()
+    try {
+      await page.goto(`${origin}/app/write?list-fixture=${index}`)
+      const body = page.getByRole('textbox', {
+        name: 'Journal body',
+        exact: true,
+      })
+      await body.waitFor()
+      const source = 'Keep the middle and preserve the ending.'
+      const insertion = source.indexOf('middle')
+      await body.fill(source)
+      await page.waitForURL(/\/app\/write\/[0-9a-f-]{36}(?:\?.*)?$/)
+      await placeCaretAtTextOffset(body, source, insertion)
+      const beforeMenu = await body.evaluate((element) => {
+        const selection = window.getSelection()
+        return {
+          focused: document.activeElement === element,
+          text: selection?.anchorNode?.textContent,
+          offset: selection?.anchorOffset,
+        }
+      })
+      assert.equal(beforeMenu.focused, true, `${engine} caret lost focus`)
+      assert.equal(beforeMenu.text, source, `${engine} caret left the source text`)
+      assert.equal(beforeMenu.offset, insertion, `${engine} caret missed the middle`)
+
+      await page.getByRole('button', { name: 'Insert block' }).click()
+      await page.getByRole('option', { name: new RegExp(item.name) }).click()
+      await body.pressSequentially(' inserted now')
+      const firstItem = body.locator(item.item)
+      const expected = `${source.slice(0, insertion)} inserted now${source.slice(insertion)}`
+      assert.equal(await body.locator(item.itemCount).count(), 1, `${item.name} should be one list item`)
+      assert.equal(await firstItem.innerText(), expected)
+      assert.equal(await body.locator(item.list).count(), 1)
+      assert.equal(await body.locator(':scope > p').count(), 0)
+
+      await body.pressSequentially(' after focus')
+      const afterFocus = `${source.slice(0, insertion)} inserted now after focus${source.slice(insertion)}`
+      assert.equal(await firstItem.innerText(), afterFocus)
+      await page.getByText('Saved in this browser only.', { exact: true }).waitFor()
+
+      await body.press('Control+z')
+      assert.equal(await body.innerText(), source, `${item.name} undo did not restore the paragraph`)
+      await body.press('Control+Shift+z')
+      assert.equal(await firstItem.innerText(), afterFocus, `${item.name} redo did not restore writing`)
+
+      await body.press('Enter')
+      await body.pressSequentially('next item')
+      assert.equal(await body.locator(item.itemCount).count(), 2)
+      const afterEnter = await body.locator(item.item).allTextContents()
+      assert.deepEqual(afterEnter, [
+        `${source.slice(0, insertion)} inserted now after focus`,
+        `next item${source.slice(insertion)}`,
+      ])
+      await page.getByText('Saved in this browser only.', { exact: true }).waitFor()
+
+      await page.reload()
+      const reloaded = page.getByRole('textbox', {
+        name: 'Journal body',
+        exact: true,
+      })
+      await reloaded.locator(item.item).nth(1).waitFor()
+      assert.deepEqual(await reloaded.locator(item.item).allTextContents(), afterEnter)
+      console.log(`PASS ${engine} guest ${item.name}: caret, text, history, Enter, autosave and reload`)
+    } finally {
+      await page.close()
+    }
   }
 }
 
@@ -741,12 +1199,27 @@ try {
     'Fixture preview never started',
   )
 
+  await testJournalTitleResize()
   await testCoverUpload(true)
   await testCoverUpload(false)
+  await testGuestDraftRecovery()
+  const listProfile = await mkdtemp(join(tmpdir(), 'deardaily-list-fixture-'))
+  browser = await browserType.launchPersistentContext(
+    listProfile,
+    browserLaunchOptions(),
+  )
+  try {
+    await testGuestListConversions(browser)
+  } finally {
+    await browser.close()
+    browser = undefined
+    await rm(listProfile, { recursive: true, force: true })
+  }
 
-  browser = await browserType.launchPersistentContext(profile, {
-    headless: true,
-  })
+  browser = await browserType.launchPersistentContext(
+    profile,
+    browserLaunchOptions(),
+  )
   const first = browser.pages()[0] ?? (await browser.newPage())
   await first.addInitScript(() => {
     if (!navigator.storage)
@@ -908,9 +1381,10 @@ try {
   )
   await browser.close()
 
-  browser = await browserType.launchPersistentContext(profile, {
-    headless: true,
-  })
+  browser = await browserType.launchPersistentContext(
+    profile,
+    browserLaunchOptions(),
+  )
   await browser.setOffline(true)
   const second = browser.pages()[0] ?? (await browser.newPage())
   await second.goto(createdUrl)
@@ -1301,7 +1775,8 @@ try {
   await verifyRefresh(
     second,
     refresh,
-    async () => (await readStoredEntry(second, interruptedEntryId)) !== undefined,
+    async () =>
+      (await readStoredEntry(second, interruptedEntryId)) !== undefined,
     'Interrupted journal retry did not persist its entry',
   )
   const retriedEntry = await second.evaluate(

@@ -2,9 +2,13 @@
 
 Registration forms, password confirmation (12–128 characters), neutral responses, recovery callbacks, PKCE OAuth, exact redirect origins and Turnstile integration are implemented. These code paths are not proof of hosted email delivery or Google login.
 
-Public registration stays disabled. Google UI activation is independently gated by `VITE_ENABLE_GOOGLE_AUTH=false`; an unconfigured provider cannot present a working-looking button. Never place Google, SMTP or Turnstile secrets in frontend variables.
+## Current evidence — December 18, 2026
 
-## Next development setup (approval required)
+The production Netlify context sets `VITE_ALLOW_SIGNUP=true`; this only exposes the frontend flow when the Supabase client and public Turnstile site key are configured. The static pages had stale “registration closed” copy, which is being replaced with a link to the live account screen. The current overnight check did not have authorized access to the provider dashboards and did not submit a live signup or send email.
+
+The December 11 release record reports that the production Supabase signup switch was enabled, email confirmation was required, Google and email providers were enabled, Turnstile was enabled, custom SMTP was configured, and the signup/sign-in limit was 30 requests per 5 minutes per IP. Treat that as dated recorded evidence, not a fresh settings read or a successful signup/mail-delivery result. See [FINAL_WEB_1_0_REPORT.md](FINAL_WEB_1_0_REPORT.md).
+
+## Historical development setup checklist — October 2026
 
 1. Create/select a Google Auth Platform application, External / Testing, with only approved testers. Create a Web application client. Add `http://localhost:5173` as a JavaScript origin and the callback displayed by **deardaily-dev → Authentication → Google** as its redirect URI. This is Supabase's callback, not the localhost application callback.
 2. Enter its client ID and secret directly in Supabase's Google provider settings. Keep email confirmation on and public signup off. Do not disable nonce or email verification checks. Existing password accounts must remain usable; test identity linking rather than assuming matching email addresses imply the intended account.
@@ -13,9 +17,9 @@ Public registration stays disabled. Google UI activation is independently gated 
 5. Test real verification and recovery delivery, expired/reused links, password reset, duplicate-account neutral responses, Google and password account interactions, session expiration and new-account ownership isolation using synthetic data.
 6. Review moderation, privacy/terms, deletion workflow, quotas and recovery/backup readiness. Request separate approval to open hosted signup and the frontend flag, and separate approval for deployment.
 
-## Current blockers
+## Current verification gaps
 
-No verified Google OAuth client setup, real Google consent/callback test, SMTP delivery/recovery test or hosted CAPTCHA configuration is recorded for this release. No hosted authentication settings were changed by this work. Signup is not launch-ready.
+The source and production UI configuration expose registration, but this overnight review did not re-read hosted provider settings or submit a live account. It therefore does not establish provider acceptance, confirmation-mail arrival, callback completion, fresh login, Google onboarding, or recovery delivery. The December 11 report records previous owner/provider evidence; recheck only if the owner needs current delivery proof. No hosted authentication settings were changed by this work.
 
 ## Official setup references
 

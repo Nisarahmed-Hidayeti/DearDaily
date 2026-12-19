@@ -31,8 +31,10 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { Modal } from '../../components/Shared'
 import { useJournalEntry } from './useJournalEntry'
-import { draftOf, entryTitle } from './journalApi'
+import { draftFingerprint, draftOf, entryTitle } from './journalApi'
+import type { DeviceDraft } from './localDrafts'
 import { JournalTitle } from './JournalTitle'
+import { JournalPrompt } from './JournalPrompt'
 import '../rich-editor/write-experience.css'
 import { richEditorEnabled } from '../rich-editor/config'
 const RichWriter = lazy(() =>
@@ -46,7 +48,7 @@ import {
   type WritingDocument,
 } from '../rich-editor/document'
 import {
-  deleteDeviceDraft,
+  deleteDeviceDraftIfUnchanged,
   deviceTransferId,
   getDeviceDraft,
 } from './localDrafts'
@@ -93,24 +95,47 @@ function EntryForm({
   const location = useLocation()
   const state = useJournalEntry(existingId, newId, deviceDraftId !== undefined)
   const { draft, setDraft, ready, busy, error, dirty, row, published } = state
-  const importedDeviceDraft = useRef<string | null>(null)
+  const importedDeviceDraft = useRef<DeviceDraft | null>(null)
+  const [retainedDeviceCopy, setRetainedDeviceCopy] = useState(false)
   useEffect(() => {
     if (
       !ready ||
       existingId ||
       !deviceDraftId ||
-      importedDeviceDraft.current === deviceDraftId
+      importedDeviceDraft.current?.id === deviceDraftId
     )
       return
     const localDraft = getDeviceDraft(deviceDraftId)
     if (!localDraft) return
     setDraft(draftOf(localDraft))
-    importedDeviceDraft.current = deviceDraftId
+    importedDeviceDraft.current = localDraft
   }, [ready, existingId, deviceDraftId, setDraft])
   useEffect(() => {
-    if (!row || !importedDeviceDraft.current) return
-    deleteDeviceDraft(importedDeviceDraft.current)
-    importedDeviceDraft.current = null
+    const imported = importedDeviceDraft.current
+    if (!row || !imported || row.id !== imported.id) return
+    const expectedCloudCopy = {
+      ...draftOf(imported),
+      title: entryTitle(imported.title, imported.entry_date),
+    }
+    if (
+      draftFingerprint(draftOf(row)) !== draftFingerprint(expectedCloudCopy)
+    ) {
+      setRetainedDeviceCopy(true)
+      return
+    }
+    let active = true
+    void deleteDeviceDraftIfUnchanged(imported.id, imported).then((deleted) => {
+      if (!active) return
+      if (deleted) {
+        importedDeviceDraft.current = null
+        setRetainedDeviceCopy(false)
+      } else {
+        setRetainedDeviceCopy(true)
+      }
+    })
+    return () => {
+      active = false
+    }
   }, [row])
   useSuppressSavePage()
   const { appearance } = useAppearance()
@@ -337,6 +362,7 @@ function EntryForm({
           Journal <span>/</span> <span>Private page</span>
         </Link>
       </header>
+      <JournalPrompt />
       {!online && dirty && (
         <p className="draft-notice" role="status">
           {state.savedLocally
@@ -385,6 +411,13 @@ function EntryForm({
             </button>
           ) : null}
         </div>
+      )}
+      {retainedDeviceCopy && (
+        <p className="draft-notice" role="status">
+          The cloud copy is saved. The guest copy remains in this browser’s
+          device journal because it changed during transfer or could not be
+          safely removed. Review both copies before deleting either one.
+        </p>
       )}
       <div className="editor-layout">
         <section className="writing-paper">

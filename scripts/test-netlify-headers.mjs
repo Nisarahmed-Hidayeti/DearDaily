@@ -47,6 +47,11 @@ assert.match(
 )
 assert.match(
   config,
+  /from\s*=\s*"\/app-shell\.html"[\s\S]*?to\s*=\s*"\/404\.html"[\s\S]*?status\s*=\s*404[\s\S]*?force\s*=\s*true/,
+  'Missing SPA records must use the forced HTTP 404 sentinel',
+)
+assert.match(
+  config,
   /\[build\.environment\][\s\S]*?VITE_ALLOW_SIGNUP\s*=\s*"false"/,
   'Non-production Netlify builds must keep registration closed',
 )

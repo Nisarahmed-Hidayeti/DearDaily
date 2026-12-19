@@ -1,14 +1,20 @@
-# Current activation — December 5, 2026
+# Registration launch gate
+
+## Current registration note — December 18, 2026
+
+The December 5 closure status below is historical and is superseded by the owner's December 11 authorization recorded in [FINAL_WEB_1_0_REPORT.md](FINAL_WEB_1_0_REPORT.md). The production Netlify signup flag remains `true`; the static pages now direct visitors to the live sign-up screen for current availability. This checkout did not re-read hosted Auth settings, submit a live registration, or send email. Do not use this document's December 5 “CLOSED” wording as today's provider state.
+
+## Historical activation checkpoint — December 5, 2026
 
 The [Web 1.0 investigation](FINAL_WEB_1_0_REPORT.md) records the December 6 release decision and current acceptance gaps. Earlier checkpoints below retain their original scope.
 
-**Public registration is CLOSED. Do not enable it until the critical launch gates below have current evidence.** Older checkpoints in this file record historical verification and do not override this status.
+**Historical December 5 decision:** Public registration was closed at that checkpoint. This status was superseded by the December 11 owner authorization described above.
 
 The production migration reconciliation completed on December 5. The guarded script repaired history for 28 migrations whose effects matched the deployed schema, applied only the two pending migrations from PRs #139 and #155, and reported `MIGRATIONS_PASS: 30 tracked`. An independent read-only SQL Editor query confirmed 30 production ledger records. The ownership-scoped repair reported `owned=26 attributed=26 anonymous=0` for @ahmedhidayeti; the live public profile showed 26 stories with visible byline links. These facts do not verify repeated profile hide/show behavior, which remains a hosted disposable-account test.
 
 The encrypted database/Auth and media backups passed isolated Supabase PostgreSQL 17.11 restoration and cross-archive checks. The snapshots are 46 seconds apart, are not atomic, and omit original per-object ownership. They predate two disposable QA accounts and synthetic content. Preserve both archives and obtain an updated checkpoint before any further high-risk production migration.
 
-**Registration readiness: NO-GO.** Use this checklist for the current release decision.
+**December 5 registration readiness: NO-GO.** This was the release recommendation at that checkpoint.
 
 **Hosted QA evidence (December 5):** Two admin-confirmed disposable accounts were created while public registration stayed closed. Each saved and reopened its own synthetic private entry; the other account's Journal was empty, and direct visits to the other entry's editor URL returned a generic load failure without exposing content. This is browser-route isolation, not yet direct B-versus-A API read/write/delete authorization coverage. Account A's synthetic entry was explicitly published with attribution. A separate signed-out browser session found it in Explore and opened its public page with the approved byline and synthetic body. Hosted audio playback and revocation passed as detailed below, and the synthetic public story was unpublished. QA B completed a browser password recovery, fresh-password login and private Journal reload. Its ZIP contained only its own synthetic entry; QA A's exact entry was absent. QA B's deletion request was recorded and showed “Awaiting owner review.” Permanent Auth/account fulfillment remains pending.
 

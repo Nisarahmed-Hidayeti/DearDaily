@@ -19,6 +19,7 @@ export default defineConfig(({ mode }) => ({
         const appShell = homepage
           .replace(/<!-- homepage-preview -->[\s\S]*?<!-- \/homepage-preview -->/, '')
           .replace(/<!-- homepage-canonical --><link [^>]+>/, '')
+          .replace(/<title>[^<]*<\/title>/, '<title>Your private space | DearDaily</title>')
         await writeFile('dist/app-shell.html', appShell)
         await writeFile('dist/private-app-shell.html', appShell)
         if (loadEnv(mode, process.cwd()).VITE_ENABLE_OFFLINE_JOURNAL === 'true')
@@ -67,6 +68,9 @@ async function buildOfflineShell(index: string) {
   const thumbnails = (await readdir('dist/covers')).filter((name) =>
     name.endsWith('-thumb.jpg'),
   )
+  const fonts = (await readdir('dist/fonts')).filter((name) =>
+    name.endsWith('.woff2'),
+  )
   const manifest = [
     '/offline-app.html',
     '/offline.html',
@@ -78,6 +82,7 @@ async function buildOfflineShell(index: string) {
     '/favicon.svg',
     '/favicon.ico',
     ...assets.sort().map((name) => '/assets/' + name),
+    ...fonts.sort().map((name) => '/fonts/' + name),
     ...thumbnails.sort().map((name) => '/covers/' + name),
   ]
   const integrity = Object.fromEntries(

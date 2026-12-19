@@ -142,6 +142,11 @@ export function PageAppearance({
             onClose={() => setOpen(false)}
           >
             <div className="page-style-body">
+              <p className="cover-upload-hint">
+                The gallery contains shared DearDaily cover images. Uploaded
+                covers stay private to your account.
+                {!onUpload && ' Private cover uploads are not enabled here.'}
+              </p>
               <div className="cover-upload-field">
                 <label className="cover-upload">
                   Upload cover

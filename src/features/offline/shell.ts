@@ -31,9 +31,27 @@ async function activeServiceWorkerRegistration() {
   const current = await registeredForCurrentPage()
   if (current) return current
 
+  // Quota eviction and browser cleanup can leave a root registration with no
+  // active worker. Re-registering the app shell asks the browser to install it
+  // again before we wait for readiness.
+  const reRegistered = await navigator.serviceWorker
+    .register('/sw.js', { scope: '/' })
+    .catch(() => undefined)
+  if (reRegistered?.active) return reRegistered
+
   let timeout: number | undefined
   const ready = await Promise.race([
-    navigator.serviceWorker.ready.catch(() => undefined),
+    (async () => {
+      // A registration can still be installing when `ready` has already
+      // resolved without an active worker. Retry the root registration before
+      // trusting that stale readiness result; keep the entire retry bounded.
+      const workers = navigator.serviceWorker
+      const registration = await workers
+        .register('/sw.js', { scope: '/' })
+        .catch(() => undefined)
+      if (registration?.active) return registration
+      return workers.ready.catch(() => undefined)
+    })(),
     new Promise<undefined>((resolve) => {
       timeout = window.setTimeout(() => resolve(undefined), 8_000)
     }),

@@ -8,7 +8,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
@@ -40,8 +40,23 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: node scripts/check-release-pages.mjs
+      - run: npm run seo:check
+      - run: node scripts/check-pwa.mjs
       - run: node scripts/test-service-worker.mjs
       - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Verify page readiness across routes and viewports
+        id: release_matrix
+        run: npm run test:release-matrix
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.release_matrix.outcome != 'skipped'
+        with:
+          name: deardaily-release-route-matrix
+          path: |
+            /tmp/deardaily-release-matrix.jsonl
+            /tmp/deardaily-release-*.png
+          if-no-files-found: ignore
+          retention-days: 30
       - run: npm run test:offline-browser
       - run: DEARDAILY_TEST_BROWSER=firefox npm run test:offline-browser
       - run: DEARDAILY_TEST_BROWSER=webkit npm run test:offline-browser

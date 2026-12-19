@@ -34,6 +34,8 @@ export function BlockControls({
   const [insertIndex, setInsertIndex] = useState(0)
   const [convert, setConvert] = useState(false)
   const insertTrigger = useRef<HTMLButtonElement | null>(null)
+  const insertSelection = useRef(editor.state.selection.getBookmark())
+  const pointerSelectionCaptured = useRef(false)
   const actionMenu = useRef<HTMLDivElement>(null)
   const actionAnchor = useRef({ left: 0, right: 0, top: 0, bottom: 0 })
   const [top, setTop] = useState(0)
@@ -208,8 +210,15 @@ export function BlockControls({
           aria-label="Insert block"
           aria-haspopup="listbox"
           aria-expanded={insertOpen}
-          onPointerDown={(event) => event.preventDefault()}
+          onPointerDown={(event) => {
+            insertSelection.current = editor.state.selection.getBookmark()
+            pointerSelectionCaptured.current = true
+            event.preventDefault()
+          }}
           onClick={(event) => {
+            if (!pointerSelectionCaptured.current)
+              insertSelection.current = editor.state.selection.getBookmark()
+            pointerSelectionCaptured.current = false
             insertTrigger.current = event.currentTarget
             setInsertPosition(
               menuPosition(event.currentTarget.getBoundingClientRect(), 276),
@@ -230,6 +239,12 @@ export function BlockControls({
           focusActive
           onChoose={(id) => {
             setInsertOpen(false)
+            const state = editor.state
+            editor.view.dispatch(
+              state.tr.setSelection(
+                insertSelection.current.resolve(state.doc),
+              ),
+            )
             onInsert(id)
           }}
           onKey={(event) => {

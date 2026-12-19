@@ -1,5 +1,6 @@
 import { readSortPreference, saveSortPreference } from '../../lib/sortPreference'
 import { usePublicMetadata } from '../../app/usePublicMetadata'
+import { navigateToNotFound } from '../../app/navigateToNotFound'
 import { VoiceNotes } from '../audio/VoiceNotes'
 import { voiceNotesEnabled } from '../audio/audio'
 import { entryIcon } from '../rich-editor/emojis'
@@ -749,6 +750,7 @@ export function PublishedStory() {
   const viewerId = session?.user.id
   const [story, setStory] = useState<CommunityStory | null>(null)
   const [status, setStatus] = useState('loading')
+  const [resolvedId, setResolvedId] = useState<string | null>(null)
   const [related, setRelated] = useState<CommunityStory[]>([])
   useEffect(() => {
     if (!client || !id) return
@@ -763,6 +765,7 @@ export function PublishedStory() {
         if (!active) return
         const current: CommunityStory | null = rows[0] ?? null
         setStory(current)
+        setResolvedId(id)
         setStatus('ready')
         const author = current?.public_username ?? undefined
         if (!communityEnabled || !author) {
@@ -807,6 +810,10 @@ export function PublishedStory() {
       document.removeEventListener('visibilitychange', load)
     }
   }, [client, id, viewerId])
+  useEffect(() => {
+    if (id && resolvedId === id && status === 'ready' && !story)
+      navigateToNotFound()
+  }, [id, resolvedId, status, story])
   const published = status === 'ready' && story?.id === id ? story : null
   const publishedId = published?.id
   useEffect(() => {

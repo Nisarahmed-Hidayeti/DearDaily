@@ -1,5 +1,7 @@
 # DearDaily roadmap
 
+The Phase 2 and development milestone paragraphs below are checkpoint history, not current production status. DearDaily v1.0.0 was released on December 11, 2026; registration and current launch evidence are recorded in [FINAL_WEB_1_0_REPORT.md](FINAL_WEB_1_0_REPORT.md) and [REGISTRATION_READINESS.md](REGISTRATION_READINESS.md).
+
 1. **Frontend foundation (complete):** responsive landing, demonstration dashboard, temporary editor, sample public stories and detail routes, design tokens, accessibility foundations, tests and documentation.
 2. **Identity and private storage:** integrate Supabase Auth, account lifecycle, protected storage and PostgreSQL policies. Test Row Level Security with multiple identities, anonymous access, and adversarial requests before storing private content. Never trust a frontend visibility flag as authorization.
 3. **Persistent journaling:** durable drafts and entries, edit/delete, synchronization, meaningful save states, recovery and conflict handling. Add a deliberate migration path from temporary prototype behavior.

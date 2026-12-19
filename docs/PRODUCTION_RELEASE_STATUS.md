@@ -2,6 +2,10 @@
 
 The [Web 1.0 investigation](FINAL_WEB_1_0_REPORT.md) records the December 6 release decision and current acceptance gaps. Earlier checkpoints below retain their original scope.
 
+## Registration and web route recheck — December 18, 2026
+
+The December 11 owner authorization to open registration supersedes the December 5 “public registration remains closed” checkpoint below; see [FINAL_WEB_1_0_REPORT.md](FINAL_WEB_1_0_REPORT.md) and [REGISTRATION_READINESS.md](REGISTRATION_READINESS.md). An unauthenticated production GET sweep found the private app routes return the static shell with `X-Robots-Tag: noindex, nofollow`; `/auth/*` also returns `Cache-Control: no-store`. Unknown top-level paths return 404, while missing profile/story paths return the generic app shell with HTTP 200. `/.well-known/security.txt` currently returns 404. No account actions, writes, mail, or provider setting changes were made.
+
 ## Recovery
 
 The project's last recorded backup inspection found no managed backups on its Free plan. Supabase recommends regular off-site logical exports for Free projects. Supabase database backups include Storage metadata, while the actual files require a separate copy. See [database backups](https://supabase.com/docs/guides/platform/backups) and [Storage downloads](https://supabase.com/docs/guides/storage/management/download-objects).

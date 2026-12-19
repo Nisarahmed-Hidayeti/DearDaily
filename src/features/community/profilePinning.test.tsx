@@ -2,6 +2,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { it, expect, vi } from 'vitest'
 import PublicProfile from './PublicProfile'
+import { navigateToNotFound } from '../../app/navigateToNotFound'
 
 const auth = vi.hoisted(() => ({ useAuth: vi.fn(), storyPage: vi.fn() }))
 vi.mock('../auth/AuthProvider', () => ({ useAuth: auth.useAuth }))
@@ -15,6 +16,7 @@ vi.mock('./communityApi', async (original) => ({
   communityEnabled: true,
   storyPage: auth.storyPage,
 }))
+vi.mock('../../app/navigateToNotFound', () => ({ navigateToNotFound: vi.fn() }))
 
 const profile = {
   username: 'writer_test',
@@ -109,4 +111,28 @@ it('shows a read-only pin to signed-in visitors', async () => {
   expect(rpc.mock.calls.map(([action]) => action)).toEqual([
     'my_public_profile',
   ])
+})
+
+it('routes a confirmed missing public profile through the server 404', async () => {
+  const query = {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    maybeSingle: async () => ({ data: null, error: null }),
+  }
+  auth.useAuth.mockReturnValue({
+    client: { from: () => query, rpc: vi.fn() },
+    session: null,
+  })
+  auth.storyPage.mockResolvedValue({ stories: [], count: 0, more: false })
+  render(
+    <MemoryRouter initialEntries={['/u/missing_synthetic_writer']}>
+      <Routes>
+        <Route path="/u/:username" element={<PublicProfile />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  await screen.findByRole('heading', {
+    name: 'This public profile is not available.',
+  })
+  await vi.waitFor(() => expect(navigateToNotFound).toHaveBeenCalledOnce())
 })

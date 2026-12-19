@@ -20,7 +20,7 @@ import { writingExtensions } from './extensions'
 import { LoadingState } from '../../components/Shared'
 import { useEffect, useState, useRef } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { NodeSelection } from '@tiptap/pm/state'
+import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { safeWritingLink, validateDocument } from './document'
 import type { WritingDocument } from './document'
@@ -122,7 +122,7 @@ function ValidatedRichWriter({
         (insertionAt === undefined ? range : undefined) ??
         (block.node.type.name === 'paragraph' && !block.node.content.size
           ? { from: block.from, to: block.from + block.node.nodeSize }
-          : insertionAt ?? block.from + block.node.nodeSize)
+          : (insertionAt ?? block.from + block.node.nodeSize))
       current.commands.insertContentAt(position, {
         type: 'journalVoice',
         attrs: { noteId: null },
@@ -140,12 +140,76 @@ function ValidatedRichWriter({
       const after = block.from + block.node.nodeSize
       pendingPhoto.current =
         insertionAt === undefined
-          ? range ?? { from: after, to: after }
+          ? (range ?? { from: after, to: after })
           : block.node.type.name === 'paragraph' && !block.node.content.size
             ? { from: block.from, to: after }
             : { from: insertionAt, to: insertionAt }
       fileInput.current?.click()
       return
+    }
+    if (insertionAt !== undefined && id !== 'divider') {
+      current.view.focus()
+      const activeBlock = currentBlock(current)
+      if (
+        ['paragraph', 'heading', 'codeBlock'].includes(
+          activeBlock.node.type.name,
+        )
+      ) {
+        const { state } = current
+        const selection = state.selection
+        const originalOffset = (position: number) =>
+          Math.max(
+            0,
+            Math.min(
+              activeBlock.node.content.size,
+              position - activeBlock.from - 1,
+            ),
+          )
+        const anchorOffset = originalOffset(selection.anchor)
+        const headOffset = originalOffset(selection.head)
+        if (id === 'bullet' || id === 'numbered' || id === 'todo') {
+          const schema = state.schema
+          const paragraph = schema.nodes.paragraph.create(
+            null,
+            activeBlock.node.content,
+          )
+          const item =
+            id === 'todo'
+              ? schema.nodes.taskItem.create({ checked: false }, paragraph)
+              : schema.nodes.listItem.create(null, paragraph)
+          const list =
+            id === 'bullet'
+              ? schema.nodes.bulletList.create(null, item)
+              : id === 'numbered'
+                ? schema.nodes.orderedList.create(null, item)
+                : schema.nodes.taskList.create(null, item)
+          const tr = state.tr.replaceWith(
+            activeBlock.from,
+            activeBlock.from + activeBlock.node.nodeSize,
+            list,
+          )
+          const position = (offset: number) =>
+            Math.max(
+              activeBlock.from + 3,
+              Math.min(
+                activeBlock.from + list.nodeSize - 3,
+                activeBlock.from + 3 + offset,
+              ),
+            )
+          current.view.dispatch(
+            tr.setSelection(
+              TextSelection.create(
+                tr.doc,
+                position(anchorOffset),
+                position(headOffset),
+              ),
+            ),
+          )
+          return
+        }
+        applyBlock(current, id)
+        return
+      }
     }
     if (insertionAt === undefined) {
       applyBlock(current, id, range ?? undefined)
@@ -163,9 +227,15 @@ function ValidatedRichWriter({
         : id === 'h1' || id === 'h2' || id === 'h3'
           ? { type: 'heading', attrs: { level: Number(id[1]) } }
           : id === 'bullet'
-            ? { type: 'bulletList', content: [paragraph] }
+            ? {
+                type: 'bulletList',
+                content: [{ type: 'listItem', content: [paragraph] }],
+              }
             : id === 'numbered'
-              ? { type: 'orderedList', content: [paragraph] }
+              ? {
+                  type: 'orderedList',
+                  content: [{ type: 'listItem', content: [paragraph] }],
+                }
               : id === 'todo'
                 ? {
                     type: 'taskList',
@@ -183,6 +253,8 @@ function ValidatedRichWriter({
                     ? { type: 'horizontalRule' }
                     : { type: 'codeBlock' }
     current.commands.insertContentAt({ from, to }, content)
+    if (id === 'bullet' || id === 'numbered')
+      current.commands.setTextSelection(from + 3)
     current.commands.focus()
   }
   const [importText, setImportText] = useState<string | null>(null)
@@ -198,10 +270,6 @@ function ValidatedRichWriter({
         'aria-label': 'Journal body',
         'aria-multiline': 'true',
         spellcheck: 'true',
-        'aria-autocomplete': 'list',
-        'aria-controls': 'writing-block-commands',
-        'aria-expanded': slash ? 'true' : 'false',
-        'aria-activedescendant': slash ? `block-command-${slash.index}` : '',
       },
       handlePaste: (_view, event) => {
         const photo = event.clipboardData?.files?.[0]
@@ -284,11 +352,16 @@ function ValidatedRichWriter({
           if (!current || (!isCut && !current.state.selection.empty))
             return false
           const active = currentBlock(current)
-          const text = active.node.textBetween(0, active.node.content.size, '\n')
+          const text = active.node.textBetween(
+            0,
+            active.node.content.size,
+            '\n',
+          )
           if (!text || !navigator.clipboard?.writeText) return false
           event.preventDefault()
-          void navigator.clipboard
-            .writeText(text)
+          const write = navigator.clipboard.writeText
+          void write
+            .call(navigator.clipboard, text)
             .then(() => {
               if (!isCut || current.isDestroyed) return
               const stillActive = currentBlock(current)
@@ -299,7 +372,9 @@ function ValidatedRichWriter({
                 editBlock(current, 'delete')
             })
             .catch(() =>
-              setError('Clipboard access is unavailable. Allow clipboard access and try again.'),
+              setError(
+                'Clipboard access is unavailable. Allow clipboard access and try again.',
+              ),
             )
           return true
         }
@@ -338,6 +413,25 @@ function ValidatedRichWriter({
       editorRef.current = null
     }
   }, [editor])
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    const surface = editor.view.dom
+    const activeChoice = slash ? filtered(slash.query)[slash.index] : undefined
+    if (slash) {
+      surface.setAttribute('aria-autocomplete', 'list')
+      surface.setAttribute('aria-controls', 'writing-block-commands')
+      if (activeChoice)
+        surface.setAttribute(
+          'aria-activedescendant',
+          `block-command-${slash.index}`,
+        )
+      else surface.removeAttribute('aria-activedescendant')
+    } else {
+      surface.removeAttribute('aria-autocomplete')
+      surface.removeAttribute('aria-controls')
+      surface.removeAttribute('aria-activedescendant')
+    }
+  }, [editor, slash])
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.setEditable(!disabled, false)
   }, [editor, disabled])

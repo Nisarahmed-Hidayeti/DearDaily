@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DemoEditor from './DemoEditor'
 import { listDeviceDrafts } from './localDrafts'
 import { availableMoods, journalCategories } from './entryMetadata'
@@ -78,7 +78,23 @@ describe('device-only writing experience', () => {
     })
   })
 
-  it('checkpoints a guest entry when the browser closes before the save timer', () => {
+  it('shows a carried reflection prompt separately from blank journal content', async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          '/app/write?prompt=What%20felt%20quietly%20good%20today%3F',
+        ]}
+      >
+        <DemoEditor />
+      </MemoryRouter>,
+    )
+    expect(
+      await screen.findByRole('complementary', { name: 'Reflection prompt' }),
+    ).toHaveTextContent('What felt quietly good today?')
+    expect(screen.getByLabelText('Journal body')).toHaveValue('')
+  })
+
+  it('checkpoints a guest entry when the browser closes before the save timer', async () => {
     render(
       <MemoryRouter>
         <DemoEditor />
@@ -88,9 +104,47 @@ describe('device-only writing experience', () => {
       target: { value: 'Synthetic page before close' },
     })
     fireEvent(window, new Event('pagehide'))
-    expect(listDeviceDrafts()[0]).toMatchObject({
-      body: 'Synthetic page before close',
-      status: 'saved',
+    await waitFor(() => {
+      expect(listDeviceDrafts()[0]).toMatchObject({
+        body: 'Synthetic page before close',
+        status: 'saved',
+      })
     })
+  })
+
+  it('keeps unsafe browser data unchanged and offers explicit recovery exports', async () => {
+    const raw = '{"version":2,"drafts":[{"body":"Future data"}]}'
+    localStorage.setItem('deardaily.device-drafts.v1', raw)
+    const user = userEvent.setup()
+    const createObjectURL = vi.fn(() => 'blob:recovery-fixture')
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: createObjectURL,
+    })
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/app/write/22000000-0000-4000-8000-000000000001']}>
+        <DemoEditor />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'could not safely update its saved drafts',
+    )
+    await user.type(screen.getByLabelText('Journal body'), 'Unsaved fixture')
+    await user.click(
+      screen.getByRole('button', { name: 'Export current writing' }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Export original browser storage' }),
+    )
+
+    expect(click).toHaveBeenCalledTimes(2)
+    expect(localStorage.getItem('deardaily.device-drafts.v1')).toBe(raw)
+    unmount()
+    click.mockRestore()
+    Reflect.deleteProperty(URL, 'createObjectURL')
   })
 })

@@ -157,6 +157,19 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
     ).toBeDisabled()
     expect(mock.auth.signUp).not.toHaveBeenCalled()
   })
+  it('keeps signup closed when the build flag is open but the Turnstile site key is missing', async () => {
+    flags.allowSignup = true
+    flags.captchaSiteKey = null
+    const mock = form('sign-up')
+    await waitFor(() => expect(mock.auth.getSession).toHaveBeenCalled())
+    expect(
+      screen.getByRole('button', { name: 'Create account' }),
+    ).toBeDisabled()
+    expect(
+      screen.getByText(/Registration is currently closed/),
+    ).toBeVisible()
+    expect(mock.auth.signUp).not.toHaveBeenCalled()
+  })
   it('does not advertise closed registration from the sign-in page', async () => {
     form('sign-in')
     await waitFor(() =>

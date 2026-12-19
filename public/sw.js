@@ -119,6 +119,7 @@ self.addEventListener('fetch', (event) => {
   if (url.search || request.headers.has('authorization')) return
   const shellAsset =
     url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/fonts/') ||
     (url.pathname.startsWith('/covers/') && /-thumb\.jpg$/.test(url.pathname))
   if (shellRelease && shellAsset) {
     event.respondWith(

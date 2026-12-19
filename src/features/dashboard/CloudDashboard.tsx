@@ -17,10 +17,12 @@ import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import {
   entryTitle,
+  readMostRecentlyUpdatedEntry,
   readJournalOverview,
   readJournalPage,
 } from '../journal/journalApi'
 import type { EntrySummary, JournalCursor } from '../journal/journalApi'
+import type { HomeMemory } from './HomeSanctuary'
 import { journalStats } from '../journal/journalStats'
 import {
   deviceDraftsChangedEvent,
@@ -56,7 +58,7 @@ export default function CloudDashboard({
     ),
   )
   const [shuffleSeed] = useState(() => crypto.randomUUID())
-  const [homeRows, setHomeRows] = useState<EntrySummary[]>([])
+  const [homeRows, setHomeRows] = useState<HomeMemory[]>([])
   const [cursors, setCursors] = useState<(JournalCursor | null)[]>([null])
   const [nextCursor, setNextCursor] = useState<JournalCursor | null>(null)
   const page = cursors.length - 1
@@ -166,15 +168,9 @@ export default function CloudDashboard({
   useEffect(() => {
     if (!client || !session || library) return
     let active = true
-    void readJournalPage(client, {
-      search: '',
-      mood: null,
-      date: null,
-      order: 'newest',
-      after: null,
-    })
-      .then(({ rows }) => {
-        if (active) setHomeRows(rows)
+    void readMostRecentlyUpdatedEntry(client, session.user.id)
+      .then((entry) => {
+        if (active) setHomeRows(entry ? [entry] : [])
       })
       .catch(() => {})
     return () => {

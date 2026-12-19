@@ -257,6 +257,11 @@ export type EntrySummary = Pick<
   | 'cover_preset'
 > & { pinned_at?: string | null }
 
+export type RecentJournalEntry = Pick<
+  JournalEntry,
+  'id' | 'title' | 'body' | 'entry_date' | 'updated_at'
+>
+
 export type JournalCursor = Pick<
   EntrySummary,
   'id' | 'title' | 'entry_date' | 'pinned_at'
@@ -314,6 +319,24 @@ export async function readJournalPage(
         }
       : null
   return { rows, next }
+}
+
+/** Return the saved page most recently edited, even when its entry date is older. */
+export async function readMostRecentlyUpdatedEntry(
+  client: SupabaseClient,
+  userId: string,
+): Promise<RecentJournalEntry | null> {
+  const { data, error } = await client
+    .from('journal_entries')
+    .select('id,title,body,entry_date,updated_at')
+    .eq('user_id', userId)
+    .eq('status', 'saved')
+    .order('updated_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (error) throw new Error('Entries unavailable')
+  return (data as RecentJournalEntry | null) ?? null
 }
 
 export async function readJournalOverview(

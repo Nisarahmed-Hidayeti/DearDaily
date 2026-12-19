@@ -1,0 +1,5 @@
+Contact: https://github.com/Nisarahmed-Hidayeti/DearDaily/security/advisories/new
+Policy: https://github.com/Nisarahmed-Hidayeti/DearDaily/blob/main/SECURITY.md
+Canonical: https://deardaily.blog/.well-known/security.txt
+Preferred-Languages: en
+Expires: 2027-05-31T23:59:59.000Z

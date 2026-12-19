@@ -11,6 +11,8 @@ export default function WritingVisibilityControl({
   initial: PublicProfile
 }) {
   const { client } = useAuth()
+  const timeZone =
+    Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
   const [streak, setStreak] = useState(initial.public_streak != null),
     [calendar, setCalendar] = useState(!!rhythmActivity(initial.public_rhythm)),
     [live, setLive] = useState(!!initial.public_activity_live),
@@ -28,7 +30,7 @@ export default function WritingVisibilityControl({
       const result = await client.rpc('set_public_writing_visibility', {
         show_streak: next.streak,
         show_calendar: next.calendar,
-        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        zone: timeZone,
       })
       if (
         result.error ||
@@ -105,11 +107,15 @@ export default function WritingVisibilityControl({
           }}
         >
           <p>
-            {pending.calendar
-              ? 'Your writing days will appear on your public profile.'
-              : 'Your current day count will appear on your public profile.'}{' '}
-            This updates as you write. Journal text and moods stay private.
-            Turn sharing off anytime.
+            {pending.streak && pending.calendar
+              ? 'Your public profile will show your current consecutive-day writing streak and the dates you saved writing from 11 weeks before this Monday through today, grouped into Monday-to-Sunday weeks.'
+              : pending.calendar
+                ? 'Your public profile will show the dates you saved writing from 11 weeks before this Monday through today, grouped into Monday-to-Sunday weeks.'
+                : 'Your public profile will show your current streak of consecutive dates with a saved entry.'}{' '}
+            Dates follow your time zone ({timeZone}); a backdated saved entry
+            in that range is included. This updates as you write. Journal
+            entries, titles, moods and text stay private. You can turn off
+            either sharing choice at any time.
           </p>
           {error && <p role="alert">{error}</p>}
           <div className="row">

@@ -53,9 +53,9 @@ Competitor product positioning checked against their own websites: [Day One](htt
 
 ## Launch copy drafts (not published)
 
-**Short description:** DearDaily is a free online journal for writing in your browser and discovering stories their authors choose to share. Guest writing stays in the current browser profile; account registration is currently closed.
+**Short description:** DearDaily is a free online journal for writing in your browser and discovering stories their authors choose to share. Guest writing stays in the current browser profile; current account creation availability is shown on the sign-up screen.
 
-**Product Hunt / AlternativeTo / Indie Hackers:** DearDaily is a calm, browser-based journal for everyday writing. Start a guest journal without creating an account, explore original prompts, and read stories people have explicitly chosen to publish. Guest entries stay in the current browser profile, so export important writing before clearing browser data or changing profiles. Account registration is currently closed.
+**Product Hunt / AlternativeTo / Indie Hackers:** DearDaily is a calm, browser-based journal for everyday writing. Start a guest journal without creating an account, explore original prompts, and read stories people have explicitly chosen to publish. Guest entries stay in the current browser profile, so export important writing before clearing browser data or changing profiles. Current account creation availability is shown on the sign-up screen.
 
 **Show HN:** Show HN: DearDaily, a browser journal focused on low-friction writing. Guest entries are stored in the current browser profile; public stories are opt-in. I built it to make it easier to keep small moments without turning journaling into a productivity system. Feedback on the writing flow and privacy explanations is welcome.
 
