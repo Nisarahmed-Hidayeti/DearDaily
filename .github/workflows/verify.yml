@@ -40,6 +40,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: node scripts/check-release-pages.mjs
       - run: npm run seo:check
       - run: node scripts/check-pwa.mjs
       - run: node scripts/test-service-worker.mjs

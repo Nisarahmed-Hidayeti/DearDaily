@@ -1,4 +1,5 @@
 import type { Draft } from './journalApi'
+import { validateDocument } from '../rich-editor/document'
 import { isMediaId } from '../media/mediaApi'
 
 const STORAGE_KEY = 'deardaily.device-drafts.v1'
@@ -42,14 +43,26 @@ export type DeviceDraftSaveResult =
 function isDraftRecord(value: unknown): value is DeviceDraft {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const item = value as Record<string, unknown>
-  return (
+  const readable = (
     typeof item.id === 'string' &&
     item.id.length > 0 &&
     typeof item.updated_at === 'string' &&
     typeof item.title === 'string' &&
     typeof item.body === 'string' &&
-    typeof item.entry_date === 'string'
+    typeof item.entry_date === 'string' &&
+    typeof item.mood === 'string' &&
+    typeof item.category === 'string' &&
+    Array.isArray(item.tags) &&
+    item.tags.every((tag) => typeof tag === 'string')
   )
+  if (!readable) return false
+  try {
+    if (item.writing_document != null)
+      validateDocument(item.writing_document)
+    return true
+  } catch {
+    return false
+  }
 }
 
 function readStorage(): DeviceDraftStorageSnapshot {

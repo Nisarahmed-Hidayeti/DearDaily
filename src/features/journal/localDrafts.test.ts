@@ -176,6 +176,36 @@ describe('guest draft transfer', () => {
     expect(getDeviceDraftStorageSnapshot().status).toBe('corrupt')
   })
 
+  it('preserves the entire collection when a nested rich document is invalid', async () => {
+    const secondId = '22000000-0000-4000-8000-000000000004'
+    const bytes = JSON.stringify([
+      {
+        ...newDraft(),
+        id,
+        updated_at: '2026-12-18T00:00:00.000Z',
+        writing_document: {
+          version: 1,
+          content: { type: 'doc', content: [{ type: 'unsupported-block' }] },
+        },
+      },
+      {
+        ...newDraft(),
+        id: secondId,
+        updated_at: '2026-12-18T00:00:00.000Z',
+        body: 'Keep this neighboring entry',
+      },
+    ])
+    localStorage.setItem(storageKey, bytes)
+
+    expect(getDeviceDraftStorageSnapshot().status).toBe('partially-invalid')
+    expect(
+      await saveDeviceDraft({ ...newDraft(), body: 'New text' }, secondId),
+    ).toBe(false)
+    expect(await setDeviceDraftPin(secondId, true)).toBe(false)
+    expect(await deleteDeviceDraft(secondId)).toBe(false)
+    expect(localStorage.getItem(storageKey)).toBe(bytes)
+  })
+
   it('preserves an existing collection if a quota failure rejects a save', async () => {
     const bytes = JSON.stringify([
       {

@@ -1,4 +1,4 @@
-/* global process, console, window, document, HTMLInputElement, Buffer, URL, setTimeout, clearTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response, Event, MessageChannel, IDBObjectStore, DOMException */
+/* global process, console, window, Buffer, URL, setTimeout, clearTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response, Event, MessageChannel, IDBObjectStore, DOMException */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -604,6 +604,10 @@ async function testCoverUpload(mobile) {
     await page.goto(origin + '/app/write/' + coverFixtureEntryId)
     const writing = page.getByRole('textbox', { name: 'Journal body' })
     await writing.waitFor()
+    await eventually(
+      async () => (await writing.innerText()) === 'Keep synthetic writing',
+      'The cover fixture text did not load',
+    )
     assert.equal(await writing.innerText(), 'Keep synthetic writing')
     await page.getByRole('button', { name: /Cover & page icon/ }).click()
     const input = page.getByLabel('Upload cover', { exact: true })
@@ -648,10 +652,7 @@ async function testCoverUpload(mobile) {
     // The browser must emit a filechooser from a direct click/tap. Selecting
     // files below is automation, not a physical-device picker test.
     async function choose(files) {
-      await page.waitForFunction(() => {
-        const upload = document.querySelector('input[aria-describedby]')
-        return upload instanceof HTMLInputElement && !upload.disabled
-      })
+      await eventually(() => input.isEnabled(), 'Cover chooser stayed disabled')
       // Firefox headless does not surface its native picker as a Playwright
       // filechooser event for this visible file input. Keep Firefox coverage
       // on the actual input/change/upload path; other engines also verify the
@@ -751,6 +752,10 @@ async function testCoverUpload(mobile) {
     assert.equal(rows.get(coverFixtureEntryId).body, 'Keep synthetic writing')
     await page.reload()
     await writing.waitFor()
+    await eventually(
+      async () => (await writing.innerText()) === 'Keep synthetic writing',
+      'The cover fixture text did not load after reload',
+    )
     await page.getByText('Keep synthetic writing', { exact: true }).waitFor()
     assert.equal(await writing.innerText(), 'Keep synthetic writing')
     await page.locator('.editor-cover-action .writer-cover img').waitFor()

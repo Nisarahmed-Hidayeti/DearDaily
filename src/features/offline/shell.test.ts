@@ -186,4 +186,53 @@ describe('prepareOfflineShell', () => {
       expect.any(Array),
     )
   })
+
+  it('repairs an inactive registration even when ready already resolved without a worker', async () => {
+    let portMessage: ((event: MessageEvent) => void) | null = null
+    const channel = {
+      port1: {
+        close: vi.fn(),
+        set onmessage(handler: ((event: MessageEvent) => void) | null) {
+          portMessage = handler
+        },
+      },
+      port2: {
+        postMessage: (data: unknown) => {
+          queueMicrotask(() => portMessage?.({ data } as MessageEvent))
+        },
+      },
+    }
+    vi.stubGlobal(
+      'MessageChannel',
+      class {
+        constructor() {
+          return channel
+        }
+      },
+    )
+
+    const inactive = {
+      scope: window.location.origin + '/',
+      active: null,
+    } as unknown as ServiceWorkerRegistration
+    const postMessage = vi.fn((_message: string, ports: MessagePort[]) =>
+      ports[0].postMessage({ ready: true }),
+    )
+    const register = vi.fn().mockResolvedValue({
+      active: { postMessage },
+    })
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: vi.fn().mockResolvedValue(inactive),
+        getRegistrations: vi.fn().mockResolvedValue([inactive]),
+        ready: Promise.resolve(inactive),
+        register,
+      },
+    })
+
+    await expect(prepareOfflineShell()).resolves.toBeUndefined()
+    expect(register).toHaveBeenCalledWith('/sw.js', { scope: '/' })
+    expect(postMessage).toHaveBeenCalledTimes(1)
+  })
 })
