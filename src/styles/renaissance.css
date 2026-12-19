@@ -1773,13 +1773,7 @@
 }
 .explore .editorial-story-card[data-art='text'] {
   position: relative;
-  background:
-    radial-gradient(
-      circle at 100% 0%,
-      color-mix(in srgb, var(--accent) 15%, transparent),
-      transparent 40%
-    ),
-    linear-gradient(145deg, var(--surface), var(--elevated));
+  background: linear-gradient(145deg, var(--surface), var(--elevated));
 }
 .explore .editorial-story-card[data-art='text'] .story-content {
   position: relative;
@@ -1790,6 +1784,11 @@
   flex-direction: column;
   min-width: 0;
   padding: 16px 19px 18px;
+  background: radial-gradient(
+    circle at 100% 0%,
+    color-mix(in srgb, var(--accent) 15%, transparent),
+    transparent 40%
+  );
 }
 .explore .editorial-story-card h2 {
   margin: 0 0 11px;
