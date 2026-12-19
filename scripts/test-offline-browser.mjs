@@ -294,6 +294,49 @@ async function eventually(condition, message, limit = 25000) {
   throw new Error(message)
 }
 
+async function placeCaretAtTextOffset(editor, text, offset) {
+  assert.ok(offset >= 0 && offset <= text.length, 'caret offset is in the text')
+  assert.equal(await editor.innerText(), text, 'the plain-text paragraph is available')
+
+  // Focus can restore a browser-specific ProseMirror selection after autosave
+  // or route creation. Read that actual position, then move by the measured
+  // distance instead of relying on Home shortcuts, which differ across engines
+  // for wrapped contenteditables.
+  await editor.focus()
+  const initial = await editor.evaluate((root) => {
+    const selection = root.ownerDocument.getSelection()
+    if (!selection?.anchorNode || !root.contains(selection.anchorNode))
+      return { focused: false, collapsed: false, text: null, offset: -1 }
+    return {
+      focused: root.ownerDocument.activeElement === root,
+      collapsed: selection.isCollapsed,
+      text: selection.anchorNode.textContent,
+      offset: selection.anchorOffset,
+    }
+  })
+  assert.equal(initial.focused, true, 'the filled editor has focus')
+  assert.equal(initial.text, text, 'the caret is in the plain-text paragraph')
+  assert.equal(initial.collapsed, true, 'the editor has a caret, not a text selection')
+  const key = offset < initial.offset ? 'ArrowLeft' : 'ArrowRight'
+  const movement = Math.abs(offset - initial.offset)
+  for (let character = 0; character < movement; character += 1)
+    await editor.press(key)
+
+  const current = await editor.evaluate((root) => {
+    const selection = root.ownerDocument.getSelection()
+    if (!selection?.anchorNode || !root.contains(selection.anchorNode))
+      return { focused: false, text: null, offset: -1 }
+    return {
+      focused: root.ownerDocument.activeElement === root,
+      text: selection.anchorNode.textContent,
+      offset: selection.anchorOffset,
+    }
+  })
+  assert.equal(current.focused, true, 'the editor has focus at the requested text offset')
+  assert.equal(current.text, text, 'the caret is in the plain-text paragraph')
+  assert.equal(current.offset, offset, 'the caret is at the requested text offset')
+}
+
 async function testJournalTitleResize() {
   const titleBrowser = await browserType.launch(browserLaunchOptions())
   const widths = [320, 768, 1366]
@@ -905,14 +948,15 @@ async function testGuestDraftRecovery() {
     const first = guestBrowser.pages()[0] ?? (await guestBrowser.newPage())
     await first.goto(origin + '/app/write')
     const firstBody = first.getByLabel('Journal body')
-    await firstBody.fill('Initial synthetic guest draft')
+    const initialText = 'Initial synthetic guest draft'
+    await firstBody.fill(initialText)
     await first.waitForURL(/\/app\/write\/[0-9a-f-]{36}$/)
     const entryUrl = first.url()
     const entryId = entryUrl.split('/').at(-1)
     await first
       .getByText('Saved in this browser only.', { exact: true })
       .waitFor()
-    await firstBody.press('Control+End')
+    await placeCaretAtTextOffset(firstBody, initialText, initialText.length)
     await first.getByRole('button', { name: 'Insert block' }).click()
     await first.getByRole('option', { name: /Bullet list/ }).click()
     await firstBody.pressSequentially(' after the menu')
@@ -1049,9 +1093,7 @@ async function testGuestListConversions(context) {
       const insertion = source.indexOf('middle')
       await body.fill(source)
       await page.waitForURL(/\/app\/write\/[0-9a-f-]{36}(?:\?.*)?$/)
-      await body.press('Control+Home')
-      for (let character = 0; character < insertion; character += 1)
-        await body.press('ArrowRight')
+      await placeCaretAtTextOffset(body, source, insertion)
       const beforeMenu = await body.evaluate((element) => {
         const selection = window.getSelection()
         return {
