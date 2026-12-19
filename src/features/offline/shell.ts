@@ -41,7 +41,17 @@ async function activeServiceWorkerRegistration() {
 
   let timeout: number | undefined
   const ready = await Promise.race([
-    navigator.serviceWorker.ready.catch(() => undefined),
+    (async () => {
+      // A registration can still be installing when `ready` has already
+      // resolved without an active worker. Retry the root registration before
+      // trusting that stale readiness result; keep the entire retry bounded.
+      const workers = navigator.serviceWorker
+      const registration = await workers
+        .register('/sw.js', { scope: '/' })
+        .catch(() => undefined)
+      if (registration?.active) return registration
+      return workers.ready.catch(() => undefined)
+    })(),
     new Promise<undefined>((resolve) => {
       timeout = window.setTimeout(() => resolve(undefined), 8_000)
     }),

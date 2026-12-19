@@ -12,6 +12,7 @@ export function JournalTitle({
   onChange: (value: string) => void
 }) {
   const input = useRef<HTMLTextAreaElement>(null)
+  const resizeFrame = useRef<number | null>(null)
   const fit = useCallback(() => {
     const element = input.current
     if (!element) return
@@ -25,15 +26,27 @@ export function JournalTitle({
     const parent = element?.parentElement
     if (!element || !parent) return
 
-    let lastWidth = parent.getBoundingClientRect().width
+    let lastWidth: number | undefined
+    const scheduleFit = () => {
+      if (resizeFrame.current !== null) return
+      resizeFrame.current = window.requestAnimationFrame(() => {
+        resizeFrame.current = null
+        fit()
+      })
+    }
     const observer =
       typeof ResizeObserver === 'undefined'
         ? null
         : new ResizeObserver(([entry]) => {
             const width = entry?.contentRect.width
-            if (width === undefined || width === lastWidth) return
+            if (width === undefined) return
+            if (lastWidth === undefined) {
+              lastWidth = width
+              return
+            }
+            if (width === lastWidth) return
             lastWidth = width
-            fit()
+            scheduleFit()
           })
     observer?.observe(parent)
     const onResize = () => fit()
@@ -41,6 +54,10 @@ export function JournalTitle({
     window.visualViewport?.addEventListener('resize', onResize)
     return () => {
       observer?.disconnect()
+      if (resizeFrame.current !== null) {
+        window.cancelAnimationFrame(resizeFrame.current)
+        resizeFrame.current = null
+      }
       window.removeEventListener('resize', onResize)
       window.visualViewport?.removeEventListener('resize', onResize)
     }

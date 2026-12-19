@@ -117,6 +117,53 @@ describe('prepareOfflineShell', () => {
     )
   })
 
+  it('retries root registration when ready resolves to an inactive worker', async () => {
+    let portMessage: ((event: MessageEvent) => void) | null = null
+    const channel = {
+      port1: {
+        close: vi.fn(),
+        set onmessage(handler: ((event: MessageEvent) => void) | null) {
+          portMessage = handler
+        },
+      },
+      port2: {
+        postMessage: (data: unknown) => {
+          queueMicrotask(() => portMessage?.({ data } as MessageEvent))
+        },
+      },
+    }
+    vi.stubGlobal(
+      'MessageChannel',
+      class {
+        constructor() {
+          return channel
+        }
+      },
+    )
+    const inactive = { scope: window.location.origin + '/', active: null }
+    const postMessage = vi.fn((_message: string, ports: MessagePort[]) =>
+      ports[0].postMessage({ ready: true }),
+    )
+    const active = { scope: window.location.origin + '/', active: { postMessage } }
+    const register = vi
+      .fn()
+      .mockResolvedValueOnce(inactive)
+      .mockResolvedValueOnce(active)
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: vi.fn().mockResolvedValue(inactive),
+        getRegistrations: vi.fn().mockResolvedValue([inactive]),
+        ready: Promise.resolve(inactive),
+        register,
+      },
+    })
+
+    await expect(prepareOfflineShell()).resolves.toBeUndefined()
+    expect(register).toHaveBeenCalledTimes(2)
+    expect(postMessage).toHaveBeenCalledTimes(1)
+  })
+
   it('retains a bounded recovery error when no active registration appears', async () => {
     vi.useFakeTimers()
     const serviceWorker = {

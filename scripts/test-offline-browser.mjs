@@ -1,4 +1,4 @@
-/* global process, console, window, Buffer, URL, setTimeout, clearTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response, Event, MessageChannel, IDBObjectStore, DOMException */
+/* global process, console, window, document, requestAnimationFrame, Buffer, URL, setTimeout, clearTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response, Event, MessageChannel, IDBObjectStore, DOMException */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -292,6 +292,123 @@ async function eventually(condition, message, limit = 25000) {
     await new Promise((resolve) => setTimeout(resolve, 250))
   }
   throw new Error(message)
+}
+
+async function testJournalTitleResize() {
+  const titleBrowser = await browserType.launch(browserLaunchOptions())
+  const widths = [320, 768, 1366]
+  try {
+    for (let open = 1; open <= 21; open += 1) {
+      const context = await titleBrowser.newContext({
+        viewport: { width: widths[0], height: 900 },
+        reducedMotion: 'reduce',
+      })
+      const page = await context.newPage()
+      const failures = []
+      page.on('pageerror', (error) => failures.push(`pageerror: ${error.message}`))
+      page.on('console', (message) => {
+        if (
+          message.type() === 'error' ||
+          /ResizeObserver loop/i.test(message.text())
+        )
+          failures.push(`console: ${message.text()}`)
+      })
+      page.on('requestfailed', (request) => {
+        if (new URL(request.url()).origin === origin)
+          failures.push(`requestfailed: ${new URL(request.url()).pathname}`)
+      })
+      await page.route('**/*', (route) => {
+        const requestOrigin = new URL(route.request().url()).origin
+        return requestOrigin === origin || requestOrigin === backendOrigin
+          ? route.continue()
+          : route.abort('blockedbyclient')
+      })
+      try {
+        await page.goto(
+          `${origin}/app/write?title-resize=${engine}-${open}`,
+          { waitUntil: 'domcontentloaded' },
+        )
+        const title = page.getByLabel('Entry title', { exact: true })
+        const body = page.getByRole('textbox', {
+          name: 'Journal body',
+          exact: true,
+        })
+        await title.waitFor({ state: 'visible' })
+        await body.waitFor({ state: 'visible' })
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 900 })
+          await title.fill(
+            `A synthetic title that wraps at narrow widths ${'and stays readable '.repeat(5)}${open}`,
+          )
+          await page.waitForURL(/\/app\/write\/[0-9a-f-]{36}(?:\?.*)?$/)
+          await title.waitFor({ state: 'visible' })
+          let stable
+          try {
+            stable = await page.evaluate(async () => {
+              await document.fonts.ready
+              await Promise.all(
+                Array.from(document.images, (image) =>
+                  image.decode().catch(() => undefined),
+                ),
+              )
+              let previous = ''
+              let stableFrames = 0
+              for (let frame = 0; frame < 60; frame += 1) {
+                await new Promise((resolve) => requestAnimationFrame(resolve))
+                const field = document.querySelector('#entry-title')
+                if (!field) return false
+                const rect = field.getBoundingClientRect()
+                const current = [
+                  rect.x,
+                  rect.y,
+                  rect.width,
+                  rect.height,
+                  field.scrollHeight,
+                ]
+                  .map((value) => Math.round(value * 10) / 10)
+                  .join(':')
+                if (current === previous) stableFrames += 1
+                else stableFrames = 0
+                if (stableFrames >= 2) return true
+                previous = current
+              }
+              return false
+            })
+          } catch (error) {
+            throw new Error(
+              `${engine} writer open ${open}, width ${width}, page closed ${page.isClosed()}`,
+              { cause: error },
+            )
+          }
+          assert.equal(stable, true, `${engine} title layout did not stabilize`)
+          const measure = await title.evaluate((field) => ({
+            width: field.clientWidth,
+            clientHeight: field.clientHeight,
+            scrollHeight: field.scrollHeight,
+            scrollWidth: field.scrollWidth,
+          }))
+          assert.ok(
+            measure.scrollHeight <= measure.clientHeight + 1,
+            `${engine} clipped a wrapped title: ${JSON.stringify(measure)}`,
+          )
+          assert.ok(
+            measure.scrollWidth <= measure.width + 1,
+            `${engine} title overflowed horizontally: ${JSON.stringify(measure)}`,
+          )
+          assert.deepEqual(
+            failures,
+            [],
+            `${engine} writer open ${open}, width ${width} reported browser errors`,
+          )
+        }
+      } finally {
+        await context.close()
+      }
+    }
+  } finally {
+    await titleBrowser.close()
+  }
+  console.log(`PASS ${engine} title resize: 21 fresh opens, 63 wrapped widths`)
 }
 
 async function signIn(page, address) {
@@ -898,6 +1015,99 @@ async function testGuestDraftRecovery() {
   }
 }
 
+async function testGuestListConversions(context) {
+  const cases = [
+    {
+      name: 'Bullet list',
+      item: 'ul:not([data-type="taskList"]) > li > p',
+      list: 'ul:not([data-type="taskList"])',
+      itemCount: 'ul:not([data-type="taskList"]) > li',
+    },
+    {
+      name: 'Numbered list',
+      item: 'ol > li > p',
+      list: 'ol',
+      itemCount: 'ol > li',
+    },
+    {
+      name: 'Checklist',
+      item: 'ul[data-type="taskList"] li > div > p',
+      list: 'ul[data-type="taskList"]',
+      itemCount: 'ul[data-type="taskList"] li',
+    },
+  ]
+  for (const [index, item] of cases.entries()) {
+    const page = await context.newPage()
+    try {
+      await page.goto(`${origin}/app/write?list-fixture=${index}`)
+      const body = page.getByRole('textbox', {
+        name: 'Journal body',
+        exact: true,
+      })
+      await body.waitFor()
+      const source = 'Keep the middle and preserve the ending.'
+      const insertion = source.indexOf('middle')
+      await body.fill(source)
+      await page.waitForURL(/\/app\/write\/[0-9a-f-]{36}(?:\?.*)?$/)
+      await body.press('Control+Home')
+      for (let character = 0; character < insertion; character += 1)
+        await body.press('ArrowRight')
+      const beforeMenu = await body.evaluate((element) => {
+        const selection = window.getSelection()
+        return {
+          focused: document.activeElement === element,
+          text: selection?.anchorNode?.textContent,
+          offset: selection?.anchorOffset,
+        }
+      })
+      assert.equal(beforeMenu.focused, true, `${engine} caret lost focus`)
+      assert.equal(beforeMenu.text, source, `${engine} caret left the source text`)
+      assert.equal(beforeMenu.offset, insertion, `${engine} caret missed the middle`)
+
+      await page.getByRole('button', { name: 'Insert block' }).click()
+      await page.getByRole('option', { name: new RegExp(item.name) }).click()
+      await body.pressSequentially(' inserted now')
+      const firstItem = body.locator(item.item)
+      const expected = `${source.slice(0, insertion)} inserted now${source.slice(insertion)}`
+      assert.equal(await body.locator(item.itemCount).count(), 1, `${item.name} should be one list item`)
+      assert.equal(await firstItem.innerText(), expected)
+      assert.equal(await body.locator(item.list).count(), 1)
+      assert.equal(await body.locator(':scope > p').count(), 0)
+
+      await body.pressSequentially(' after focus')
+      const afterFocus = `${source.slice(0, insertion)} inserted now after focus${source.slice(insertion)}`
+      assert.equal(await firstItem.innerText(), afterFocus)
+      await page.getByText('Saved in this browser only.', { exact: true }).waitFor()
+
+      await body.press('Control+z')
+      assert.equal(await body.innerText(), source, `${item.name} undo did not restore the paragraph`)
+      await body.press('Control+Shift+z')
+      assert.equal(await firstItem.innerText(), afterFocus, `${item.name} redo did not restore writing`)
+
+      await body.press('Enter')
+      await body.pressSequentially('next item')
+      assert.equal(await body.locator(item.itemCount).count(), 2)
+      const afterEnter = await body.locator(item.item).allTextContents()
+      assert.deepEqual(afterEnter, [
+        `${source.slice(0, insertion)} inserted now after focus`,
+        `next item${source.slice(insertion)}`,
+      ])
+      await page.getByText('Saved in this browser only.', { exact: true }).waitFor()
+
+      await page.reload()
+      const reloaded = page.getByRole('textbox', {
+        name: 'Journal body',
+        exact: true,
+      })
+      await reloaded.locator(item.item).nth(1).waitFor()
+      assert.deepEqual(await reloaded.locator(item.item).allTextContents(), afterEnter)
+      console.log(`PASS ${engine} guest ${item.name}: caret, text, history, Enter, autosave and reload`)
+    } finally {
+      await page.close()
+    }
+  }
+}
+
 const build = spawnSync('npm', ['run', 'build'], {
   stdio: 'inherit',
   env: {
@@ -947,9 +1157,22 @@ try {
     'Fixture preview never started',
   )
 
+  await testJournalTitleResize()
   await testCoverUpload(true)
   await testCoverUpload(false)
   await testGuestDraftRecovery()
+  const listProfile = await mkdtemp(join(tmpdir(), 'deardaily-list-fixture-'))
+  browser = await browserType.launchPersistentContext(
+    listProfile,
+    browserLaunchOptions(),
+  )
+  try {
+    await testGuestListConversions(browser)
+  } finally {
+    await browser.close()
+    browser = undefined
+    await rm(listProfile, { recursive: true, force: true })
+  }
 
   browser = await browserType.launchPersistentContext(
     profile,
