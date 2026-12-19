@@ -66,3 +66,27 @@ it('requires one confirmation to upgrade existing snapshots rather than silently
   expect(rpc).not.toHaveBeenCalled()
   expect(screen.getByRole('dialog')).toHaveTextContent('updates as you write')
 })
+
+it('describes both automatic disclosures, the calendar window, and the local time zone', async () => {
+  render(
+    <WritingVisibilityControl
+      saved
+      initial={{
+        ...profile,
+        public_streak: 4,
+        public_rhythm: { start: '2026-10-05', days: ['2026-12-19'] },
+        public_activity_live: false,
+      }}
+    />,
+  )
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Confirm updated sharing' }),
+  )
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveTextContent('consecutive-day writing streak')
+  expect(dialog).toHaveTextContent('11 weeks before this Monday through today')
+  expect(dialog).toHaveTextContent('Monday-to-Sunday weeks')
+  expect(dialog).toHaveTextContent(/time zone \(.+\)/)
+  expect(dialog).toHaveTextContent('backdated saved entry in that range is included')
+  expect(dialog).toHaveTextContent('Journal entries, titles, moods and text stay private')
+})

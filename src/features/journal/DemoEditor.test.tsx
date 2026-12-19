@@ -78,7 +78,23 @@ describe('device-only writing experience', () => {
     })
   })
 
-  it('checkpoints a guest entry when the browser closes before the save timer', () => {
+  it('shows a carried reflection prompt separately from blank journal content', async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          '/app/write?prompt=What%20felt%20quietly%20good%20today%3F',
+        ]}
+      >
+        <DemoEditor />
+      </MemoryRouter>,
+    )
+    expect(
+      await screen.findByRole('complementary', { name: 'Reflection prompt' }),
+    ).toHaveTextContent('What felt quietly good today?')
+    expect(screen.getByLabelText('Journal body')).toHaveValue('')
+  })
+
+  it('checkpoints a guest entry when the browser closes before the save timer', async () => {
     render(
       <MemoryRouter>
         <DemoEditor />
@@ -88,9 +104,11 @@ describe('device-only writing experience', () => {
       target: { value: 'Synthetic page before close' },
     })
     fireEvent(window, new Event('pagehide'))
-    expect(listDeviceDrafts()[0]).toMatchObject({
-      body: 'Synthetic page before close',
-      status: 'saved',
+    await waitFor(() => {
+      expect(listDeviceDrafts()[0]).toMatchObject({
+        body: 'Synthetic page before close',
+        status: 'saved',
+      })
     })
   })
 

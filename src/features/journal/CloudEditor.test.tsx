@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CloudEditor from './CloudEditor'
 import { newDraft, publishStory, saveEntry, unpublishStory } from './journalApi'
-import { saveDeviceDraft } from './localDrafts'
+import { getDeviceDraft, saveDeviceDraft } from './localDrafts'
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({ client: {}, session: { user: { id: 'writer-a' } } }),
 }))
@@ -139,7 +139,7 @@ describe('real editor presentation', () => {
   it('keeps and identifies the guest copy when transfer cleanup cannot write', async () => {
     const id = '33000000-0000-4000-8000-000000000001'
     expect(
-      saveDeviceDraft(
+      await saveDeviceDraft(
         {
           ...newDraft(),
           title: 'Synthetic transfer',
@@ -174,5 +174,48 @@ describe('real editor presentation', () => {
       await screen.findByText(/The cloud copy is saved\./),
     ).toBeInTheDocument()
     expect(localStorage.getItem('deardaily.device-drafts.v1')).toBe(original)
+  })
+
+  it('retains a guest draft revised in another tab during cloud transfer', async () => {
+    const id = '33000000-0000-4000-8000-000000000002'
+    const originalDraft = {
+      ...newDraft(),
+      title: 'Transfer snapshot',
+      body: 'Original writing',
+    }
+    expect(await saveDeviceDraft(originalDraft, id)).toBe(true)
+    vi.mocked(saveEntry).mockImplementation(
+      async (_client, user, entryId, draft) => {
+        await saveDeviceDraft(
+          { ...draft, body: 'Newer writing from another tab' },
+          entryId,
+        )
+        return {
+          ...draft,
+          id: entryId,
+          user_id: user,
+          version: 1,
+          created_at: '2026-10-28T12:00:00Z',
+          updated_at: '2026-10-28T12:00:00Z',
+        }
+      },
+    )
+
+    editor(`/app/write?deviceDraft=${id}`)
+    await waitFor(
+      () =>
+        expect(saveEntry).toHaveBeenCalledWith(
+          {},
+          'writer-a',
+          id,
+          expect.objectContaining({ body: 'Original writing' }),
+          null,
+        ),
+      { timeout: 4000 },
+    )
+    expect(
+      await screen.findByText(/guest copy remains in this browser/),
+    ).toBeInTheDocument()
+    expect(getDeviceDraft(id)?.body).toBe('Newer writing from another tab')
   })
 })

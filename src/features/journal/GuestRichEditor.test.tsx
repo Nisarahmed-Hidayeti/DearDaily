@@ -18,7 +18,7 @@ vi.mock('../music/youtube', async (importOriginal) => ({
 
 it('uses the document canvas and opens sharing controls on demand in guest mode', async () => {
   localStorage.clear()
-  saveDeviceDraft({ ...newDraft(), body: 'Guest editor test.' }, 'guest-test')
+  await saveDeviceDraft({ ...newDraft(), body: 'Guest editor test.' }, 'guest-test')
   const user = userEvent.setup()
   const { container } = render(
     <MemoryRouter initialEntries={['/app/write/guest-test']}>

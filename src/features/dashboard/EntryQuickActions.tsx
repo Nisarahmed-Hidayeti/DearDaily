@@ -169,7 +169,7 @@ export function EntryQuickActions({
         : storage === 'cloud' && client
           ? await updatePinnedState(client, id, !pinned, 'journal')
           : storage === 'device'
-            ? setDeviceDraftPin(id, !pinned)
+            ? await setDeviceDraftPin(id, !pinned)
             : false
       if (updated === false) {
         setFeedback(
@@ -215,7 +215,7 @@ export function EntryQuickActions({
     setBusy(true)
     try {
       if (onDelete) await onDelete()
-      else if (storage === 'device' && !deleteDeviceDraft(id))
+      else if (storage === 'device' && !(await deleteDeviceDraft(id)))
         throw new Error('Could not remove the local draft.')
       setConfirmDelete(false)
       onChanged?.()

@@ -1,5 +1,5 @@
 import { WritingMusic } from '../music/WritingMusic'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Feather, X } from 'lucide-react'
 import { formatLocalDate } from '../../lib/dates'
 import { Modal, LoadingState } from '../../components/Shared'
@@ -13,7 +13,7 @@ import {
   saveDeviceDraftIfUnchanged,
 } from './localDrafts'
 import type { DeviceDraft } from './localDrafts'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { authConfig } from '../../lib/supabase/client'
 import { useAppearance } from '../appearance/AppearanceProvider'
 import {
@@ -29,6 +29,7 @@ import { documentFromText, documentText } from '../rich-editor/document'
 import { entryIcon } from '../rich-editor/emojis'
 import '../rich-editor/write-experience.css'
 import { JournalTitle } from './JournalTitle'
+import { JournalPrompt } from './JournalPrompt'
 const RichWriter = lazy(() =>
   import('../rich-editor/RichWriter').then((module) => ({
     default: module.RichWriter,
@@ -88,6 +89,7 @@ export default function Editor() {
 
 function DeviceEditor({ routeId }: { routeId?: string }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const [id] = useState(() => routeId ?? crypto.randomUUID())
   const [initialDraft] = useState<DeviceDraft | null>(
     () => getDeviceDraft(routeId ?? id) ?? null,
@@ -96,6 +98,7 @@ function DeviceEditor({ routeId }: { routeId?: string }) {
   const latestDraft = useRef(draft)
   const persistedDraft = useRef(draft)
   const expectedDraft = useRef<DeviceDraft | null>(initialDraft)
+  const persistenceQueue = useRef<Promise<void>>(Promise.resolve())
   const { title, body, mood, tags } = draft
   const [tag, setTag] = useState('')
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -113,50 +116,52 @@ function DeviceEditor({ routeId }: { routeId?: string }) {
   })
   const [savedLocally, setSavedLocally] = useState(() => initialDraft !== null)
   const hasDraftContent = hasMeaningfulDraft(draft)
-  useEffect(() => {
-    if (!hasDraftContent && !routeId) return
-    const timer = window.setTimeout(() => {
-      if (persistedDraft.current === draft) return
-      const result = saveDeviceDraftIfUnchanged(
-        draft,
+
+  const persistDraft = useCallback((current: Draft) => {
+    const save = async () => {
+      if (persistedDraft.current === current) return
+      const result = await saveDeviceDraftIfUnchanged(
+        current,
         id,
         expectedDraft.current,
       )
       if (result.ok) {
         expectedDraft.current = result.draft
-        persistedDraft.current = draft
-        setSavedLocally(true)
-        setStorageIssue(null)
-        if (!routeId) navigate(`/app/write/${id}`, { replace: true })
-      } else {
+        persistedDraft.current = current
+        if (latestDraft.current === current) {
+          setSavedLocally(true)
+          setStorageIssue(null)
+        }
+        if (!routeId)
+          navigate(`/app/write/${id}${location.search}`, { replace: true })
+      } else if (latestDraft.current === current) {
         setSavedLocally(false)
-        setStorageIssue(result.reason === 'conflict' ? 'conflict' : 'unavailable')
+        setStorageIssue(
+          result.reason === 'conflict' ? 'conflict' : 'unavailable',
+        )
       }
+    }
+    const task = persistenceQueue.current.then(save, save)
+    persistenceQueue.current = task.then(
+      () => undefined,
+      () => undefined,
+    )
+    return task
+  }, [id, location.search, navigate, routeId])
+  useEffect(() => {
+    if (!hasDraftContent && !routeId) return
+    const timer = window.setTimeout(() => {
+      void persistDraft(draft)
     }, 900)
     return () => window.clearTimeout(timer)
-  }, [draft, hasDraftContent, id, navigate, routeId])
+  }, [draft, hasDraftContent, persistDraft, routeId])
   useEffect(() => {
     const checkpoint = () => {
       const current = latestDraft.current
       if (
         persistedDraft.current !== current &&
         (hasMeaningfulDraft(current) || routeId)
-      ) {
-        const result = saveDeviceDraftIfUnchanged(
-          current,
-          id,
-          expectedDraft.current,
-        )
-        if (result.ok) {
-          expectedDraft.current = result.draft
-          persistedDraft.current = current
-        } else {
-          setSavedLocally(false)
-          setStorageIssue(
-            result.reason === 'conflict' ? 'conflict' : 'unavailable',
-          )
-        }
-      }
+      ) void persistDraft(current)
     }
     const whenHidden = () => {
       if (document.visibilityState === 'hidden') checkpoint()
@@ -168,7 +173,70 @@ function DeviceEditor({ routeId }: { routeId?: string }) {
       document.removeEventListener('visibilitychange', whenHidden)
       checkpoint()
     }
-  }, [id, routeId])
+  }, [persistDraft, routeId])
+  useEffect(() => {
+    if (!hasDraftContent || persistedDraft.current === latestDraft.current)
+      return
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    const beforeNavigation = (event: MouseEvent) => {
+      const anchor = (event.target as Element).closest?.('a[href]')
+      if (
+        !anchor ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        (anchor as HTMLAnchorElement).target === '_blank' ||
+        (anchor as HTMLAnchorElement).origin !== window.location.origin
+      )
+        return
+      event.preventDefault()
+      event.stopPropagation()
+      const destination = new URL(
+        (anchor as HTMLAnchorElement).href,
+        window.location.href,
+      )
+      const finishNavigation = (url: URL) =>
+        navigate(`${url.pathname}${url.search}${url.hash}`)
+      void (async () => {
+        let current = latestDraft.current
+        while (true) {
+          try {
+            await persistDraft(current)
+          } catch {
+            // The editor remains open if the storage operation rejects.
+          }
+          if (persistedDraft.current === current) {
+            if (latestDraft.current === current) {
+              finishNavigation(destination)
+              return
+            }
+            current = latestDraft.current
+            continue
+          }
+          if (latestDraft.current !== current) {
+            current = latestDraft.current
+            continue
+          }
+          const recoveryMessage = storageIssue
+            ? 'This writing is not saved on this device. Export a recovery copy before leaving. Leave anyway?'
+            : 'This writing could not be saved on this device. Leave this page?'
+          if (window.confirm(recoveryMessage)) finishNavigation(destination)
+          return
+        }
+      })()
+    }
+    window.addEventListener('beforeunload', beforeUnload)
+    document.addEventListener('click', beforeNavigation, true)
+    return () => {
+      window.removeEventListener('beforeunload', beforeUnload)
+      document.removeEventListener('click', beforeNavigation, true)
+    }
+  }, [hasDraftContent, navigate, persistDraft, savedLocally, storageIssue])
   const changeDraft = (updates: Partial<typeof draft>) => {
     const next = { ...latestDraft.current, ...updates }
     latestDraft.current = next
@@ -293,6 +361,7 @@ function DeviceEditor({ routeId }: { routeId?: string }) {
           </details>
         </div>
       </header>
+      <JournalPrompt />
       {storageIssue && (
         <div className="auth-notice guest-recovery-notice" role="alert">
           <p>

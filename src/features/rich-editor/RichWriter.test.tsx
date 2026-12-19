@@ -4,6 +4,50 @@ import { StrictMode, useState } from 'react'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { RichWriter } from './RichWriter'
 import { documentFromText } from './document'
+
+function mockEditorGeometry() {
+  const properties: [object, string, PropertyDescriptor][] = [
+    [
+      Document.prototype,
+      'elementFromPoint',
+      { configurable: true, value: () => document.querySelector('.tiptap') },
+    ],
+    [
+      HTMLElement.prototype,
+      'getClientRects',
+      { configurable: true, value: () => [] },
+    ],
+    [
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      { configurable: true, value: () => new DOMRect(0, 0, 1, 1) },
+    ],
+    [
+      Range.prototype,
+      'getClientRects',
+      { configurable: true, value: () => [] },
+    ],
+    [
+      Range.prototype,
+      'getBoundingClientRect',
+      { configurable: true, value: () => new DOMRect(0, 0, 1, 1) },
+    ],
+  ]
+  const originals = properties.map(([target, key]) =>
+    Object.getOwnPropertyDescriptor(target, key),
+  )
+  properties.forEach(([target, key, descriptor]) =>
+    Object.defineProperty(target, key, descriptor),
+  )
+  return () => {
+    properties.forEach(([target, key], index) => {
+      const descriptor = originals[index]
+      if (descriptor) Object.defineProperty(target, key, descriptor)
+      else Reflect.deleteProperty(target, key)
+    })
+  }
+}
+
 it('loading a saved document and enabling editing never emits an empty save', async () => {
   const onChange = vi.fn()
   const view = render(
@@ -44,6 +88,87 @@ it('mounts safely through StrictMode editor teardown and recreation', async () =
   expect(onChange).not.toHaveBeenCalled()
 })
 
+it('exposes slash-command relationships only while the listbox is visible', async () => {
+  const restoreGeometry = mockEditorGeometry()
+  try {
+    const { container } = render(
+      <RichWriter value={documentFromText('')} onChange={vi.fn()} />,
+    )
+    const body = await screen.findByRole('textbox', { name: 'Journal body' })
+    expect(body).not.toHaveAttribute('aria-expanded')
+    expect(body).not.toHaveAttribute('aria-controls')
+    expect(body).not.toHaveAttribute('aria-activedescendant')
+    expect(container.querySelector('[data-placeholder]')).toHaveAttribute(
+      'data-placeholder',
+      'Write something...',
+    )
+
+    body.focus()
+    await userEvent.keyboard('/')
+    const listbox = await screen.findByRole('listbox', {
+      name: 'Block commands',
+    })
+    expect(body).toHaveAttribute('aria-controls', listbox.id)
+    const activeChoice = document.getElementById(
+      body.getAttribute('aria-activedescendant') ?? '',
+    )
+    expect(activeChoice).toHaveAttribute('role', 'option')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(body).not.toHaveAttribute('aria-controls')
+      expect(body).not.toHaveAttribute('aria-activedescendant')
+    })
+  } finally {
+    restoreGeometry()
+  }
+})
+
+it.each([
+  ['Bullet list', 'ul'],
+  ['Numbered list', 'ol'],
+])(
+  'converts the active paragraph to a valid %s without adding a blank block',
+  async (label, tag) => {
+    const restoreGeometry = mockEditorGeometry()
+    try {
+      const user = userEvent.setup()
+      const onChange = vi.fn()
+      render(
+        <RichWriter
+          value={documentFromText('Existing text')}
+          onChange={onChange}
+        />,
+      )
+      const body = await screen.findByRole('textbox', { name: 'Journal body' })
+      await user.click(screen.getByRole('button', { name: 'Insert block' }))
+      await user.click(screen.getByRole('option', { name: new RegExp(label) }))
+
+      expect(body.querySelector(`${tag} > li > p`)).toHaveTextContent(
+        'Existing text',
+      )
+      expect(body.querySelectorAll(`:scope > ${tag}`)).toHaveLength(1)
+      expect(body.querySelector(':scope > p')).toBeNull()
+      const saved = onChange.mock.calls.at(-1)?.[0]
+      expect(saved.content.content[0]).toMatchObject({
+        type: tag === 'ul' ? 'bulletList' : 'orderedList',
+        content: [
+          {
+            type: 'listItem',
+            content: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Existing text' }],
+              },
+            ],
+          },
+        ],
+      })
+    } finally {
+      restoreGeometry()
+    }
+  },
+)
+
 it('moves, copies, and cuts the active writing block with Ctrl shortcuts', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
   const originalClientRects = Object.getOwnPropertyDescriptor(
@@ -79,10 +204,10 @@ it('moves, copies, and cuts the active writing block with Ctrl shortcuts', async
     value: () => new DOMRect(0, 0, 1, 1),
   })
   const originalClipboard = Object.getOwnPropertyDescriptor(
-    Navigator.prototype,
+    navigator,
     'clipboard',
   )
-  Object.defineProperty(Navigator.prototype, 'clipboard', {
+  Object.defineProperty(navigator, 'clipboard', {
     configurable: true,
     value: { writeText },
   })
@@ -138,8 +263,8 @@ it('moves, copies, and cuts the active writing block with Ctrl shortcuts', async
       )
     else Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
     if (originalClipboard)
-      Object.defineProperty(Navigator.prototype, 'clipboard', originalClipboard)
-    else Reflect.deleteProperty(Navigator.prototype, 'clipboard')
+      Object.defineProperty(navigator, 'clipboard', originalClipboard)
+    else Reflect.deleteProperty(navigator, 'clipboard')
   }
 })
 
@@ -180,7 +305,9 @@ it('offers every writing font when selected text opens its formatting popover', 
     await userEvent.click(body)
     await userEvent.keyboard('{Control>}a{/Control}')
     const font = await screen.findByRole('combobox', { name: 'Font family' })
-    expect(Array.from((font as HTMLSelectElement).options).map((x) => x.text)).toEqual([
+    expect(
+      Array.from((font as HTMLSelectElement).options).map((x) => x.text),
+    ).toEqual([
       'Default',
       'Serif',
       'Sans serif',
@@ -197,7 +324,10 @@ it('offers every writing font when selected text opens its formatting popover', 
             content: [
               {
                 marks: [
-                  { type: 'textStyle', attrs: { fontFamily: 'Palatino Linotype' } },
+                  {
+                    type: 'textStyle',
+                    attrs: { fontFamily: 'Palatino Linotype' },
+                  },
                 ],
               },
             ],
@@ -214,7 +344,11 @@ it('offers every writing font when selected text opens its formatting popover', 
       )
     else Reflect.deleteProperty(Document.prototype, 'elementFromPoint')
     if (originalRect)
-      Object.defineProperty(Range.prototype, 'getBoundingClientRect', originalRect)
+      Object.defineProperty(
+        Range.prototype,
+        'getBoundingClientRect',
+        originalRect,
+      )
     else Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
     if (originalRects)
       Object.defineProperty(Range.prototype, 'getClientRects', originalRects)

@@ -11,9 +11,28 @@ vi.stubEnv('VITE_ENABLE_JOURNALS', 'false')
 vi.stubEnv('VITE_ENABLE_PROFILE_IMAGES', 'false')
 
 if (typeof window !== 'undefined') {
+  let lockQueue = Promise.resolve()
   beforeEach(() => {
     localStorage.clear()
     document.documentElement.removeAttribute('data-theme')
+    lockQueue = Promise.resolve()
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (
+          _name: string,
+          _options: unknown,
+          callback: () => unknown,
+        ) => {
+          const pending = lockQueue.then(callback)
+          lockQueue = pending.then(
+            () => undefined,
+            () => undefined,
+          )
+          return pending
+        },
+      },
+    })
   })
   afterEach(cleanup)
   HTMLDialogElement.prototype.showModal = function () {

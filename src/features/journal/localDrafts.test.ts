@@ -14,43 +14,57 @@ const storageKey = 'deardaily.device-drafts.v1'
 
 beforeEach(() => {
   localStorage.clear()
+  let queue = Promise.resolve()
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: {
+      request: (_name: string, _options: unknown, callback: () => unknown) => {
+        const pending = queue.then(callback)
+        queue = pending.then(
+          () => undefined,
+          () => undefined,
+        )
+        return pending
+      },
+    },
+  })
 })
 
 describe('guest draft transfer', () => {
   const id = '22000000-0000-4000-8000-000000000001'
   const query = `?deviceDraft=${id}`
-  it('reuses the locally saved draft ID until a confirmed transfer removes the device copy', () => {
+  it('reuses the locally saved draft ID until a confirmed transfer removes the device copy', async () => {
     expect(deviceTransferId(query)).toBeUndefined()
     expect(
-      saveDeviceDraft({ ...newDraft(), body: 'Disposable writing' }, id),
+      await saveDeviceDraft({ ...newDraft(), body: 'Disposable writing' }, id),
     ).toBe(true)
     expect(deviceTransferId(query)).toBe(id)
     expect(deviceTransferId(query)).toBe(id)
-    deleteDeviceDraft(id)
+    await deleteDeviceDraft(id)
     expect(deviceTransferId(query)).toBeUndefined()
   })
 
-  it('cannot claim a transfer is available when storage is full', () => {
+  it('cannot claim a transfer is available when storage is full', async () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('Test storage limit', 'QuotaExceededError')
     })
-    expect(saveDeviceDraft(newDraft(), id)).toBe(false)
+    expect(await saveDeviceDraft(newDraft(), id)).toBe(false)
     expect(deviceTransferId(query)).toBeUndefined()
   })
 
-  it('keeps a device pin when the entry is edited and can clear it', () => {
-    expect(saveDeviceDraft({ ...newDraft(), body: 'Private words' }, id)).toBe(
-      true,
-    )
-    expect(setDeviceDraftPin(id, true)).toBe(true)
+  it('keeps a device pin when the entry is edited and can clear it', async () => {
+    expect(
+      await saveDeviceDraft({ ...newDraft(), body: 'Private words' }, id),
+    ).toBe(true)
+    expect(await setDeviceDraftPin(id, true)).toBe(true)
     expect(getDeviceDraft(id)?.pinnedAt).toBeTruthy()
-    expect(saveDeviceDraft({ ...newDraft(), body: 'Edited words' }, id)).toBe(
-      true,
-    )
+    expect(
+      await saveDeviceDraft({ ...newDraft(), body: 'Edited words' }, id),
+    ).toBe(true)
     expect(getDeviceDraft(id)?.pinnedAt).toBeTruthy()
-    expect(setDeviceDraftPin(id, false)).toBe(true)
+    expect(await setDeviceDraftPin(id, false)).toBe(true)
     expect(getDeviceDraft(id)?.pinnedAt).toBeNull()
-    deleteDeviceDraft(id)
+    await deleteDeviceDraft(id)
   })
 
   it.each([
@@ -67,22 +81,22 @@ describe('guest draft transfer', () => {
         { id: 'incomplete', body: 'Keep this record too' },
       ]),
     ],
-  ])('preserves %s bytes when a mutation cannot safely read the collection', (_label, bytes) => {
+  ])('preserves %s bytes when a mutation cannot safely read the collection', async (_label, bytes) => {
     localStorage.setItem(storageKey, bytes)
 
-    expect(saveDeviceDraft({ ...newDraft(), body: 'New words' }, id)).toBe(
-      false,
-    )
+    expect(
+      await saveDeviceDraft({ ...newDraft(), body: 'New words' }, id),
+    ).toBe(false)
     expect(localStorage.getItem(storageKey)).toBe(bytes)
 
-    expect(setDeviceDraftPin(id, true)).toBe(false)
+    expect(await setDeviceDraftPin(id, true)).toBe(false)
     expect(localStorage.getItem(storageKey)).toBe(bytes)
 
-    expect(deleteDeviceDraft(id)).toBe(false)
+    expect(await deleteDeviceDraft(id)).toBe(false)
     expect(localStorage.getItem(storageKey)).toBe(bytes)
   })
 
-  it('does not rewrite a valid collection when deleting an unknown ID', () => {
+  it('does not rewrite a valid collection when deleting an unknown ID', async () => {
     const bytes = JSON.stringify([
       {
         ...newDraft(),
@@ -92,13 +106,13 @@ describe('guest draft transfer', () => {
     ])
     localStorage.setItem(storageKey, bytes)
 
-    expect(deleteDeviceDraft('22000000-0000-4000-8000-000000000002')).toBe(
-      false,
-    )
+    expect(
+      await deleteDeviceDraft('22000000-0000-4000-8000-000000000002'),
+    ).toBe(false)
     expect(localStorage.getItem(storageKey)).toBe(bytes)
   })
 
-  it('preserves unknown fields when saving or pinning a valid record', () => {
+  it('preserves unknown fields when saving or pinning a valid record', async () => {
     localStorage.setItem(
       storageKey,
       JSON.stringify([
@@ -111,19 +125,19 @@ describe('guest draft transfer', () => {
       ]),
     )
 
-    expect(saveDeviceDraft({ ...newDraft(), body: 'Updated words' }, id)).toBe(
-      true,
-    )
+    expect(
+      await saveDeviceDraft({ ...newDraft(), body: 'Updated words' }, id),
+    ).toBe(true)
     expect(JSON.parse(localStorage.getItem(storageKey)!)[0].futureField).toEqual(
       { keep: true },
     )
-    expect(setDeviceDraftPin(id, true)).toBe(true)
+    expect(await setDeviceDraftPin(id, true)).toBe(true)
     expect(JSON.parse(localStorage.getItem(storageKey)!)[0].futureField).toEqual(
       { keep: true },
     )
   })
 
-  it('does not write when reading local storage is unavailable', () => {
+  it('does not write when reading local storage is unavailable', async () => {
     const getItem = vi
       .spyOn(Storage.prototype, 'getItem')
       .mockImplementation(() => {
@@ -132,9 +146,9 @@ describe('guest draft transfer', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
 
     try {
-      expect(saveDeviceDraft({ ...newDraft(), body: 'Keep me' }, id)).toBe(
-        false,
-      )
+      expect(
+        await saveDeviceDraft({ ...newDraft(), body: 'Keep me' }, id),
+      ).toBe(false)
       expect(setItem).not.toHaveBeenCalled()
       expect(getDeviceDraftStorageSnapshot().status).toBe('unavailable')
     } finally {
@@ -162,7 +176,7 @@ describe('guest draft transfer', () => {
     expect(getDeviceDraftStorageSnapshot().status).toBe('corrupt')
   })
 
-  it('preserves an existing collection if a quota failure rejects a save', () => {
+  it('preserves an existing collection if a quota failure rejects a save', async () => {
     const bytes = JSON.stringify([
       {
         ...newDraft(),
@@ -178,7 +192,7 @@ describe('guest draft transfer', () => {
       })
     try {
       expect(
-        saveDeviceDraft({ ...newDraft(), body: 'Retry safely' }, id),
+        await saveDeviceDraft({ ...newDraft(), body: 'Retry safely' }, id),
       ).toBe(false)
     } finally {
       setItem.mockRestore()
@@ -186,34 +200,32 @@ describe('guest draft transfer', () => {
     expect(localStorage.getItem(storageKey)).toBe(bytes)
   })
 
-  it('keeps independent edits and rejects a stale same-entry save or deleted entry resurrection', () => {
+  it('keeps independent edits and rejects a stale same-entry save or deleted entry resurrection', async () => {
     const secondId = '22000000-0000-4000-8000-000000000003'
-    expect(saveDeviceDraft({ ...newDraft(), body: 'Entry one' }, id)).toBe(
-      true,
-    )
+    expect(await saveDeviceDraft({ ...newDraft(), body: 'Entry one' }, id)).toBe(true)
     expect(
-      saveDeviceDraft({ ...newDraft(), body: 'Entry two' }, secondId),
+      await saveDeviceDraft({ ...newDraft(), body: 'Entry two' }, secondId),
     ).toBe(true)
 
     const firstTab = getDeviceDraft(id)!
     const staleTab = getDeviceDraft(id)!
     const otherEntryTab = getDeviceDraft(secondId)!
     expect(
-      saveDeviceDraftIfUnchanged(
+      (await saveDeviceDraftIfUnchanged(
         { ...otherEntryTab, body: 'Entry two updated' },
         secondId,
         otherEntryTab,
-      ).ok,
+      )).ok,
     ).toBe(true)
     expect(
-      saveDeviceDraftIfUnchanged(
+      (await saveDeviceDraftIfUnchanged(
         { ...firstTab, body: 'First tab update' },
         id,
         firstTab,
-      ).ok,
+      )).ok,
     ).toBe(true)
     const afterFirstSave = getDeviceDraft(id)!
-    const staleResult = saveDeviceDraftIfUnchanged(
+    const staleResult = await saveDeviceDraftIfUnchanged(
       { ...staleTab, body: 'Stale tab update' },
       id,
       staleTab,
@@ -222,8 +234,8 @@ describe('guest draft transfer', () => {
     expect(getDeviceDraft(id)?.body).toBe('First tab update')
     expect(getDeviceDraft(secondId)?.body).toBe('Entry two updated')
 
-    expect(deleteDeviceDraft(id)).toBe(true)
-    const deletedResult = saveDeviceDraftIfUnchanged(
+    expect(await deleteDeviceDraft(id)).toBe(true)
+    const deletedResult = await saveDeviceDraftIfUnchanged(
       { ...afterFirstSave, body: 'Stale resurrection' },
       id,
       afterFirstSave,
@@ -231,4 +243,44 @@ describe('guest draft transfer', () => {
     expect(deletedResult).toMatchObject({ ok: false, reason: 'conflict' })
     expect(getDeviceDraft(id)).toBeUndefined()
   })
+
+  it('serializes interleaved collection writers without dropping a different entry', async () => {
+    const secondId = '22000000-0000-4000-8000-000000000004'
+    const setItem = Storage.prototype.setItem
+    let injected = false
+    let secondSave: Promise<boolean> | undefined
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === storageKey && !injected) {
+        injected = true
+        secondSave = saveDeviceDraft(
+          { ...newDraft(), body: 'Second tab entry' },
+          secondId,
+        )
+      }
+      return setItem.call(this, key, value)
+    })
+
+    expect(
+      await saveDeviceDraft({ ...newDraft(), body: 'First tab entry' }, id),
+    ).toBe(true)
+    expect(secondSave).toBeDefined()
+    expect(await secondSave).toBe(true)
+    expect(listDeviceIds()).toEqual([id, secondId])
+  })
+
+  it('fails closed without cross-tab locking support', async () => {
+    Reflect.deleteProperty(navigator, 'locks')
+    expect(await saveDeviceDraft(newDraft(), id)).toBe(false)
+    expect(localStorage.getItem(storageKey)).toBeNull()
+  })
 })
+
+function listDeviceIds() {
+  return JSON.parse(localStorage.getItem(storageKey) ?? '[]')
+    .map((draft: { id: string }) => draft.id)
+    .sort()
+}

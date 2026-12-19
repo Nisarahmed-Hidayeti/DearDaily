@@ -2,6 +2,7 @@ import type { Draft } from './journalApi'
 import { isMediaId } from '../media/mediaApi'
 
 const STORAGE_KEY = 'deardaily.device-drafts.v1'
+const MUTATION_LOCK = `${STORAGE_KEY}:mutation`
 export const deviceDraftsChangedEvent = 'deardaily:device-drafts-changed'
 
 function notifyDraftsChanged() {
@@ -129,6 +130,29 @@ export function getDeviceDraftStorageRecoveryCopy() {
     : snapshot.raw
 }
 
+/**
+ * localStorage has no compare-and-swap operation. Serialize every collection
+ * read/modify/write across same-origin tabs so an independent edit cannot be
+ * lost between reading and setting the shared array.
+ */
+async function withDraftMutation<T>(
+  operation: () => T,
+  unavailable: T,
+): Promise<T> {
+  if (typeof navigator === 'undefined' || !navigator.locks?.request)
+    return unavailable
+  try {
+    return await navigator.locks.request(
+      MUTATION_LOCK,
+      { mode: 'exclusive' },
+      operation,
+    )
+  } catch {
+    // A lock failure is a storage failure: never fall back to an unsafe write.
+    return unavailable
+  }
+}
+
 export function listDeviceDrafts(): DeviceDraft[] {
   return readStorage().drafts.sort((a, b) =>
     b.updated_at.localeCompare(a.updated_at),
@@ -143,77 +167,120 @@ export function saveDeviceDraftIfUnchanged(
   draft: Draft,
   id: string,
   expected: DeviceDraft | null | undefined,
-): DeviceDraftSaveResult {
-  const snapshot = readStorage()
-  if (snapshot.status === 'unavailable')
-    return { ok: false, reason: 'unavailable', status: snapshot.status }
-  if (!safeForMutation(snapshot))
-    return { ok: false, reason: 'unsafe-storage', status: snapshot.status }
+): Promise<DeviceDraftSaveResult> {
+  return withDraftMutation(
+    () => {
+      const snapshot = readStorage()
+      if (snapshot.status === 'unavailable')
+        return { ok: false, reason: 'unavailable', status: snapshot.status }
+      if (!safeForMutation(snapshot))
+        return { ok: false, reason: 'unsafe-storage', status: snapshot.status }
 
-  const previous = snapshot.drafts.find((item) => item.id === id)
-  if (
-    expected !== undefined &&
-    ((expected === null && previous !== undefined) ||
-      (expected !== null &&
-        (!previous ||
-          deviceDraftRevision(previous) !== deviceDraftRevision(expected))))
+      const previous = snapshot.drafts.find((item) => item.id === id)
+      if (
+        expected !== undefined &&
+        ((expected === null && previous !== undefined) ||
+          (expected !== null &&
+            (!previous ||
+              deviceDraftRevision(previous) !==
+                deviceDraftRevision(expected))))
+      )
+        return { ok: false, reason: 'conflict', status: snapshot.status }
+
+      const saved: DeviceDraft = {
+        ...previous,
+        ...draft,
+        id,
+        updated_at: new Date().toISOString(),
+      }
+      const drafts = snapshot.drafts.filter((item) => item.id !== id)
+      drafts.push(saved)
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts))
+      } catch {
+        return { ok: false, reason: 'write-failed', status: snapshot.status }
+      }
+      notifyDraftsChanged()
+      return { ok: true, draft: saved }
+    },
+    { ok: false, reason: 'unavailable', status: 'unavailable' },
   )
-    return { ok: false, reason: 'conflict', status: snapshot.status }
-
-  const saved: DeviceDraft = {
-    ...previous,
-    ...draft,
-    id,
-    updated_at: new Date().toISOString(),
-  }
-  const drafts = snapshot.drafts.filter((item) => item.id !== id)
-  drafts.push(saved)
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts))
-  } catch {
-    return { ok: false, reason: 'write-failed', status: snapshot.status }
-  }
-  notifyDraftsChanged()
-  return { ok: true, draft: saved }
 }
 
-export function saveDeviceDraft(draft: Draft, id: string): boolean {
-  return saveDeviceDraftIfUnchanged(draft, id, undefined).ok
+export async function saveDeviceDraft(
+  draft: Draft,
+  id: string,
+): Promise<boolean> {
+  return (await saveDeviceDraftIfUnchanged(draft, id, undefined)).ok
 }
 
-export function setDeviceDraftPin(id: string, pinned: boolean): boolean {
-  const snapshot = readStorage()
-  if (!safeForMutation(snapshot)) return false
-  const drafts = [...snapshot.drafts]
-  const index = drafts.findIndex((draft) => draft.id === id)
-  if (index < 0) return false
-  const existingPin = drafts[index].pinnedAt ?? null
-  if ((existingPin !== null) === pinned) return true
-  drafts[index] = {
-    ...drafts[index],
-    pinnedAt: pinned ? new Date().toISOString() : null,
-  }
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts))
-  } catch {
-    return false
-  }
-  notifyDraftsChanged()
-  return true
+export function setDeviceDraftPin(
+  id: string,
+  pinned: boolean,
+): Promise<boolean> {
+  return withDraftMutation(
+    () => {
+      const snapshot = readStorage()
+      if (!safeForMutation(snapshot)) return false
+      const drafts = [...snapshot.drafts]
+      const index = drafts.findIndex((draft) => draft.id === id)
+      if (index < 0) return false
+      const existingPin = drafts[index].pinnedAt ?? null
+      if ((existingPin !== null) === pinned) return true
+      drafts[index] = {
+        ...drafts[index],
+        pinnedAt: pinned ? new Date().toISOString() : null,
+      }
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts))
+      } catch {
+        return false
+      }
+      notifyDraftsChanged()
+      return true
+    },
+    false,
+  )
 }
 
-export function deleteDeviceDraft(id: string): boolean {
-  const snapshot = readStorage()
-  if (!safeForMutation(snapshot)) return false
-  const drafts = snapshot.drafts.filter((draft) => draft.id !== id)
-  if (drafts.length === snapshot.drafts.length) return false
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts))
-  } catch {
-    return false
-  }
-  notifyDraftsChanged()
-  return true
+function deleteDraft(
+  id: string,
+  expected?: DeviceDraft,
+): Promise<boolean> {
+  return withDraftMutation(
+    () => {
+      const snapshot = readStorage()
+      if (!safeForMutation(snapshot)) return false
+      const existing = snapshot.drafts.find((draft) => draft.id === id)
+      if (!existing) return false
+      if (
+        expected &&
+        deviceDraftRevision(existing) !== deviceDraftRevision(expected)
+      )
+        return false
+      const drafts = snapshot.drafts.filter((draft) => draft.id !== id)
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts))
+      } catch {
+        return false
+      }
+      notifyDraftsChanged()
+      return true
+    },
+    false,
+  )
+}
+
+export function deleteDeviceDraft(id: string): Promise<boolean> {
+  return deleteDraft(id)
+}
+
+/** Remove a transferred guest copy only if it still matches the imported revision. */
+export function deleteDeviceDraftIfUnchanged(
+  id: string,
+  expected: DeviceDraft,
+): Promise<boolean> {
+  return deleteDraft(id, expected)
 }
 
 // The local draft UUID is also the cloud entry ID, making a transfer retry safe

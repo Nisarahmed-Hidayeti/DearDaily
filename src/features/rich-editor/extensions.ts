@@ -14,6 +14,9 @@ export function writingExtensions() {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
+      trailingNode: {
+        notAfter: ['bulletList', 'orderedList', 'taskList'],
+      },
       link: {
         openOnClick: false,
         autolink: false,
@@ -29,7 +32,7 @@ export function writingExtensions() {
     FontFamily,
     Highlight.configure({ multicolor: true }),
     Placeholder.configure({
-      placeholder: '/',
+      placeholder: 'Write something...',
     }),
   ]
 }
