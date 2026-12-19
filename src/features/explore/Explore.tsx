@@ -29,6 +29,7 @@ import {
 } from '../community/communityApi'
 import { StoryCard } from '../community/StoryCard'
 import ReportStory from '../community/ReportStory'
+import CommentsPanel from '../community/CommentsPanel'
 import type {
   CommunityStory,
   StoryDiscoveryCandidate,
@@ -890,6 +891,7 @@ export function PublishedStory() {
             ))}
           </div>
           {communityEnabled && <ReportStory id={story.id} />}
+          {communityEnabled && <CommentsPanel key={story.id} storyId={story.id} />}
           {!!related.length && (
             <section className="more-by-author">
               <h2>More from this author</h2>

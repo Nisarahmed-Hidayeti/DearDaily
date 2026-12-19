@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { DemoNotice, Logo, Modal } from '../components/Shared'
 import { useAuth } from '../features/auth/AuthProvider'
+import CommentsNotifications from '../features/community/CommentsNotifications'
 import { journalEnabled } from '../features/journal/journalApi'
 import type { ThemeId } from '../features/theme/themes'
 import './workspace.css'
@@ -73,6 +74,9 @@ export default function Shell() {
   )
   const accountLinks = (
     <nav aria-label="Account controls">
+      {session && communityEnabled && (
+        <CommentsNotifications onNavigate={closeMenus} />
+      )}
       <Link to={session ? '/account' : '/auth/sign-in'} onClick={closeMenus}>
         <UserRound size={17} aria-hidden="true" />
         {session

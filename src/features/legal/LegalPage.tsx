@@ -25,7 +25,7 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
         <Link to="/">Back home</Link>
       </div>
       <article className="legal-document">
-        <p className="eyebrow">DearDaily / Beta · Updated December 5, 2026</p>
+        <p className="eyebrow">DearDaily / Beta · Updated December 19, 2026</p>
         <h1>
           {kind === 'privacy'
             ? 'Your privacy, plainly.'
@@ -66,6 +66,32 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               publication choices. Unpublishing removes application access to
               the public copy, but cannot recall screenshots, downloads or
               copies cached by other people.
+            </p>
+            <h2>Public story comments</h2>
+            <p>
+              Comments are a separate public feature on each story. A story
+              starts with comments off, and its writer must choose whether to
+              allow anonymous or named comments, require a visible profile, or
+              leave the conversation read only. Named comments use the public
+              profile shown when you post; hiding or changing that profile
+              removes the old public attribution. Choosing “Anonymous” hides
+              your profile from readers, but the service privately retains the
+              account association for abuse controls and your own export. Your
+              private export warns that it connects your anonymous writing to
+              your account. A block limits interactions through DearDaily but
+              cannot prevent someone from reading a public story or material
+              already copied elsewhere.
+            </p>
+            <p>
+              Optional notifications are in-app only, contain no comment text
+              or commenter identity, and are controlled separately for each
+              story. Reports are private to authorized reviewers. Deleting a
+              comment erases its text and attribution from the live application
+              database; a neutral placeholder may remain when other replies
+              need their parent. Provider backups may retain prior database
+              copies until their retention process removes them. DearDaily has
+              not confirmed a current provider-backup retention period, so no
+              immediate backup-erasure time is promised.
             </p>
             <h2>Services that help DearDaily work</h2>
             <p>
@@ -137,6 +163,25 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               reported and reviewed; authorized moderators may remove public
               material. Moderation does not grant ordinary moderators access to
               private journals.
+            </p>
+            <h2>Comments and community conduct</h2>
+            <p>
+              Story writers decide whether each public conversation is open,
+              named only, paused or off. If comments are open, use plain text,
+              protect private information, and do not post threats, harassment,
+              hate, personal information about others or spam. You choose
+              anonymous or named attribution for each post where the writer
+              allows both. Anonymous is a public display choice; the service
+              keeps a private account association for safety, account controls
+              and your own export. You can report a comment, block its author
+              from interactions through DearDaily, and erase your own comments
+              from the live database. A writer can hide a comment on their
+              story, and authorized moderators may remove a reported comment.
+              These actions have different effects: a hidden or deleted parent
+              may remain as a neutral placeholder when visible replies still
+              depend on it. Blocking does not stop someone from reading a
+              public story. In-app notifications are optional and can be muted
+              for each story; no comment emails or push alerts are sent.
             </p>
             <h2>Availability and your choices</h2>
             <p>

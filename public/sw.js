@@ -95,6 +95,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
+  // Private comment RPCs contain user-specific data. Even if a same-origin
+  // API proxy is configured later, the worker must never answer from cache.
+  if (/\/rest\/v1\/rpc\/dd_[a-z0-9_]+$/i.test(url.pathname)) return
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
   if (url.pathname === shellPage) return
   if (request.mode === 'navigate') {

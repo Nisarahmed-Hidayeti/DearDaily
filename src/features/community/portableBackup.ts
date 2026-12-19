@@ -20,6 +20,7 @@ type Snapshot = {
   entries: ArchiveEntry[]
   published_stories: ArchiveEntry[]
   exported_at: string
+  comments?: unknown
 }
 type Asset = {
   id: string
