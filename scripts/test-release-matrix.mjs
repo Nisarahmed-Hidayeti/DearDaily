@@ -1,4 +1,4 @@
-/* global process, console, setTimeout, URL, fetch, window, document, localStorage, requestAnimationFrame */
+/* global process, console, setTimeout, URL, fetch, window, document, localStorage, requestAnimationFrame, getComputedStyle */
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer as createNetServer } from 'node:net'
@@ -373,9 +373,17 @@ async function checkCommentsStory(browser, engine, viewport) {
         const rect = document.querySelector('.comments-panel')?.getBoundingClientRect()
         return rect ? { x: rect.x, right: rect.right, width: rect.width } : null
       })(),
+      sortStyle: (() => {
+        const select = document.querySelector('.comments-sort select')
+        if (!select) return null
+        const style = getComputedStyle(select)
+        return { appearance: style.appearance, backgroundColor: style.backgroundColor, color: style.color }
+      })(),
     }))
     assert.ok(layout.scrollWidth <= layout.width + 1, `comments story overflows at ${viewport}px: ${JSON.stringify(layout)}`)
     assert.ok(layout.panel && layout.panel.x >= 0 && layout.panel.right <= viewport + 1, `comments panel escapes the viewport at ${viewport}px: ${JSON.stringify(layout.panel)}`)
+    assert.equal(layout.sortStyle?.appearance, 'none', `sort control uses native platform styling in ${engine}`)
+    assert.notEqual(layout.sortStyle?.backgroundColor, 'rgba(0, 0, 0, 0)', 'sort control has an explicit theme surface')
     assert.deepEqual(errors, [], `${engine} comments page raised browser exceptions`)
     const screenshot = [390, 1440].includes(viewport)
       ? `/tmp/deardaily-release-comments-${engine}-${viewport}.png`
