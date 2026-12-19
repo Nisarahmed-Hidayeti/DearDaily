@@ -33,8 +33,8 @@ const profile = {
   joined_month: '2026-12',
   stories_collapsed: false,
 }
-const core = ['/', '/app/write', '/app/journal', '/app/settings', '/explore', '/auth/sign-up']
-const widths = [320, 360, 390, 412, 768, 1366, 1920]
+const core = ['/', '/app/write', '/app/journal', '/app/settings', '/explore', '/auth/sign-up', `/explore/published/${uuid}`]
+const widths = [320, 360, 390, 430, 768, 1024, 1440, 1920]
 const extras = [
   '/online-journal', '/journal-prompts', '/journal-entry-examples',
   '/guides/journaling-for-students', '/guides/gratitude-journaling',
@@ -48,9 +48,9 @@ const extras = [
   '/dev/journal-check', '/dev/rich-check', '/dev/community-check',
   '/dev/profile-photo-workshop', '/explore/samples/not-found',
   `/explore/${uuid}`, '/app/entries/morning', '/u/synthetic',
-  `/app/write/${guestEntry}`, `/explore/published/${uuid}`,
+  `/app/write/${guestEntry}`,
 ]
-assert.equal(core.length * widths.length * 3 + extras.length, 168)
+assert.equal(core.length * widths.length * 3 + extras.length, 209)
 
 const staticPages = new Map([
   ['/online-journal', 'online-journal.html'],
@@ -77,12 +77,13 @@ async function freePort() {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
   return port
 }
-function buildSynthetic() {
+function buildSynthetic(commentsEnabled = false) {
   const env = {
     ...process.env,
     VITE_ENABLE_RICH_EDITOR: 'true',
     VITE_ENABLE_COMMUNITY: 'true',
     VITE_ENABLE_JOURNALS: 'true',
+    VITE_ENABLE_COMMENTS: commentsEnabled ? 'true' : 'false',
     VITE_ALLOW_SIGNUP: 'true',
     VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
     VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_syntheticfixturekey',
@@ -175,7 +176,28 @@ async function installFixture(context, path) {
     const url = new URL(request.url())
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS' }, body: '' })
     let data = []
-    if (url.pathname.endsWith('/public_stories')) {
+    if (url.pathname.endsWith('/rpc/dd_comments_rollout_enabled')) {
+      data = true
+    } else if (url.pathname.endsWith('/rpc/dd_get_comment_roots')) {
+      data = {
+        available: true,
+        thread_id: 'b1000000-0000-4000-8000-000000000001',
+        generation: 'b2000000-0000-4000-8000-000000000001',
+        mode: 'both',
+        total_count: 1,
+        roots: [{
+          id: 'b3000000-0000-4000-8000-000000000001',
+          parent_id: null,
+          body: 'Synthetic visual reference conversation.',
+          created_at: '2026-12-19T09:30:00.000Z',
+          author: { kind: 'anonymous', label: 'Anonymous' },
+          reply_count: 0,
+          has_more_replies: false,
+        }],
+        has_more: false,
+        next_cursor: null,
+      }
+    } else if (url.pathname.endsWith('/public_stories')) {
       data = [story]
       if (url.searchParams.has('id') && !url.searchParams.get('id').includes(uuid)) data = []
     } else if (url.pathname.endsWith('/public_profiles')) {
@@ -223,6 +245,7 @@ async function waitReady(page, spec) {
   }
   if (spec.name === 'seeded public story') {
     await page.getByText(story.body, { exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
+    assert.equal(await page.getByRole('heading', { name: 'Comments', exact: true }).count(), 0, 'comments remain absent when the feature flag is off')
   }
   if (spec.name === 'seeded public profile') {
     await page.getByText(profile.bio, { exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
@@ -320,6 +343,49 @@ async function checkOne(browser, engine, viewport, requestedPath) {
       exceptions, consoleErrors, blockedExternal: blockedExternal.length,
       screenshot, result: 'FAIL', error: String(error?.stack ?? error),
     }
+    records.push(record)
+    failures.push(record)
+  } finally {
+    await context.close()
+  }
+}
+async function checkCommentsStory(browser, engine, viewport) {
+  const context = await browser.newContext({
+    viewport: { width: viewport, height: 900 },
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+  })
+  await installFixture(context, `/explore/published/${uuid}`)
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  try {
+    await page.goto(`${origin}/explore/published/${uuid}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
+    await page.getByRole('heading', { name: story.title, exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
+    await page.getByText(story.body, { exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
+    await page.getByRole('heading', { name: 'Comments', exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
+    await page.getByText('Synthetic visual reference conversation.', { exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
+    await page.getByRole('link', { name: 'Sign in' }).waitFor({ state: 'visible', timeout: timeoutMs })
+    const layout = await page.evaluate(() => ({
+      width: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      panel: (() => {
+        const rect = document.querySelector('.comments-panel')?.getBoundingClientRect()
+        return rect ? { x: rect.x, right: rect.right, width: rect.width } : null
+      })(),
+    }))
+    assert.ok(layout.scrollWidth <= layout.width + 1, `comments story overflows at ${viewport}px: ${JSON.stringify(layout)}`)
+    assert.ok(layout.panel && layout.panel.x >= 0 && layout.panel.right <= viewport + 1, `comments panel escapes the viewport at ${viewport}px: ${JSON.stringify(layout.panel)}`)
+    assert.deepEqual(errors, [], `${engine} comments page raised browser exceptions`)
+    const screenshot = [390, 1440].includes(viewport)
+      ? `/tmp/deardaily-release-comments-${engine}-${viewport}.png`
+      : undefined
+    if (screenshot) await page.screenshot({ path: screenshot, fullPage: true })
+    records.push({ engine, viewport, path: `/explore/published/${uuid} [comments enabled, read-only visitor]`, expected: 'story and public comments render with sign-in prompt', overflowPx: layout.scrollWidth - layout.width, screenshot, result: 'PASS' })
+  } catch (error) {
+    const screenshot = evidencePath(engine, viewport, `/explore-published-comments-${viewport}`)
+    await page.screenshot({ path: screenshot, fullPage: true }).catch(() => undefined)
+    const record = { engine, viewport, path: `/explore/published/${uuid} [comments enabled, read-only visitor]`, expected: 'story and public comments render with sign-in prompt', screenshot, result: 'FAIL', error: String(error?.stack ?? error) }
     records.push(record)
     failures.push(record)
   } finally {
@@ -454,6 +520,16 @@ try {
       await checkDelayedChunk(browser, 'Explore', '/explore', `.story-card[data-story-id="${uuid}"]`)
       await checkKeyboardZoomAndMenus(browser)
     }
+    await browser.close()
+    browser = undefined
+  }
+  buildSynthetic(true)
+  await waitForServer(origin, preview)
+  for (const engine of engines) {
+    const type = browserTypes[engine]
+    assert.ok(type, `Unsupported engine: ${engine}`)
+    browser = await type.launch({ headless: true })
+    for (const width of widths) await checkCommentsStory(browser, engine, width)
     await browser.close()
     browser = undefined
   }
