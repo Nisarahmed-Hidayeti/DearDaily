@@ -8,12 +8,16 @@ DearDaily Web v1.0.0 is
 
 The checked-in release boundary at
 `release-boundaries/web-v1.1.0.json` reserves the intentional jump from that
-baseline to comments release `web-v1.1.0`. No `web-v1.0.x` tags are created to
-fill the gap. Later verified releases increment from the last web tag, so the
-next patch is `web-v1.1.1`; `1.1.9` advances to `1.2.0` and `1.99.9` to `2.0.0`.
+baseline to comments release `web-v1.1.0`. Any already-issued, ordered
+`web-v1.0.x` history before the marker is preserved; the publisher does not
+invent missing tags to fill the gap. Later verified releases increment from
+the last web tag, so the next patch is `web-v1.1.1`; `1.1.9` advances to `1.2.0`
+and `1.99.9` to `2.0.0`.
 
-There is one publisher: the manual release command below. The pull request
-workflow only verifies code; it never creates tags. The publisher requires the
+PR #254 introduced the original web-series baseline, numbering logic, tests,
+and automatic tag workflow. This release adapts its numbering and race tests,
+and replaces that automatic workflow with one manually gated publisher. The
+pull request workflow only verifies code; it never creates tags. The publisher requires the
 exact current main SHA, every currently required branch check, the active
 production Netlify deploy for that SHA, both production comments build flags,
 the public server rollout switch, and successful live health and security.txt

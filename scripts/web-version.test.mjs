@@ -11,7 +11,7 @@ const boundary = sha(2)
 describe('DearDaily web release boundary', () => {
   it('keeps the saved v1.0.0 source and jumps directly to comments v1.1.0', () => {
     expect(planVerifiedTags({
-      history: [boundary],
+      history: [baselineSource, boundary],
       tags: new Map(),
       boundarySha: boundary,
       releaseSha: boundary,
@@ -20,11 +20,31 @@ describe('DearDaily web release boundary', () => {
       [boundaryTag, boundary],
     ])
     expect(planVerifiedTags({
-      history: [boundary],
+      history: [baselineSource, boundary],
       tags: new Map([['web-v1.0.0', baselineSource]]),
       boundarySha: boundary,
       releaseSha: boundary,
     })).toEqual([[boundaryTag, boundary]])
+  })
+
+  it('keeps existing ordered 1.0.x releases and jumps directly to 1.1.0', () => {
+    const oldCommits = Array.from({ length: 9 }, (_, index) => sha(index + 3))
+    const history = [baselineSource, ...oldCommits, boundary]
+    const tags = new Map([
+      ['web-v1.0.0', baselineSource],
+      ...oldCommits.map((commit, index) => [`web-v1.0.${index + 1}`, commit]),
+    ])
+    expect(planVerifiedTags({ history, tags, boundarySha: boundary, releaseSha: boundary }))
+      .toEqual([[boundaryTag, boundary]])
+    expect(() => planVerifiedTags({
+      history,
+      tags: new Map([
+        ['web-v1.0.0', baselineSource],
+        ['web-v1.0.2', oldCommits[1]],
+      ]),
+      boundarySha: boundary,
+      releaseSha: boundary,
+    })).toThrow(/1.0.x/)
   })
 
   it('increments patch, minor and major boundaries correctly', () => {
@@ -35,8 +55,19 @@ describe('DearDaily web release boundary', () => {
     expect(nextVersion('10.99.9')).toBe('11.0.0')
   })
 
+  it('preserves the existing 1,000-release progression within a major', () => {
+    let version = '1.0.0'
+    for (let minor = 0; minor <= 99; minor++) {
+      for (let patch = 0; patch <= 9; patch++) {
+        expect(version).toBe(`1.${minor}.${patch}`)
+        version = nextVersion(version)
+      }
+    }
+    expect(version).toBe('2.0.0')
+  })
+
   it('tags a later release only from an ordered verified main history', () => {
-    const history = [boundary, sha(3), sha(4)]
+    const history = [baselineSource, boundary, sha(3), sha(4)]
     const tags = new Map([
       ['web-v1.0.0', baselineSource],
       [boundaryTag, boundary],
@@ -51,15 +82,15 @@ describe('DearDaily web release boundary', () => {
   })
 
   it('refuses superseded, failed, skipped, out-of-order or conflicting releases', () => {
-    expect(() => planVerifiedTags({ history: [boundary], tags: new Map(), boundarySha: boundary, releaseSha: sha(3) })).toThrow()
-    expect(() => planVerifiedTags({ history: [boundary, sha(3)], tags: new Map([['web-v1.0.0', sha(9)]]), boundarySha: boundary, releaseSha: sha(3) })).toThrow()
-    expect(() => planVerifiedTags({ history: [boundary, sha(3), sha(4)], tags: new Map([
+    expect(() => planVerifiedTags({ history: [baselineSource, boundary], tags: new Map(), boundarySha: boundary, releaseSha: sha(3) })).toThrow()
+    expect(() => planVerifiedTags({ history: [baselineSource, boundary, sha(3)], tags: new Map([['web-v1.0.0', sha(9)]]), boundarySha: boundary, releaseSha: sha(3) })).toThrow()
+    expect(() => planVerifiedTags({ history: [baselineSource, boundary, sha(3), sha(4)], tags: new Map([
       ['web-v1.0.0', baselineSource], [boundaryTag, boundary], ['web-v1.1.2', sha(3)],
     ]), boundarySha: boundary, releaseSha: sha(4) })).toThrow()
-    expect(() => planVerifiedTags({ history: [boundary, sha(3), sha(4)], tags: new Map([
+    expect(() => planVerifiedTags({ history: [baselineSource, boundary, sha(3), sha(4)], tags: new Map([
       ['web-v1.0.0', baselineSource], [boundaryTag, boundary], ['web-v1.1.1', sha(4)], ['web-v1.1.2', sha(3)],
     ]), boundarySha: boundary, releaseSha: sha(4) })).toThrow()
-    expect(() => planVerifiedTags({ history: [boundary, sha(3)], tags: new Map([
+    expect(() => planVerifiedTags({ history: [baselineSource, boundary, sha(3)], tags: new Map([
       ['web-v1.0.0', baselineSource], [boundaryTag, sha(9)],
     ]), boundarySha: boundary, releaseSha: sha(3) })).toThrow()
     expect(() => assertChecksGreen(['verify', 'CodeQL'], [
@@ -75,8 +106,8 @@ describe('DearDaily web release boundary', () => {
       [boundaryTag, boundary],
       ['web-v1.1.1', sha(3)],
     ])
-    expect(planVerifiedTags({ history: [boundary, sha(3)], tags, boundarySha: boundary, releaseSha: sha(3) })).toEqual([])
-    expect(() => planVerifiedTags({ history: [boundary, sha(3)], tags, boundarySha: boundary, releaseSha: boundary })).toThrow(/newer/)
+    expect(planVerifiedTags({ history: [baselineSource, boundary, sha(3)], tags, boundarySha: boundary, releaseSha: sha(3) })).toEqual([])
+    expect(() => planVerifiedTags({ history: [baselineSource, boundary, sha(3)], tags, boundarySha: boundary, releaseSha: boundary })).toThrow(/newer/)
   })
 
   it('rejects noncanonical web versions', () => {

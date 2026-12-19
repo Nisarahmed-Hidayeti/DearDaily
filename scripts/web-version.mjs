@@ -43,6 +43,9 @@ export function planVerifiedTags({ history, tags, boundarySha, releaseSha }) {
   const releasePosition = positions.get(releaseSha)
   if (boundaryPosition === undefined || releasePosition === undefined || releasePosition < boundaryPosition)
     throw new Error('Release commit is outside the approved first-parent boundary')
+  const baselinePosition = positions.get(baselineSource)
+  if (baselinePosition === undefined || baselinePosition > boundaryPosition)
+    throw new Error('The saved v1.0.0 source is outside the approved first-parent boundary')
 
   const tagEntries = [...tags.entries()].sort(([a], [b]) => compareVersions(a, b))
   const refs = new Map(tagEntries)
@@ -51,9 +54,24 @@ export function planVerifiedTags({ history, tags, boundarySha, releaseSha }) {
   if (!baseline && tagEntries.some(([name]) => name !== baselineTag))
     throw new Error('Web tags exist without the required saved baseline')
 
+  // Preserve already-issued 1.0.x versions before the feature marker. The
+  // marker reserves the intentional next step as 1.1.0, with no fake tags.
+  let previousVersion = '1.0.0'
+  let previousPosition = baselinePosition
+  const earlierTags = tagEntries.filter(([name]) => name !== baselineTag && compareVersions(name, boundaryTag) < 0)
+  for (const [name, sha] of earlierTags) {
+    const expected = `web-v${nextVersion(previousVersion)}`
+    const position = positions.get(sha)
+    if (name !== expected || expected === boundaryTag || position === undefined ||
+      position <= previousPosition || position >= boundaryPosition)
+      throw new Error('Existing 1.0.x tags are conflicting or out of first-parent order')
+    previousVersion = name.slice('web-v'.length)
+    previousPosition = position
+  }
+
   const boundary = refs.get(boundaryTag)
   if (!boundary) {
-    if (tagEntries.some(([name]) => name !== baselineTag))
+    if (tagEntries.some(([name]) => compareVersions(name, boundaryTag) > 0))
       throw new Error('The reserved v1.1.0 boundary was skipped or already conflicted')
     return [
       ...(baseline ? [] : [[baselineTag, baselineSource]]),
@@ -64,10 +82,9 @@ export function planVerifiedTags({ history, tags, boundarySha, releaseSha }) {
   if (boundaryPositionInHistory === undefined || boundaryPositionInHistory < boundaryPosition)
     throw new Error('The existing v1.1.0 tag conflicts with the approved boundary')
 
-  let previousVersion = '1.1.0'
-  let previousPosition = boundaryPositionInHistory
-  for (const [name, sha] of tagEntries) {
-    if (name === baselineTag || name === boundaryTag) continue
+  previousVersion = '1.1.0'
+  previousPosition = boundaryPositionInHistory
+  for (const [name, sha] of tagEntries.filter(([tag]) => compareVersions(tag, boundaryTag) > 0)) {
     const expected = `web-v${nextVersion(previousVersion)}`
     if (name !== expected) throw new Error('Web release tags contain a gap or reordering')
     const position = positions.get(sha)
