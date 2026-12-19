@@ -73,3 +73,58 @@ it('uses the richer Midnight Purple palette and readable button colors', () => {
     style.remove()
   }
 })
+
+it('keeps sRGB fallbacks and adds P3 accent tokens for wide-gamut displays', () => {
+  const style = document.createElement('style')
+  style.textContent = readFileSync('src/styles/palettes.css', 'utf8')
+  document.head.append(style)
+  try {
+    const supportsRule = Array.from(style.sheet!.cssRules).find((rule) =>
+      rule.cssText.startsWith('@supports'),
+    ) as CSSSupportsRule | undefined
+    expect(supportsRule).toBeDefined()
+
+    const gamutRule = Array.from(supportsRule!.cssRules).find((rule) =>
+      rule.cssText.startsWith('@media'),
+    ) as CSSMediaRule | undefined
+    expect(gamutRule?.conditionText).toContain('color-gamut: p3')
+
+    const paletteRules = Array.from(gamutRule!.cssRules).filter(
+      (rule): rule is CSSStyleRule => 'selectorText' in rule,
+    )
+    const p3ThemeNames = [
+      'midnight-purple',
+      'forest-green',
+      'paper-white',
+      'warm-sepia',
+      'deep-ocean',
+    ]
+
+    for (const theme of p3ThemeNames) {
+      const rule = paletteRules.find((item) =>
+        item.selectorText.includes(`[data-theme='${theme}']`),
+      )
+      expect(rule, theme).toBeDefined()
+      for (const token of [
+        '--accent',
+        '--emphasis',
+        '--button-start',
+        '--button-end',
+        '--button-hover',
+        '--focus',
+      ])
+        expect(
+          rule!.style.getPropertyValue(token).trim(),
+          `${theme} ${token}`,
+        ).toMatch(/^color\(display-p3 /)
+    }
+
+    expect(
+      paletteRules.some((rule) =>
+        rule.selectorText.includes("[data-theme='obsidian-black']"),
+      ),
+    ).toBe(false)
+  } finally {
+    style.remove()
+  }
+})

@@ -298,11 +298,11 @@ async function placeCaretAtTextOffset(editor, text, offset) {
   assert.ok(offset >= 0 && offset <= text.length, 'caret offset is in the text')
   assert.equal(await editor.innerText(), text, 'the plain-text paragraph is available')
 
-  // Focus can restore a browser-specific ProseMirror selection after autosave
-  // or route creation. Read that actual position, then move by the measured
-  // distance instead of relying on Home shortcuts, which differ across engines
-  // for wrapped contenteditables.
-  await editor.focus()
+  // After autosave changes the route, a real click restores keyboard focus in
+  // Firefox; DOM-only focus() is unreliable for contenteditables. Read the
+  // caret position and use measured movement instead of Home shortcuts, which
+  // differ across engines for wrapped contenteditables.
+  await editor.click()
   const initial = await editor.evaluate((root) => {
     const selection = root.ownerDocument.getSelection()
     if (!selection?.anchorNode || !root.contains(selection.anchorNode))
