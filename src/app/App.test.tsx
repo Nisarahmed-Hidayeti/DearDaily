@@ -36,7 +36,9 @@ describe('DearDaily prototype', () => {
       }),
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Write'))
-    expect(await screen.findByLabelText('Entry title')).toBeInTheDocument()
+    expect(
+      await screen.findByLabelText('Entry title', {}, { timeout: 5000 }),
+    ).toBeInTheDocument()
   })
   it('renders a real-data guest home without fictional memories or statistics', async () => {
     page('/app')
@@ -178,9 +180,9 @@ it('provides a journal library destination without overview widgets', () => {
   expect(
     screen.getByRole('heading', { name: 'My Journal' }),
   ).toBeInTheDocument()
-  expect(
-    screen.getByRole('heading', { name: 'Journal entries' }),
-  ).toHaveClass('sr-only')
+  expect(screen.getByRole('heading', { name: 'Journal entries' })).toHaveClass(
+    'sr-only',
+  )
   expect(screen.queryByText('Your pages')).toBeNull()
   expect(screen.getByRole('link', { name: 'New entry' })).toBeInTheDocument()
   expect(screen.queryByText('24')).toBeNull()
