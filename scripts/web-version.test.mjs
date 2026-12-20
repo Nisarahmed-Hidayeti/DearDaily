@@ -3,7 +3,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { assertChecksGreen, baselineSource, boundaryTag, nextVersion, planVerifiedTags } from './web-version.mjs'
+import { assertChecksGreen, baselineSource, boundaryTag, includeSavedBaselineInMainline, nextVersion, planVerifiedTags } from './web-version.mjs'
 
 const sha = (number) => number.toString(16).padStart(40, '0')
 const boundary = sha(2)
@@ -25,6 +25,38 @@ describe('DearDaily web release boundary', () => {
       boundarySha: boundary,
       releaseSha: boundary,
     })).toEqual([[boundaryTag, boundary]])
+  })
+
+  it('places a saved baseline merged as a second parent before the first mainline merge containing it', () => {
+    const beforeMerge = sha(31)
+    const baselineMerge = sha(32)
+    const history = [beforeMerge, baselineMerge, boundary]
+    const ordered = includeSavedBaselineInMainline(
+      history,
+      (ancestor, descendant) => ancestor === baselineSource && descendant === baselineMerge,
+    )
+    expect(ordered).toEqual([beforeMerge, baselineSource, baselineMerge, boundary])
+    expect(planVerifiedTags({
+      history: ordered,
+      tags: new Map(),
+      boundarySha: boundary,
+      releaseSha: boundary,
+    })).toEqual([
+      ['web-v1.0.0', baselineSource],
+      [boundaryTag, boundary],
+    ])
+    expect(() => includeSavedBaselineInMainline(history, () => false))
+      .toThrow(/not reachable from main/)
+    const afterBoundary = includeSavedBaselineInMainline(
+      [beforeMerge, boundary, baselineMerge],
+      (ancestor, descendant) => ancestor === baselineSource && descendant === baselineMerge,
+    )
+    expect(() => planVerifiedTags({
+      history: afterBoundary,
+      tags: new Map(),
+      boundarySha: boundary,
+      releaseSha: baselineMerge,
+    })).toThrow(/outside the approved first-parent boundary/)
   })
 
   it('keeps existing ordered 1.0.x releases and jumps directly to 1.1.0', () => {

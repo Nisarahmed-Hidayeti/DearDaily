@@ -14,6 +14,12 @@ invent missing tags to fill the gap. Later verified releases increment from
 the last web tag, so the next patch is `web-v1.1.1`; `1.1.9` advances to `1.2.0`
 and `1.99.9` to `2.0.0`.
 
+The saved baseline can be the second parent of a protected merge into main.
+The publisher still requires the release branch to point to the exact saved
+source, proves that source is an ancestor of the first mainline merge that
+contains it, and orders the baseline before that merge and the v1.1.0 boundary.
+An unreachable baseline or one merged after the boundary is rejected.
+
 PR #254 introduced the original web-series baseline, numbering logic, tests,
 and automatic tag workflow. This release adapts its numbering and race tests,
 and replaces that automatic workflow with one manually gated publisher. The
