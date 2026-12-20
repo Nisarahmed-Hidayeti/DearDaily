@@ -257,9 +257,11 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
     check(await commenter.page.getByRole('radio', { name: 'Anonymous' }).isChecked(), 'anonymous identity is the default posting choice')
     await composer.fill('Synthetic UI anonymous root')
     await commenter.page.getByRole('button', { name: 'Post', exact: true }).click()
-    await commenter.page.getByText('Your comment is posted.', { exact: true }).waitFor()
-    const anonymousRoot = commenter.page.locator('.comments-root').filter({ hasText: 'Synthetic UI anonymous root' })
-    await anonymousRoot.waitFor()
+    const anonymousRoot = await waitForUiResult(
+      commenter.page,
+      commenter.page.locator('.comments-root').filter({ hasText: 'Synthetic UI anonymous root' }),
+      'anonymous comment',
+    )
     check(await anonymousRoot.locator('.comment-author').innerText() === 'Anonymous', 'signed-in writer can post anonymously through the browser')
 
     const namedCommenter = await signIn(replier, 'Synthetic named commenter')
@@ -268,7 +270,11 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
     await identityChoice.click()
     await namedCommenter.page.getByLabel('Write a comment').fill('Synthetic UI named root')
     await namedCommenter.page.getByRole('button', { name: 'Post', exact: true }).click()
-    await namedCommenter.page.getByText('Your comment is posted.', { exact: true }).waitFor()
+    await waitForUiResult(
+      namedCommenter.page,
+      namedCommenter.page.locator('.comments-root').filter({ hasText: 'Synthetic UI named root' }),
+      'named comment',
+    )
     check(await namedCommenter.page.getByText('Synthetic UI Replier', { exact: true }).count() > 0, 'named identity is shown only after explicit browser choice')
 
     await commenter.page.reload()
@@ -278,8 +284,12 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
     const replyComposer = commenter.page.getByLabel('Write a comment')
     await replyComposer.fill('Synthetic UI cross-account reply')
     await commenter.page.getByRole('button', { name: 'Post', exact: true }).click()
-    await commenter.page.getByText('Your comment is posted.', { exact: true }).waitFor()
-    check(await commenter.page.getByText('Synthetic UI cross-account reply', { exact: true }).isVisible(), 'second synthetic account posts and sees a cross-account reply')
+    const crossAccountReply = await waitForUiResult(
+      commenter.page,
+      commenter.page.getByText('Synthetic UI cross-account reply', { exact: true }),
+      'cross-account reply',
+    )
+    check(await crossAccountReply.isVisible(), 'second synthetic account posts and sees a cross-account reply')
 
     const reporter = await signIn(moderator, 'Synthetic reporter')
     const reportTarget = reporter.page.locator('.comments-root').filter({ hasText: 'Synthetic UI anonymous root' })
@@ -349,6 +359,17 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
 
 async function pageWait(page, exactText) {
   await page.getByText(exactText, { exact: true }).waitFor()
+}
+
+async function waitForUiResult(page, locator, label) {
+  try {
+    await locator.waitFor()
+  } catch (error) {
+    const statuses = await page.getByRole('status').allTextContents().catch(() => [])
+    console.error(`${label} UI status: ${JSON.stringify(statuses)}`)
+    throw error
+  }
+  return locator
 }
 
 try {
