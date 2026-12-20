@@ -196,6 +196,9 @@ try {
   })
   check(Boolean(blockedReply.error), 'blocked account cannot reply to the block owner')
   const blockerStoryId = randomUUID()
+  assert.ifError((await reader.client.from('journal_entries').insert({
+    id: blockerStoryId, user_id: reader.id, title: 'Synthetic blocker-owned story source', body: 'Local-only source fixture.',
+  })).error)
   assert.ifError((await reader.client.from('public_stories').insert({
     id: blockerStoryId, user_id: reader.id, title: 'Synthetic blocker-owned story', body: 'Local-only block fixture.',
   })).error)
