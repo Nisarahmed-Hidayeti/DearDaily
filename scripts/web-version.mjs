@@ -19,6 +19,20 @@ export function nextVersion(version) {
   return `${BigInt(major) + 1n}.0.0`
 }
 
+export function includeSavedBaselineInMainline(history, isAncestor) {
+  if (!Array.isArray(history) || !history.length)
+    throw new Error('Missing main history')
+  if (history.includes(baselineSource)) return history
+  const mergePosition = history.findIndex((commit) => isAncestor(baselineSource, commit))
+  if (mergePosition < 0)
+    throw new Error('The saved v1.0.0 source is not reachable from main')
+  return [
+    ...history.slice(0, mergePosition),
+    baselineSource,
+    ...history.slice(mergePosition),
+  ]
+}
+
 function versionNumber(tag) {
   const match = /^web-v([1-9]\d*)\.(0|[1-9]\d?)\.(\d)$/.exec(tag)
   if (!match) throw new Error(`Invalid web tag: ${tag}`)
@@ -223,8 +237,16 @@ export async function publishVerifiedRelease(sha, deployId) {
   const runs = jsonCommand('gh', ['api', `repos/Nisarahmed-Hidayeti/DearDaily/commits/${sha}/check-runs`]).check_runs ?? []
   assertChecksGreen(required, runs)
 
-  const history = git('rev-list', '--first-parent', '--reverse', sha).split('\n').filter(Boolean)
-  const boundarySha = readBoundary(history)
+  const firstParentHistory = git('rev-list', '--first-parent', '--reverse', sha).split('\n').filter(Boolean)
+  const history = includeSavedBaselineInMainline(firstParentHistory, (ancestor, descendant) => {
+    try {
+      git('merge-base', '--is-ancestor', ancestor, descendant)
+      return true
+    } catch {
+      return false
+    }
+  })
+  const boundarySha = readBoundary(firstParentHistory)
   verifyProduction(deployId, sha)
   await verifyLivePages()
   await verifyCommentsAreActive()
