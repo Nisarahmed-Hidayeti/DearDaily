@@ -17,6 +17,14 @@ export interface AuthConfig {
 export function readAuthConfig(
   env: Record<string, unknown>,
 ): AuthConfig | null {
+  // Netlify deploy previews inherit site-level Supabase values unless a safe
+  // preview backend is configured. Until then, fail closed before creating a
+  // client so preview JavaScript cannot read or write production account data.
+  if (
+    env.VITE_NETLIFY_CONTEXT === 'deploy-preview' ||
+    env.VITE_NETLIFY_CONTEXT === 'branch-deploy'
+  )
+    return null
   const url = env.VITE_SUPABASE_URL
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
   if (typeof url !== 'string' || typeof key !== 'string') return null

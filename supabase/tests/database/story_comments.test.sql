@@ -102,6 +102,7 @@ select throws_ok($$select comment_identity_epoch from public.public_profiles$$,'
 select set_config('test.block_receipt',public.dd_block_comment_author(current_setting('test.root_id')::uuid)::text,true);
 select is(jsonb_array_length(public.dd_my_comment_blocks()),1,'block receipt can be privately reviewed');
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok($$select public.dd_post_comment('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,current_setting('test.named_id')::uuid,'Blocked reply','anonymous','c3000000-0000-4000-8000-000000000023')$$,'42501',null,'blocking prevents a reply to the blocker');
 select throws_ok($$select public.dd_post_comment('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,null,'Blocked interaction','anonymous','c3000000-0000-4000-8000-000000000021')$$,'42501',null,'blocking prevents the other account from contacting the blocker');
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select lives_ok($$select public.dd_unblock_comment_author(current_setting('test.block_receipt')::uuid)$$,'block owner can undo a block using its private receipt');

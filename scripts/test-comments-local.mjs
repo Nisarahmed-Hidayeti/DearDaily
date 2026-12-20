@@ -186,13 +186,29 @@ try {
   await rpc(owner.client, 'dd_mark_comment_notification_read', { p_notification_id: notifications[0].id })
   check(Boolean((await rpc(owner.client, 'dd_my_comment_notifications')).find((item) => item.id === notifications[0].id)?.read_at), 'writer can mark a notification read')
 
+  const blockerComment = await post(reader, null, 'Synthetic block owner comment.')
   const receipt = await rpc(reader.client, 'dd_block_comment_author', { p_comment_id: reply.comment.id })
   check(typeof receipt === 'string', 'reader can block a commenter with a private receipt')
+  const blockedReply = await replier.client.rpc('dd_post_comment', {
+    p_story_id: storyId, p_thread_id: preferences.discussion_id,
+    p_parent_id: blockerComment.comment.id, p_body: 'This reply is blocked.',
+    p_mode: 'anonymous', p_request_id: randomUUID(), p_identity_epoch: null,
+  })
+  check(Boolean(blockedReply.error), 'blocked account cannot reply to the block owner')
+  const blockerStoryId = randomUUID()
+  assert.ifError((await reader.client.from('public_stories').insert({
+    id: blockerStoryId, user_id: reader.id, title: 'Synthetic blocker-owned story', body: 'Local-only block fixture.',
+  })).error)
+  const blockerStory = await rpc(reader.client, 'dd_owner_comment_settings', { p_story_id: blockerStoryId })
+  await rpc(reader.client, 'dd_set_story_comment_settings', {
+    p_story_id: blockerStoryId, p_mode: 'both', p_notifications: false, p_confirm_reopen: false,
+  })
   const blockedWrite = await replier.client.rpc('dd_post_comment', {
-    p_story_id: storyId, p_thread_id: preferences.discussion_id, p_parent_id: null,
+    p_story_id: blockerStoryId, p_thread_id: blockerStory.discussion_id, p_parent_id: null,
     p_body: 'This contact is blocked.', p_mode: 'anonymous', p_request_id: randomUUID(), p_identity_epoch: null,
   })
-  check(Boolean(blockedWrite.error), 'server blocks interaction in either direction')
+  check(Boolean(blockedWrite.error), 'blocked account cannot comment on the block owner’s story')
+  assert.ifError((await reader.client.from('public_stories').delete().eq('id', blockerStoryId)).error)
   await rpc(reader.client, 'dd_unblock_comment_author', { p_receipt: receipt })
   check((await rpc(reader.client, 'dd_my_comment_blocks')).length === 0, 'block owner can undo a block with its receipt')
 

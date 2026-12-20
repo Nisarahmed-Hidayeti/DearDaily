@@ -19,6 +19,26 @@ describe('authentication configuration and redirect boundaries', () => {
       readAuthConfig({ ...valid, VITE_ENABLE_GOOGLE_AUTH: true }),
     ).toMatchObject({ googleEnabled: false })
   })
+  it.each(['deploy-preview', 'branch-deploy'])(
+    'never initializes the production client for Netlify %s builds',
+    (context) => {
+      expect(
+        readAuthConfig({ ...valid, VITE_NETLIFY_CONTEXT: context }),
+      ).toBeNull()
+    },
+  )
+  it('keeps production and local configuration available', () => {
+    expect(
+      readAuthConfig({ ...valid, VITE_NETLIFY_CONTEXT: 'production' }),
+    ).not.toBeNull()
+    expect(
+      readAuthConfig({
+        VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
+        VITE_SUPABASE_PUBLISHABLE_KEY: valid.VITE_SUPABASE_PUBLISHABLE_KEY,
+        VITE_NETLIFY_CONTEXT: 'dev',
+      }),
+    ).not.toBeNull()
+  })
   it.each([
     {},
     { ...valid, VITE_SUPABASE_URL: 'https://evil.example' },

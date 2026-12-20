@@ -7,6 +7,12 @@ and future story starts with comments **off**. Keep comments closed until the
 schema, the exact production build, recovery state, and account-backed checks
 have all been verified.
 
+Netlify deploy previews and branch deploys intentionally have no connected
+Supabase backend until an isolated hosted test project is provisioned. Their
+builds use a rejected placeholder endpoint and disable account, community,
+profile-image, and comment features. Verify this boundary on every preview;
+never configure previews to use the production Supabase project.
+
 ## Before applying the migration
 
 1. Confirm the Supabase project reference, production site ID, current main
