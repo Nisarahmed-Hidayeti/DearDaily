@@ -332,7 +332,12 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
       'deleted comment placeholder',
     )
     await namedCommenter.page.getByRole('button', { name: /Read 1 reply/ }).click()
-    check(await namedCommenter.page.getByText('Synthetic UI cross-account reply', { exact: true }).isVisible(), 'deleting a parent preserves the unrelated reply as a neutral placeholder')
+    const preservedReply = await waitForUiResult(
+      namedCommenter.page,
+      namedCommenter.page.getByText('Synthetic UI cross-account reply', { exact: true }),
+      'preserved cross-account reply',
+    )
+    check(await preservedReply.isVisible(), 'deleting a parent preserves the unrelated reply as a neutral placeholder')
 
     await commenter.page.goto(`${origin}/account/privacy`)
     await commenter.page.getByRole('heading', { name: 'Comments and public identity' }).waitFor()
