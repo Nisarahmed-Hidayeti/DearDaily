@@ -294,34 +294,62 @@ async function eventually(condition, message, limit = 25000) {
   throw new Error(message)
 }
 
-async function placeCaretAtTextOffset(editor, text, offset) {
+async function placeCaretAtTextOffset(page, editor, text, offset) {
   assert.ok(offset >= 0 && offset <= text.length, 'caret offset is in the text')
-  assert.equal(await editor.innerText(), text, 'the plain-text paragraph is available')
 
-  // A real click restores focus in Firefox after autosave changes the route;
-  // DOM-only focus() is unreliable there. Establish the caret exactly after
-  // that click because center placement plus repeated arrow presses produced
-  // inconsistent offsets in CI. Toolbar clicks and typing/history remain real
-  // input events.
-  await editor.click()
-  const caret = await editor.evaluate((root, { text: expectedText, caretOffset }) => {
+  // A real click restores focus after autosave changes the route; DOM-only
+  // focus() is unreliable in Firefox. Place the click on the measured edge of
+  // the target character instead of clicking the editor center and issuing a
+  // variable number of arrow presses, which produced inconsistent offsets in
+  // CI. Toolbar clicks and typing/history remain real input events.
+  let point = null
+  let lastError = null
+  for (let attempt = 0; attempt < 5 && !point; attempt += 1) {
+    try {
+      await editor.waitFor({ state: 'visible' })
+      assert.equal(await editor.innerText(), text, 'the plain-text paragraph is available')
+      await editor.scrollIntoViewIfNeeded()
+      point = await editor.evaluate((root, { text: expectedText, caretOffset }) => {
+        const doc = root.ownerDocument
+        const walker = doc.createTreeWalker(root, 4)
+        let textNode = walker.nextNode()
+        while (textNode && textNode.textContent !== expectedText)
+          textNode = walker.nextNode()
+        if (!textNode || expectedText.length === 0) return null
+        const charOffset = Math.min(caretOffset, expectedText.length - 1)
+        const range = doc.createRange()
+        range.setStart(textNode, charOffset)
+        range.setEnd(textNode, charOffset + 1)
+        const charRect = range.getBoundingClientRect()
+        const inset = Math.min(0.5, charRect.width / 4)
+        const x = caretOffset === expectedText.length
+          ? charRect.right - inset
+          : charRect.left + inset
+        const y = charRect.top + charRect.height / 2
+        return { x, y, hitInsideEditor: root.contains(doc.elementFromPoint(x, y)) }
+      }, { text, caretOffset: offset })
+    } catch (error) {
+      lastError = error
+      if (!String(error).includes('not attached to the DOM') || attempt === 4) throw error
+      await page.waitForTimeout(0)
+    }
+  }
+  if (!point && lastError) throw lastError
+  assert.ok(point, 'the target text position can be measured')
+  assert.equal(point.hitInsideEditor, true, 'the measured click hits the editor text')
+  await page.mouse.click(point.x, point.y)
+  const caret = await editor.evaluate((root) => {
     const doc = root.ownerDocument
-    const walker = doc.createTreeWalker(root, 4)
-    let textNode = walker.nextNode()
-    while (textNode && textNode.textContent !== expectedText)
-      textNode = walker.nextNode()
-    if (!textNode) return { focused: false, collapsed: false, text: null, offset: -1 }
-    root.focus()
     const selection = doc.getSelection()
-    if (!selection) return { focused: false, collapsed: false, text: null, offset: -1 }
-    selection.collapse(textNode, caretOffset)
+    if (!selection?.anchorNode || !root.contains(selection.anchorNode))
+      return { focused: false, collapsed: false, text: null, offset: -1 }
     return {
-      focused: root.ownerDocument.activeElement === root,
+      focused: doc.activeElement === root,
       collapsed: selection.isCollapsed,
       text: selection.anchorNode?.textContent ?? null,
       offset: selection.anchorOffset,
     }
-  }, { text, caretOffset: offset })
+  })
   assert.equal(caret.focused, true, 'the filled editor has focus')
   assert.equal(caret.text, text, 'the caret is in the plain-text paragraph')
   assert.equal(caret.collapsed, true, 'the editor has a caret, not a text selection')
@@ -947,7 +975,7 @@ async function testGuestDraftRecovery() {
     await first
       .getByText('Saved in this browser only.', { exact: true })
       .waitFor()
-    await placeCaretAtTextOffset(firstBody, initialText, initialText.length)
+    await placeCaretAtTextOffset(first, firstBody, initialText, initialText.length)
     await first.getByRole('button', { name: 'Insert block' }).click()
     await first.getByRole('option', { name: /Bullet list/ }).click()
     await firstBody.pressSequentially(' after the menu')
@@ -1084,7 +1112,7 @@ async function testGuestListConversions(context) {
       const insertion = source.indexOf('middle')
       await body.fill(source)
       await page.waitForURL(/\/app\/write\/[0-9a-f-]{36}(?:\?.*)?$/)
-      await placeCaretAtTextOffset(body, source, insertion)
+      await placeCaretAtTextOffset(page, body, source, insertion)
       const beforeMenu = await body.evaluate((element) => {
         const selection = window.getSelection()
         return {
