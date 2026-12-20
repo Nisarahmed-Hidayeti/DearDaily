@@ -812,6 +812,7 @@ async function testCoverUpload(mobile) {
           gap:
             body.getBoundingClientRect().bottom -
             last.getBoundingClientRect().bottom,
+          heightFraction: dialog.getBoundingClientRect().height / window.innerHeight,
           headerMoved: header.getBoundingClientRect().top !== top,
           overflow: body.scrollWidth - body.clientWidth,
           columns: window
@@ -827,7 +828,10 @@ async function testCoverUpload(mobile) {
     )
     assert.equal(layout.headerMoved, false)
     assert.equal(layout.overflow, 0)
-    if (mobile) assert.equal(layout.columns, 3)
+    if (mobile) {
+      assert.equal(layout.columns, 3)
+      assert.ok(layout.heightFraction <= 0.6, 'Cover picker is too tall on mobile')
+    }
     // The browser must emit a filechooser from a direct click/tap. Selecting
     // files below is automation, not a physical-device picker test.
     async function choose(files) {
@@ -1318,6 +1322,7 @@ try {
   await first.getByLabel('Entry title').fill('Offline fixture created')
   await body.fill('Private encrypted body 🪶')
   await first.getByRole('button', { name: /Cover & page icon/ }).click()
+  await first.getByRole('button', { name: 'Emoji', exact: true }).click()
   await first.getByRole('button', { name: 'Use 🐱', exact: true }).click()
   await first.getByRole('button', { name: 'Close dialog' }).click()
   await first.waitForURL(/\/app\/write\/[0-9a-f-]{36}$/)

@@ -2,8 +2,12 @@
 
 The comments feature has two independent gates: `VITE_ENABLE_COMMUNITY=true` and
 `VITE_ENABLE_COMMENTS=true` in the production build, plus the database rollout
-switch. The migration creates that server switch as **off**, and every existing
-and future story starts with comments **off**. Keep comments closed until the
+switch. The migration creates that server switch as **off**. The database
+creates every discussion closed. When rollout is confirmed, Share & publish
+preselects **Named or anonymous** for a new public copy. Only after the writer
+confirms publication and the insert succeeds does the app save this choice.
+Existing public copies keep their saved settings. Notifications are a separate
+choice and default off. Keep comments closed until the
 schema, the exact production build, recovery state, and account-backed checks
 have all been verified.
 
@@ -40,7 +44,7 @@ never configure previews to use the production Supabase project.
    site ID, deploy ID, home page, routes, privacy/help pages, `/.well-known/security.txt`,
    headers, and production feature flag state.
 3. Using an owner account with a real AAL2 session, enable the global server
-   rollout. Keep every story off until its writer opts in. Set the production
+   rollout. Preserve every existing story setting. Set the production
    comments build flag, deploy the exact verified main commit, and verify that
    the site and public rollout RPC both report comments enabled. Do not create
    public test comments or send notifications to real users.
@@ -81,5 +85,6 @@ anonymous. DearDaily can still associate a comment with its account for abuse
 handling. Account export warns that it includes the account's own anonymous
 writing. Account deletion erases comment text and direct account links while
 leaving neutral placeholders where needed to preserve unrelated replies.
-Unpublishing detaches the previous discussion; republication starts closed and
-requires the verified writer to explicitly restore an eligible conversation.
+Unpublishing detaches the previous discussion. Republication creates a fresh
+discussion with the choices shown at publication. Only an explicit, verified
+writer action can restore an eligible previous conversation.

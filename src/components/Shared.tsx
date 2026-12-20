@@ -102,7 +102,10 @@ export function Modal({
       aria-labelledby={titleId}
       onCancel={(event) => {
         // A nested file picker also emits cancel when dismissed.
-        if (event.target === event.currentTarget) onClose()
+        if (event.target !== event.currentTarget) return
+        // The parent decides when to unmount, including during a pending save.
+        event.preventDefault()
+        onClose()
       }}
       onClick={(event) => {
         if (closeOnBackdrop && event.target === event.currentTarget) onClose()

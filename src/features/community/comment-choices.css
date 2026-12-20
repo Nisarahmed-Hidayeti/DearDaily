@@ -1,0 +1,121 @@
+.comment-choices {
+  min-width: 0;
+  font-size: 14px;
+  color: var(--text);
+  container-type: inline-size;
+}
+.comment-choices .comment-audience,
+.comment-choices .comment-alerts {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  min-height: 44px;
+  font-size: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.comment-choices svg,
+.details-sharing .publication-check > svg {
+  flex: none;
+  color: var(--muted);
+}
+.comment-select {
+  position: relative;
+  min-width: 0;
+  margin-left: auto;
+}
+.comment-select svg {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  color: var(--emphasis);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.comment-choices .comment-select select {
+  display: block;
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 20px 0 2px;
+  font: inherit;
+  text-align: end;
+  text-align-last: end;
+  color: var(--emphasis);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.comment-select option {
+  color: var(--text);
+  background: var(--elevated);
+}
+.comment-choices p.comment-help {
+  margin: -1px 0 3px 25px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.comment-choices .comment-alerts input,
+.public-story-settings .publication-check input[type='checkbox'] {
+  appearance: none;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 36px;
+  height: 21px;
+  min-height: 0;
+  margin: 0 0 0 auto;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.comment-choices .comment-alerts input::before,
+.public-story-settings .publication-check input[type='checkbox']::before {
+  content: '';
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.comment-choices .comment-alerts input:checked,
+.public-story-settings .publication-check input[type='checkbox']:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.comment-choices .comment-alerts input:checked::before,
+.public-story-settings
+  .publication-check
+  input[type='checkbox']:checked::before {
+  transform: translateX(15px);
+}
+@container (max-width: 305px) {
+  .comment-choices .comment-audience {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 9px;
+    padding-top: 10px;
+  }
+  .comment-select {
+    grid-column: 2;
+    margin: 0;
+  }
+  .comment-choices .comment-select select {
+    padding-left: 0;
+    text-align: start;
+    text-align-last: start;
+    font-size: 16px;
+  }
+}
+@media (forced-colors: active) {
+  .comment-choices .comment-alerts input,
+  .public-story-settings .publication-check input[type='checkbox'] {
+    appearance: auto;
+  }
+}

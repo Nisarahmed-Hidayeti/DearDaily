@@ -69,11 +69,12 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
             </p>
             <h2>Public story comments</h2>
             <p>
-              Comments are a separate public feature on each story. A story
-              starts with comments off, and its writer must choose whether to
-              allow anonymous or named comments, require a visible profile, or
-              leave the conversation read only. Named comments use the public
-              profile shown when you post; hiding or changing that profile
+              Anyone can read visible comments. When comments are
+              available, the editor preselects “Named or anonymous” for a
+              new public story. Writers can require a visible profile, pause
+              replies or turn comments off before or after publishing.
+              Posting a comment requires a signed-in account. Named comments
+              use the public profile shown when you post. Hiding or changing that profile
               removes the old public attribution. Choosing “Anonymous” hides
               your profile from readers, but the service privately retains the
               account association for abuse controls and your own export. Your

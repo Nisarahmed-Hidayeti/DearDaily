@@ -27,10 +27,10 @@ import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { communityEnabled, myProfile } from '../community/communityApi'
 import type { PublicProfile } from '../community/communityApi'
-import { commentsFeatureEnabled, loadOwnerCommentSettings, saveStoryCommentSettings } from '../community/commentsApi'
-import type { CommentMode } from '../community/commentsApi'
+import { CommentChoices } from '../community/CommentChoices'
+import { usePublicationComments } from './usePublicationComments'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { X } from 'lucide-react'
+import { AtSign, Music, Mic, Smile, X } from 'lucide-react'
 import { Modal } from '../../components/Shared'
 import { useJournalEntry } from './useJournalEntry'
 import { draftFingerprint, draftOf, entryTitle } from './journalApi'
@@ -96,7 +96,7 @@ function EntryForm({
 }) {
   const location = useLocation()
   const state = useJournalEntry(existingId, newId, deviceDraftId !== undefined)
-  const { draft, setDraft, ready, busy, error, dirty, row, published } = state
+  const { draft, setDraft, ready, error, dirty, row, published } = state
   const importedDeviceDraft = useRef<DeviceDraft | null>(null)
   const [retainedDeviceCopy, setRetainedDeviceCopy] = useState(false)
   useEffect(() => {
@@ -161,50 +161,65 @@ function EntryForm({
   const [confirmation, setConfirmation] = useState<
     'publish' | 'unpublish' | 'delete' | null
   >(null)
-  const [commentSavedMode, setCommentSavedMode] = useState<CommentMode>('off')
-  const [commentModeAfterPublish, setCommentModeAfterPublish] = useState<CommentMode>('off')
-  const [commentSavedNotifications, setCommentSavedNotifications] = useState(false)
-  const [commentNotificationsAfterPublish, setCommentNotificationsAfterPublish] = useState(false)
-  const [commentSettingsReady, setCommentSettingsReady] = useState(false)
-  const [commentSettingsTarget, setCommentSettingsTarget] = useState<{ storyId: string; accountId: string } | null>(null)
-  const [commentSettingsMessage, setCommentSettingsMessage] = useState('')
-  const [commentReopenConfirmed, setCommentReopenConfirmed] = useState(false)
+  const comments = usePublicationComments(
+    state.id,
+    published,
+    state.publicationStatus === 'ready' &&
+      (detailsOpen || confirmation === 'publish'),
+  )
+  const busy = state.busy || comments.saving
+  const needsConfirmation = comments.reopening && !comments.current?.confirmed
+  const commentOptions = comments.enabled && (
+    <section
+      className="publication-comments-settings"
+      aria-label="Comments after publishing"
+    >
+      {comments.current ? (
+        <>
+          <CommentChoices
+            {...comments.current.selected}
+            disabled={busy}
+            onMode={(mode) => comments.choose({ mode })}
+            onNotifications={(notifications) =>
+              comments.choose({ notifications })
+            }
+          />
+          {comments.reopening && (
+            <label className="reopen-consent">
+              <input
+                type="checkbox"
+                checked={comments.current.confirmed}
+                disabled={busy}
+                onChange={(event) => comments.confirm(event.target.checked)}
+              />
+              I understand that previous comments may become visible again.
+            </label>
+          )}
+          {detailsOpen && published && comments.changed && (
+            <button
+              className="text-link save-comments-only"
+              type="button"
+              disabled={busy || needsConfirmation}
+              onClick={() => void comments.save(false)}
+            >
+              Save comment settings only
+            </button>
+          )}
+        </>
+      ) : (
+        <p role="status">
+          {comments.loading
+            ? 'Checking comment settings…'
+            : published
+              ? 'Comments unavailable. The current settings will stay unchanged.'
+              : 'Comments unavailable. This story will publish with comments off.'}
+        </p>
+      )}
+    </section>
+  )
   const handledQuickAction = useRef<string | null>(null)
   const navigate = useNavigate()
   const { client, session } = useAuth()
-  const accountId = session?.user.id ?? ''
-  const permanentSession = Boolean(session && !session.user.is_anonymous)
-  const commentSettingsReadyForCurrent = commentSettingsReady &&
-    commentSettingsTarget?.storyId === state.id &&
-    commentSettingsTarget?.accountId === accountId &&
-    permanentSession && Boolean(client)
-  useEffect(() => {
-    let active = true
-    if (!commentsFeatureEnabled || !client || !permanentSession || !state.id) return
-    void loadOwnerCommentSettings(client, state.id)
-      .then((settings) => {
-        if (!active) return
-        const savedMode = settings.is_owner && ['both', 'named', 'paused', 'off'].includes(settings.mode ?? '')
-          ? settings.mode as CommentMode
-          : 'off'
-        const savedNotifications = settings.is_owner && settings.notifications_enabled === true
-        setCommentSavedMode(savedMode)
-        setCommentModeAfterPublish(savedMode)
-        setCommentSavedNotifications(savedNotifications)
-        setCommentNotificationsAfterPublish(savedNotifications)
-        setCommentReopenConfirmed(false)
-        setCommentSettingsMessage('')
-        setCommentSettingsTarget({ storyId: state.id, accountId })
-        setCommentSettingsReady(true)
-      })
-      .catch(() => {
-        if (!active) return
-        setCommentSettingsTarget({ storyId: state.id, accountId })
-        setCommentSettingsMessage('Comment preferences could not be checked. Publishing will keep existing story settings unchanged; new stories remain closed.')
-        setCommentSettingsReady(false)
-      })
-    return () => { active = false }
-  }, [client, accountId, permanentSession, state.id])
   const preferenceKey = session?.user.id
     ? `deardaily.publish-defaults.${session.user.id}`
     : null
@@ -336,6 +351,7 @@ function EntryForm({
     }))
   const toggleDetails = () => {
     const next = !detailsOpen
+    if (next && published) comments.reset()
     // Lazily retain choices from an older published copy when its editor is opened.
     if (
       next &&
@@ -454,6 +470,11 @@ function EntryForm({
             </button>
           ) : null}
         </div>
+      )}
+      {comments.message && !detailsOpen && (
+        <p className="auth-notice" role="status">
+          {comments.message}
+        </p>
       )}
       {retainedDeviceCopy && (
         <p className="draft-notice" role="status">
@@ -615,8 +636,11 @@ function EntryForm({
         </section>
         <EntryDetails
           open={detailsOpen}
+          splitDesktop
           initialPage={detailsInitialPage}
-          onClose={() => setDetailsOpen(false)}
+          onClose={() => {
+            if (!busy) setDetailsOpen(false)
+          }}
           sharing={
             <div className="details-sharing">
               {communityEnabled && (
@@ -624,10 +648,9 @@ function EntryForm({
                   aria-label="Public story settings"
                   className="public-story-settings"
                 >
-                  <h2>Public story</h2>
                   <p className="muted">
-                    Choose what goes into the public copy. Your journal entry
-                    stays private.
+                    The public copy includes your category and tags. Your
+                    journal stays private.
                   </p>
                   {profile?.visible && (
                     <label className="publication-check">
@@ -640,7 +663,8 @@ function EntryForm({
                           rememberDefault('byline', event.target.checked)
                         }}
                       />
-                      Attribute this story to @{profile.username}
+                      <AtSign size={16} aria-hidden="true" />
+                      <span>Attribute this story to @{profile.username}</span>
                     </label>
                   )}
                   {persistentMusicEnabled &&
@@ -660,7 +684,8 @@ function EntryForm({
                             })
                           }}
                         />
-                        Include this music
+                        <Music size={16} aria-hidden="true" />
+                        <span>Include this music</span>
                       </label>
                     )}
                   {voiceNotesEnabled &&
@@ -685,7 +710,8 @@ function EntryForm({
                               })
                           }}
                         />
-                        Include a copy of voice notes in public
+                        <Mic size={16} aria-hidden="true" />
+                        <span>Include a copy of voice notes in public</span>
                       </label>
                     )}
                   {communityEnabled && (
@@ -698,15 +724,17 @@ function EntryForm({
                           patchPlan({ shareMood: event.target.checked })
                         }
                       />
-                      Share this mood publicly
+                      <Smile size={16} aria-hidden="true" />
+                      <span>Share this mood publicly</span>
                     </label>
                   )}
+                  {detailsOpen && commentOptions}
                   {voiceNotesEnabled &&
                     (published || !!draft.voice_notes?.length) && (
                       <p className="tiny muted">
-                        Live public voice notes:{' '}
-                        {published ? state.publicVoiceCount : 0}. The checkbox
-                        applies when you publish or update the story.
+                        Live voice notes:{' '}
+                        {published ? state.publicVoiceCount : 0}. Changes apply
+                        when you publish.
                       </p>
                     )}
                 </section>
@@ -715,6 +743,11 @@ function EntryForm({
                 <p role="alert">
                   Choose up to five public tags, each under 31 characters.
                   Private saving is still available.
+                </p>
+              )}
+              {comments.message && (
+                <p className="comments-message" role="status">
+                  {comments.message}
                 </p>
               )}
               <div className="save-panel">
@@ -779,13 +812,13 @@ function EntryForm({
                 {published && state.publicationStatus === 'ready' && (
                   <>
                     <Link
-                      className="text-link"
+                      className="text-link story-option"
                       to={`/explore/published/${state.id}`}
                     >
                       View public story
                     </Link>
                     <button
-                      className="button secondary"
+                      className="text-link story-option unpublish-option"
                       disabled={busy}
                       onClick={() => {
                         setDetailsOpen(false)
@@ -796,10 +829,9 @@ function EntryForm({
                     </button>
                   </>
                 )}
-                {commentSettingsMessage && <p className="comments-message" role="status">{commentSettingsMessage}</p>}
                 {row && (
                   <button
-                    className="button secondary"
+                    className="text-link story-option delete-option"
                     disabled={busy}
                     onClick={() => {
                       setDetailsOpen(false)
@@ -891,61 +923,33 @@ function EntryForm({
         >
           <p>
             {confirmation === 'publish'
-              ? 'Publish this snapshot with only the category, tags, identity, mood and photos you approve below. Your journal date and account data stay private.'
+              ? 'Publish this snapshot with only your chosen details and media. Your journal date and account data stay private.'
               : confirmation === 'unpublish'
                 ? 'Remove the public copy from DearDaily. Your private entry stays saved. This cannot remove copies already saved by other people.'
                 : 'Permanently delete your entry and its public copy, if any. Export a copy first if you need it.'}
           </p>
           {confirmation === 'publish' && (
             <div>
-              <button
-                type="button"
-                className="text-link"
-                onClick={() => {
-                  setConfirmation(null)
-                  setDetailsInitialPage('share')
-                  setDetailsOpen(true)
-                }}
-              >
-                Review sharing choices
-              </button>
-              {shareMood && (
-                <p>
-                  Public mood: <strong>{draft.mood}</strong>
-                </p>
-              )}
-              {commentsFeatureEnabled && session && !session.user.is_anonymous && (
-                <section className="publication-comments-settings" aria-label="Comments after publishing">
-                  <h3>Comments</h3>
-                  {commentSettingsReadyForCurrent ? (
-                    <>
-                      <label>
-                        After publishing
-                        <select value={commentModeAfterPublish} disabled={busy} onChange={(event) => {
-                          setCommentModeAfterPublish(event.target.value as CommentMode)
-                          setCommentReopenConfirmed(false)
-                        }}>
-                          <option value="off">Off</option>
-                          <option value="both">Named or anonymous</option>
-                          <option value="named">Named only</option>
-                          <option value="paused">Pause comments (read only)</option>
-                        </select>
-                      </label>
-                      <p className="tiny muted">New stories start with comments off. This choice is private and only applies to this public story.</p>
-                      <label className="publication-check">
-                        <input type="checkbox" checked={commentNotificationsAfterPublish} disabled={busy} onChange={(event) => setCommentNotificationsAfterPublish(event.target.checked)} />
-                        Send me in-app notifications about comments
-                      </label>
-                      {published && commentSavedMode === 'off' && commentModeAfterPublish !== 'off' && (
-                        <label className="publication-check">
-                          <input type="checkbox" checked={commentReopenConfirmed} disabled={busy} onChange={(event) => setCommentReopenConfirmed(event.target.checked)} />
-                          I understand the previous conversation may become visible again.
-                        </label>
-                      )}
-                    </>
-                  ) : <p className="tiny muted">Comment settings are unavailable until the saved choices can be checked. Existing stories will keep their current setting.</p>}
-                </section>
-              )}
+              <div className="review-publication">
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="text-link"
+                  onClick={() => {
+                    setConfirmation(null)
+                    setDetailsInitialPage('share')
+                    setDetailsOpen(true)
+                  }}
+                >
+                  Review sharing choices
+                </button>
+                {shareMood && (
+                  <p>
+                    Public mood: <strong>{draft.mood}</strong>
+                  </p>
+                )}
+              </div>
+              {commentOptions}
               {voiceNotesEnabled &&
                 shareVoiceNotes &&
                 !!row?.voice_notes?.length && (
@@ -978,7 +982,7 @@ function EntryForm({
                   />
                   I approve publishing these photos and their alt text. Public
                   links may remain valid for up to 60 seconds after
-                  unpublishing; downloaded copies cannot be recalled.
+                  unpublishing. Downloaded copies cannot be recalled.
                 </label>
               )}
             </div>
@@ -1005,8 +1009,11 @@ function EntryForm({
                   (dirty ||
                     (documentAssetIds(row?.writing_document).length > 0 &&
                       !approvePhotos))) ||
-                (confirmation === 'publish' && invalidPublicTags)
-                || (confirmation === 'publish' && commentSettingsReadyForCurrent && published && commentSavedMode === 'off' && commentModeAfterPublish !== 'off' && !commentReopenConfirmed)
+                (confirmation === 'publish' &&
+                  (invalidPublicTags ||
+                    comments.loading ||
+                    needsConfirmation ||
+                    state.publicationStatus !== 'ready'))
               }
               onClick={async () => {
                 const kind = confirmation
@@ -1029,31 +1036,14 @@ function EntryForm({
                       }
                     : undefined,
                 )
-                if (done && kind === 'publish' && commentsFeatureEnabled && commentSettingsReadyForCurrent &&
-                    (commentModeAfterPublish !== commentSavedMode || commentNotificationsAfterPublish !== commentSavedNotifications)) {
-                  try {
-                    await saveStoryCommentSettings(
-                      client!, state.id, commentModeAfterPublish, commentNotificationsAfterPublish,
-                      published && commentSavedMode === 'off' && commentModeAfterPublish !== 'off' && commentReopenConfirmed,
-                    )
-                    setCommentSavedMode(commentModeAfterPublish)
-                    setCommentSavedNotifications(commentNotificationsAfterPublish)
-                    setCommentSettingsMessage('Story published and comment choices saved.')
-                  } catch {
-                    let reconciled = false
-                    try {
-                      const latest = await loadOwnerCommentSettings(client!, state.id)
-                      reconciled = latest.is_owner && latest.mode === commentModeAfterPublish && latest.notifications_enabled === commentNotificationsAfterPublish
-                      if (reconciled) {
-                        setCommentSavedMode(commentModeAfterPublish)
-                        setCommentSavedNotifications(commentNotificationsAfterPublish)
-                      }
-                    } catch { /* The settings write remains uncertain. */ }
-                    setCommentSettingsMessage(reconciled
-                      ? 'Story published and comment choices saved.'
-                      : 'Story published, but comment settings were not confirmed. Open the story settings and check them before sharing; new conversations start closed.')
-                  }
-                }
+                const commentSaveConfirmed =
+                  !done || kind !== 'publish' || (await comments.save(true))
+                if (
+                  done &&
+                  (kind === 'unpublish' ||
+                    (kind === 'publish' && commentSaveConfirmed))
+                )
+                  comments.reset()
                 if (done) setConfirmation(null)
                 if (done && (kind === 'publish' || kind === 'unpublish'))
                   window.dispatchEvent(new Event('deardaily:public-stories'))
@@ -1064,6 +1054,7 @@ function EntryForm({
                 if (
                   done &&
                   quickAction &&
+                  commentSaveConfirmed &&
                   (kind === 'publish' || kind === 'unpublish')
                 )
                   finishJournalQuickAction()

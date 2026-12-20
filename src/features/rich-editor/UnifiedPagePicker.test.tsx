@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 import { PageAppearance } from './PageAppearance'
 import { photographicCovers } from './covers'
 import { documentFromText } from './document'
-it('shows icons and every named cover collection together and applies both without losing writing', () => {
+it('switches between icons and all cover collections without losing writing', () => {
   const original = documentFromText('Preserve these synthetic words')
   const apply = vi.fn()
   render(<PageAppearance document={original} onApply={apply} />)
@@ -20,12 +20,15 @@ it('shows icons and every named cover collection together and applies both witho
   expect(headings).toEqual([
     ...new Set(photographicCovers.map((c) => c.collection)),
   ])
+  fireEvent.click(screen.getByRole('button', { name: 'Emoji' }))
+  expect(screen.queryByRole('region', { name: 'Cover collections' })).toBeNull()
   const icons = screen.getByRole('group', { name: 'Choose a page icon' })
   const cat = within(icons).getByRole('button', { name: 'Use 🐱' })
   fireEvent.click(cat)
   const last = photographicCovers.at(-1)!
-  fireEvent.click(within(covers).getByRole('button', { name: last.name }))
   expect(cat).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(screen.getByRole('button', { name: 'Cover' }))
+  fireEvent.click(screen.getByRole('button', { name: last.name }))
   expect(apply.mock.calls.at(-1)![0].document).toMatchObject({
     content: original.content,
     icon: '🐱',
