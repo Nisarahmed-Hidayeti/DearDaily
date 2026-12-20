@@ -244,7 +244,10 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
 
     const commenter = await signIn(reader, 'Synthetic reader')
     check(await commenter.page.getByText(/^This story accepts comments from a visible public profile\./).isVisible(), 'named-only story explains the public-profile requirement')
-    check(await commenter.page.getByLabel('Write a comment').count() === 0, 'account without a public profile cannot post to a named-only story')
+    const namedOnlyComposer = commenter.page.getByLabel('Write a comment')
+    await namedOnlyComposer.fill('Synthetic named-only draft without a profile')
+    check(await commenter.page.getByRole('button', { name: 'Post', exact: true }).isDisabled(), 'account without a public profile cannot post to a named-only story')
+    check(await commenter.page.getByRole('link', { name: 'Set up a public profile', exact: true }).isVisible(), 'named-only story offers a voluntary public-profile setup link')
     await saveWriterMode(writer, 'both', true)
     await commenter.page.reload()
     const composer = commenter.page.getByLabel('Write a comment')
