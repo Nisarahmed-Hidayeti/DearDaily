@@ -209,8 +209,11 @@ select is(jsonb_array_length(public.dd_export_my_comments()->'items'),2,'private
 select lives_ok($$select public.dd_delete_all_my_comments()$$,'account holder can erase all own comments');
 select is(jsonb_array_length(public.dd_my_comments()->'items'),3,'private tombstone metadata remains available to its account holder');
 select is((select count(*)::int from jsonb_array_elements(public.dd_my_comments()->'items') x
-  where x->>'body' is null and x->>'state'='deleted' and x->>'attribution_mode'='anonymous'),
+  where x->>'body' is null and x->>'attribution_mode'='anonymous'),
   3,'account-wide erase scrubs all comment text and public attribution');
+select ok((select count(*)::int from jsonb_array_elements(public.dd_my_comments()->'items') x where x->>'state'='removed')=1
+  and (select count(*)::int from jsonb_array_elements(public.dd_my_comments()->'items') x where x->>'state'='deleted')=2,
+  'account erasure preserves moderator-removal state and marks remaining comments deleted');
 select is(jsonb_array_length(public.dd_export_my_comments()->'items'),0,'erased content is excluded from the private comment export');
 
 reset role;
