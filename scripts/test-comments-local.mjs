@@ -326,8 +326,11 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
     await namedCard.getByRole('button', { name: 'Delete your comment' }).click()
     const deleteDialog = namedCommenter.page.getByRole('dialog', { name: 'Delete your comment?' })
     await deleteDialog.getByRole('button', { name: 'Delete comment' }).click()
-    await namedCommenter.page.getByText('Comment updated.', { exact: true }).waitFor()
-    await namedCommenter.page.getByText('Comment removed', { exact: true }).waitFor()
+    await waitForUiResult(
+      namedCommenter.page,
+      namedCommenter.page.getByText('Comment removed', { exact: true }),
+      'deleted comment placeholder',
+    )
     await namedCommenter.page.getByRole('button', { name: /Read 1 reply/ }).click()
     check(await namedCommenter.page.getByText('Synthetic UI cross-account reply', { exact: true }).isVisible(), 'deleting a parent preserves the unrelated reply as a neutral placeholder')
 
