@@ -206,7 +206,10 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
 
     async function saveWriterMode(session, value, notifications) {
       const page = session.page
-      await page.getByText('Comments on this story', { exact: true }).click()
+      const settings = page.locator('.comments-owner-settings details')
+      if (!(await settings.evaluate((details) => details.open))) {
+        await settings.locator('summary').click()
+      }
       const select = page.getByLabel('Who can comment')
       await select.waitFor()
       await select.selectOption(value)
