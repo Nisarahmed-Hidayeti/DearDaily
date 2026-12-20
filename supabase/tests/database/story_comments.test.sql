@@ -38,10 +38,14 @@ insert into public.journal_entries(id,user_id,title,body) values
   ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000001','Synthetic public story','The private source remains separate.');
 insert into public.journal_entries(id,user_id,title,body) values
   ('c2000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000001','Rate-limit fixture','Only synthetic text.');
+insert into public.journal_entries(id,user_id,title,body) values
+  ('c2000000-0000-4000-8000-000000000003','c1000000-0000-4000-8000-000000000002','Blocker-owned fixture','Only synthetic text.');
 insert into public.public_stories(id,user_id,title,body) values
   ('c2000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000001','Synthetic public story','The public snapshot.');
 insert into public.public_stories(id,user_id,title,body) values
   ('c2000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000001','Rate-limit fixture','Only synthetic text.');
+insert into public.public_stories(id,user_id,title,body) values
+  ('c2000000-0000-4000-8000-000000000003','c1000000-0000-4000-8000-000000000002','Blocker-owned fixture','Only synthetic text.');
 select set_config('test.thread_main',(select id::text from deardaily_private.comment_discussions where story_id='c2000000-0000-4000-8000-000000000001' and active_publication),true);
 select set_config('test.thread_rate',(select id::text from deardaily_private.comment_discussions where story_id='c2000000-0000-4000-8000-000000000002' and active_publication),true);
 
@@ -98,12 +102,14 @@ select set_config('test.identity_epoch',public.dd_current_public_identity()->>'i
 select throws_ok($$select public.dd_post_comment('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,null,'Named identity must be current','named','c3000000-0000-4000-8000-000000000020','c3000000-0000-4000-8000-000000000099')$$,'42501',null,'stale or forged profile epoch is rejected');
 select set_config('test.named_id',(public.dd_post_comment('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,null,'Named identity must be current','named','c3000000-0000-4000-8000-000000000020',current_setting('test.identity_epoch')::uuid)->'comment'->>'id'),true);
 select ok((public.dd_get_comment_roots('c2000000-0000-4000-8000-000000000001')->'roots') @> '[{"author":{"kind":"named","username":"comments_b"}}]'::jsonb,'visible named attribution is rendered from current profile');
+select lives_ok($$select public.dd_set_story_comment_settings('c2000000-0000-4000-8000-000000000003','both',false)$$,'block owner opens a separate synthetic story for the contact check');
+select set_config('test.thread_blocker',public.dd_owner_comment_settings('c2000000-0000-4000-8000-000000000003')->>'discussion_id',true);
 select throws_ok($$select comment_identity_epoch from public.public_profiles$$,'42501',null,'clients cannot select private identity epochs directly');
 select set_config('test.block_receipt',public.dd_block_comment_author(current_setting('test.root_id')::uuid)::text,true);
 select is(jsonb_array_length(public.dd_my_comment_blocks()),1,'block receipt can be privately reviewed');
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select throws_ok($$select public.dd_post_comment('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,current_setting('test.named_id')::uuid,'Blocked reply','anonymous','c3000000-0000-4000-8000-000000000023')$$,'42501',null,'blocking prevents a reply to the blocker');
-select throws_ok($$select public.dd_post_comment('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,null,'Blocked interaction','anonymous','c3000000-0000-4000-8000-000000000021')$$,'42501',null,'blocking prevents the other account from contacting the blocker');
+select throws_ok($$select public.dd_post_comment('c2000000-0000-4000-8000-000000000003',current_setting('test.thread_blocker')::uuid,null,'Blocked interaction','anonymous','c3000000-0000-4000-8000-000000000021')$$,'42501',null,'blocking prevents the other account from contacting the blocker on their story');
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select lives_ok($$select public.dd_unblock_comment_author(current_setting('test.block_receipt')::uuid)$$,'block owner can undo a block using its private receipt');
 select is(jsonb_array_length(public.dd_my_comment_blocks()),0,'block is removed after the owner uses its receipt');
@@ -167,7 +173,7 @@ select throws_ok($$select public.dd_comment_moderation_queue()$$,'42501',null,'n
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal2"}',true);
 select is(jsonb_array_length(public.dd_comment_moderation_queue()->'items'),1,'AAL2 backend moderator can review comment report');
 select lives_ok($$select public.dd_moderate_comment((public.dd_comment_moderation_queue()->'items'->0->>'report_id')::uuid,'remove','Synthetic moderation test')$$,'moderator can remove reported comment with reason');
-select is((select x->>'body' from jsonb_array_elements(public.dd_get_comment_roots('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,null,'oldest')->'roots') x where x->>'id'=current_setting('test.root_id')),'Comment removed','moderation exposes only a neutral placeholder');
+select is((select x->>'body' from jsonb_array_elements(public.dd_get_comment_roots('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,'oldest')->'roots') x where x->>'id'=current_setting('test.root_id')),'Comment removed','moderation exposes only a neutral placeholder');
 reset role;
 select is((select count(*)::int from deardaily_private.comment_moderation_audit where moderator_id='c1000000-0000-4000-8000-000000000004'),1,'moderation action is audited');
 set local role authenticated;
