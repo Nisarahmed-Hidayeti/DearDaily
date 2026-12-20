@@ -38,11 +38,20 @@ describe('authentication configuration and redirect boundaries', () => {
         VITE_NETLIFY_CONTEXT: 'dev',
       }),
     ).not.toBeNull()
+    expect(
+      readAuthConfig({
+        VITE_SUPABASE_URL: 'http://127.0.0.1:55431',
+        VITE_SUPABASE_PUBLISHABLE_KEY: valid.VITE_SUPABASE_PUBLISHABLE_KEY,
+        VITE_NETLIFY_CONTEXT: 'dev',
+      }),
+    ).not.toBeNull()
   })
   it.each([
     {},
     { ...valid, VITE_SUPABASE_URL: 'https://evil.example' },
     { ...valid, VITE_SUPABASE_URL: 'http://dev-project.supabase.co' },
+    { ...valid, VITE_SUPABASE_URL: 'http://192.168.1.10:55431' },
+    { ...valid, VITE_SUPABASE_URL: 'http://127.0.0.1' },
     {
       ...valid,
       VITE_SUPABASE_URL: 'https://user:password@dev-project.supabase.co',

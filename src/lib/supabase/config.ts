@@ -33,10 +33,12 @@ export function readAuthConfig(
     const hosted =
       parsed.protocol === 'https:' &&
       /^[a-z0-9-]+\.supabase\.co$/.test(parsed.hostname)
+    const localPort = /^\d{1,5}$/.test(parsed.port) ? Number(parsed.port) : 0
     const local =
       parsed.protocol === 'http:' &&
       ['localhost', '127.0.0.1'].includes(parsed.hostname) &&
-      parsed.port === '54321'
+      localPort > 0 &&
+      localPort <= 65535
     if (
       (!hosted && !local) ||
       parsed.username ||
