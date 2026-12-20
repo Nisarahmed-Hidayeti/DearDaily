@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from 'react'
+import { Search } from 'lucide-react'
 import { emojiCatalog } from './emojis'
 export function EmojiPicker({
   value,
@@ -10,7 +11,13 @@ export function EmojiPicker({
   disabled?: boolean
 }) {
   const [focused, setFocused] = useState(value)
-  const choices = emojiCatalog
+  const [search, setSearch] = useState('')
+  const query = search.trim().toLowerCase()
+  const choices = query
+    ? emojiCatalog.filter(({ emoji, keywords, category }) =>
+        `${emoji} ${keywords} ${category}`.toLowerCase().includes(query),
+      )
+    : emojiCatalog
   const active = choices.some((v) => v.emoji === focused)
     ? focused
     : choices[0]?.emoji
@@ -58,6 +65,30 @@ export function EmojiPicker({
   return (
     <fieldset disabled={disabled}>
       <legend className="sr-only">Page icon</legend>
+      <div className="emoji-tools">
+        <label>
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search emoji"
+            placeholder="Search emoji"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+        {value && (
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => onChange('')}
+          >
+            Remove icon
+          </button>
+        )}
+      </div>
+      {!choices.length && (
+        <p role="status">No matching emoji. Try another word.</p>
+      )}
       <div
         className="emoji-grid"
         role="group"
@@ -79,9 +110,6 @@ export function EmojiPicker({
           </button>
         ))}
       </div>
-      <button type="button" className="text-link" onClick={() => onChange('')}>
-        Remove icon
-      </button>
     </fieldset>
   )
 }

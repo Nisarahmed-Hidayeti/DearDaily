@@ -9,8 +9,19 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import CloudEditor from './CloudEditor'
+import {
+  commentsRolloutEnabled,
+  loadOwnerCommentSettings,
+  saveStoryCommentSettings,
+} from '../community/commentsApi'
 import { loadEntry, saveEntry, publishStory, readStories } from './journalApi'
 import { documentFromText } from '../rich-editor/document'
+vi.mock('../community/commentsApi', () => ({
+  commentsFeatureEnabled: true,
+  commentsRolloutEnabled: vi.fn(),
+  loadOwnerCommentSettings: vi.fn(),
+  saveStoryCommentSettings: vi.fn(),
+}))
 const auth = vi.hoisted(() => ({ client: {} }))
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({ client: auth.client, session: { user: { id: 'A' } } }),
@@ -55,6 +66,19 @@ const fixture = {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(commentsRolloutEnabled).mockResolvedValue(true)
+  vi.mocked(loadOwnerCommentSettings).mockResolvedValue({
+    is_owner: true,
+    mode: 'off',
+    notifications_enabled: false,
+  })
+  vi.mocked(saveStoryCommentSettings).mockImplementation(
+    async (_client, _storyId, mode, notifications_enabled) => ({
+      is_owner: true,
+      mode,
+      notifications_enabled,
+    }),
+  )
   vi.mocked(readStories).mockResolvedValue([])
   vi.mocked(loadEntry).mockResolvedValue(structuredClone(fixture))
   vi.mocked(saveEntry).mockImplementation(async (_c, _u, _id, draft) => ({
@@ -102,7 +126,11 @@ function showQuickPublish() {
 }
 it('keeps import and sharing controls without a permanent voice footer', async () => {
   show()
-  const files = await screen.findByText('Import / export', {}, { timeout: 10000 })
+  const files = await screen.findByText(
+    'Import / export',
+    {},
+    { timeout: 10000 },
+  )
   const share = screen.getByRole('button', { name: 'Details & share' })
   expect(screen.queryByRole('button', { name: '+ Add audio' })).toBeNull()
   expect(screen.queryByRole('region', { name: 'Voice notes' })).toBeNull()
@@ -117,14 +145,23 @@ it('opens the existing publish consent flow from a quick action without publishi
     name: 'Ready to publish?',
   })
   expect(confirmation).toHaveTextContent('Publish this snapshot with only')
+  expect(
+    await within(confirmation).findByLabelText('Who can comment'),
+  ).toHaveValue('both')
+  expect(
+    within(confirmation).getByLabelText(/Send me in-app notifications/),
+  ).not.toBeChecked()
   expect(publishStory).not.toHaveBeenCalled()
   expect(
-    within(confirmation).getByRole('button', { name: 'Review sharing choices' }),
+    within(confirmation).getByRole('button', {
+      name: 'Review sharing choices',
+    }),
   ).toBeVisible()
   await userEvent.click(
     within(confirmation).getByRole('button', { name: 'Cancel' }),
   )
   expect(await screen.findByText('Returned to My Journal')).toBeVisible()
+  expect(saveStoryCommentSettings).not.toHaveBeenCalled()
   expect(publishStory).not.toHaveBeenCalled()
 })
 it('reviews editable public choices once without changing private metadata or historical dates', async () => {
@@ -167,6 +204,18 @@ it('reviews editable public choices once without changing private metadata or hi
         share_voice_notes: false,
       },
     ),
+  )
+  await waitFor(() =>
+    expect(saveStoryCommentSettings).toHaveBeenCalledWith(
+      auth.client,
+      fixture.id,
+      'both',
+      false,
+      false,
+    ),
+  )
+  expect(publishStory).toHaveBeenCalledBefore(
+    vi.mocked(saveStoryCommentSettings),
   )
   expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(editor)
 }, 15000)
@@ -311,6 +360,7 @@ it('preserves legacy plaintext when adding and removing a page icon', async () =
   await userEvent.click(
     screen.getByRole('button', { name: /Cover & page icon/ }),
   )
+  fireEvent.click(screen.getByRole('button', { name: 'Emoji' }))
   await userEvent.click(screen.getByRole('button', { name: 'Use 🐱' }))
   expect(editor).toHaveTextContent(fixture.body)
   expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(editor)
@@ -361,3 +411,170 @@ it('keeps private editing available when publication lookup fails', async () => 
   expect(loadEntry).toHaveBeenCalledOnce()
   expect(publishStory).not.toHaveBeenCalled()
 }, 12000)
+
+async function openSharing(published = false) {
+  if (published)
+    vi.mocked(readStories).mockResolvedValue([
+      {
+        id: fixture.id,
+        title: fixture.title,
+        body: fixture.body,
+        published_at: 'now',
+      },
+    ])
+  show()
+  await screen.findByDisplayValue(fixture.title)
+  await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
+}
+async function finishPublishing(update = false) {
+  const publish = screen.getByRole('button', {
+    name: update ? 'Update public story' : 'Publish story',
+  })
+  await waitFor(() => expect(publish).toBeEnabled())
+  await userEvent.click(publish)
+  const confirm = await screen.findByRole('button', { name: 'Publish now' })
+  await waitFor(() => expect(confirm).toBeEnabled())
+  await userEvent.click(confirm)
+  await waitFor(() => expect(publishStory).toHaveBeenCalledOnce())
+}
+it('keeps a new story closed when the writer chooses Off, including through review', async () => {
+  await openSharing()
+  const picker = await screen.findByLabelText('Who can comment')
+  expect(picker).toHaveValue('both')
+  await userEvent.selectOptions(picker, 'off')
+  await userEvent.click(screen.getByRole('button', { name: 'Publish story' }))
+  expect(await screen.findByLabelText('Who can comment')).toHaveValue('off')
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Review sharing choices' }),
+  )
+  expect(await screen.findByLabelText('Who can comment')).toHaveValue('off')
+  await finishPublishing()
+  expect(saveStoryCommentSettings).not.toHaveBeenCalled()
+})
+it('requires confirmation to reopen a closed story and saves without republishing the draft', async () => {
+  await openSharing(true)
+  const picker = await screen.findByLabelText('Who can comment')
+  expect(picker).toHaveValue('off')
+  await userEvent.selectOptions(picker, 'named')
+  const save = screen.getByRole('button', {
+    name: 'Save comment settings only',
+  })
+  expect(save).toBeDisabled()
+  await userEvent.click(
+    screen.getByLabelText(/previous comments may become visible/),
+  )
+  await userEvent.click(save)
+  await waitFor(() =>
+    expect(saveStoryCommentSettings).toHaveBeenCalledWith(
+      auth.client,
+      fixture.id,
+      'named',
+      false,
+      true,
+    ),
+  )
+  expect(publishStory).not.toHaveBeenCalled()
+})
+it.each(['off', 'paused', 'named', 'both'] as const)(
+  'keeps an existing %s preference on update',
+  async (mode) => {
+    vi.mocked(loadOwnerCommentSettings).mockResolvedValue({
+      is_owner: true,
+      mode,
+      notifications_enabled: true,
+    })
+    await openSharing(true)
+    expect(await screen.findByLabelText('Who can comment')).toHaveValue(mode)
+    expect(screen.getByLabelText(/Send me in-app notifications/)).toBeChecked()
+    await finishPublishing(true)
+    expect(saveStoryCommentSettings).not.toHaveBeenCalled()
+  },
+)
+it('never opens a discussion when the publication itself fails', async () => {
+  vi.mocked(publishStory).mockRejectedValueOnce(new Error('no connection'))
+  await openSharing()
+  await finishPublishing()
+  expect(saveStoryCommentSettings).not.toHaveBeenCalled()
+})
+it('keeps comments closed when rollout is unavailable', async () => {
+  vi.mocked(commentsRolloutEnabled).mockResolvedValue(false)
+  await openSharing()
+  await screen.findByText(/will publish with comments off/)
+  expect(screen.queryByLabelText('Who can comment')).toBeNull()
+  await finishPublishing()
+  expect(saveStoryCommentSettings).not.toHaveBeenCalled()
+})
+it('never falls back to both when existing settings cannot be loaded', async () => {
+  vi.mocked(loadOwnerCommentSettings).mockResolvedValue({ is_owner: false })
+  await openSharing(true)
+  await screen.findByText(/current settings will stay unchanged/)
+  expect(screen.queryByLabelText('Who can comment')).toBeNull()
+  await finishPublishing(true)
+  expect(saveStoryCommentSettings).not.toHaveBeenCalled()
+})
+it('shows a warning if publishing succeeds but the choice cannot be verified', async () => {
+  vi.mocked(saveStoryCommentSettings).mockRejectedValueOnce(
+    new Error('connection lost'),
+  )
+  await openSharing()
+  await finishPublishing()
+  expect(
+    await screen.findByText(
+      /Story published. Could not confirm comment settings/,
+    ),
+  ).toBeVisible()
+  expect(saveStoryCommentSettings).toHaveBeenCalledOnce()
+})
+
+it('can close an active discussion without publishing private edits', async () => {
+  vi.mocked(loadOwnerCommentSettings).mockResolvedValue({
+    is_owner: true,
+    mode: 'both',
+    notifications_enabled: false,
+  })
+  await openSharing(true)
+  await userEvent.selectOptions(
+    await screen.findByLabelText('Who can comment'),
+    'off',
+  )
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Save comment settings only' }),
+  )
+  expect(await screen.findByText('Comment settings saved.')).toBeVisible()
+  expect(saveStoryCommentSettings).toHaveBeenCalledWith(
+    auth.client,
+    fixture.id,
+    'off',
+    false,
+    false,
+  )
+  expect(screen.getByLabelText('Who can comment')).toHaveValue('off')
+  expect(publishStory).not.toHaveBeenCalled()
+})
+it('reconciles a lost response against the new story without resending the preference', async () => {
+  vi.mocked(saveStoryCommentSettings).mockRejectedValueOnce(
+    new Error('lost response'),
+  )
+  vi.mocked(loadOwnerCommentSettings).mockResolvedValue({
+    is_owner: true,
+    mode: 'named',
+    notifications_enabled: true,
+  })
+  showQuickPublish()
+  await userEvent.selectOptions(
+    await screen.findByLabelText('Who can comment'),
+    'named',
+  )
+  await userEvent.click(screen.getByLabelText(/Send me in-app notifications/))
+  await userEvent.click(screen.getByRole('button', { name: 'Publish now' }))
+  expect(await screen.findByText('Returned to My Journal')).toBeVisible()
+  expect(saveStoryCommentSettings).toHaveBeenCalledWith(
+    auth.client,
+    fixture.id,
+    'named',
+    true,
+    false,
+  )
+  expect(saveStoryCommentSettings).toHaveBeenCalledOnce()
+  expect(loadOwnerCommentSettings).toHaveBeenCalledOnce()
+})

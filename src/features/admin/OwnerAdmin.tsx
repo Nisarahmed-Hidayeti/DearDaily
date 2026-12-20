@@ -189,7 +189,7 @@ export default function OwnerAdmin() {
       setCommentsRollout(enabled)
       setCommentsMessage(
         enabled
-          ? 'Comments are available only on stories whose owners opt in.'
+          ? 'Comments are available according to each story’s settings.'
           : 'Comments are closed globally. Per-story choices are preserved.',
       )
     } catch {
@@ -276,7 +276,11 @@ export default function OwnerAdmin() {
           {commentsFeatureEnabled && (
             <section className="panel owner-comments-rollout">
               <h2>Comments rollout</h2>
-              <p>Comment controls stay private by default. Stories remain closed until each writer opts in.</p>
+              <p>
+                When enabled, new public stories default to “Named or anonymous”.
+                Writers can change this or turn comments off. Existing stories
+                keep their saved settings.
+              </p>
               <label>
                 <input
                   type="checkbox"
@@ -284,7 +288,7 @@ export default function OwnerAdmin() {
                   disabled={commentsBusy || commentsRollout === null}
                   onChange={(event) => void setCommentsEnabled(event.target.checked)}
                 />
-                Enable comments on stories that opt in
+                Enable story comments
               </label>
               <p role="status">{commentsMessage || (commentsRollout === null ? 'Comments rollout status could not be confirmed.' : commentsRollout ? 'Global rollout is on.' : 'Global rollout is off.')}</p>
             </section>

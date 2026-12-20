@@ -28,6 +28,13 @@ it('applies a new emoji in structured content without changing legacy column con
     doc = documentFromText('Original words')
   const view = render(<PageAppearance document={doc} onApply={onApply} />)
   fireEvent.click(screen.getByRole('button', { name: /Cover & page icon/ }))
+  expect(screen.queryByRole('searchbox')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Emoji' }))
+  const search = screen.getByRole('searchbox', { name: 'Search emoji' })
+  fireEvent.change(search, { target: { value: 'no-such-emoji' } })
+  expect(screen.getByRole('status')).toHaveTextContent(/No matching emoji/)
+  fireEvent.change(search, { target: { value: 'Cat' } })
+  expect(screen.queryByRole('button', { name: 'Use 😀' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Use 🐱' }))
   const saved = onApply.mock.calls[0][0]
   expect(saved.icon).toBeNull()
@@ -68,6 +75,7 @@ it('waits for cover upload confirmation before applying a new private image', as
     new File(['synthetic'], 'synthetic.jpg', { type: 'image/jpeg' }),
   )
   expect(onApply).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Emoji' }))
   expect(screen.getByRole('button', { name: 'Use 🐱' })).toBeDisabled()
   finish('81000000-0000-4000-8000-000000000001')
   await waitFor(() => expect(onApply).toHaveBeenCalledOnce())

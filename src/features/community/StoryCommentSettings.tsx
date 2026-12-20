@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { Modal } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import {
@@ -9,11 +10,8 @@ import {
   type CommentMode,
   type OwnerCommentSettings,
 } from './commentsApi'
+import { CommentChoices, isCommentMode } from './CommentChoices'
 import './comments.css'
-
-function isCommentMode(value: unknown): value is CommentMode {
-  return value === 'off' || value === 'both' || value === 'named' || value === 'paused'
-}
 
 export default function StoryCommentSettings({ storyId, onSaved, knownOwner = false }: { storyId: string; onSaved?: () => void; knownOwner?: boolean }) {
   const { session: outerSession } = useAuth()
@@ -91,7 +89,7 @@ function StoryCommentSettingsView({ storyId, onSaved, knownOwner }: { storyId: s
       if (refreshed.is_owner) setSettings(refreshed)
       onSaved?.()
     } catch {
-      setMessage('Settings were not confirmed. Your previous saved choices remain in effect; reload before retrying.')
+      setMessage('Could not confirm the latest settings. Reload before retrying.')
     } finally {
       setBusy(false)
       setConfirm(null)
@@ -126,23 +124,14 @@ function StoryCommentSettingsView({ storyId, onSaved, knownOwner }: { storyId: s
   return (
     <section className="comments-owner-settings" aria-label="Story comment settings">
       <details>
-        <summary>Comments on this story</summary>
-        <p>New public stories start with comments off. Named comments use your visible public profile. Changing these choices affects only this story.</p>
+        <summary>
+          <span>Comments on this story</span>
+          <ChevronDown aria-hidden="true" size={16} />
+        </summary>
         {loading ? <p role="status">Checking story settings…</p> : settings ? (
           <>
-            <label>
-              Who can comment
-              <select value={mode} disabled={busy} onChange={(event) => setMode(event.target.value as CommentMode)}>
-                <option value="off">Off</option>
-                <option value="both">Named or anonymous</option>
-                <option value="named">Named only</option>
-                <option value="paused">Pause comments (read only)</option>
-              </select>
-            </label>
-            <label className="comments-checkbox">
-              <input type="checkbox" checked={notifications} disabled={busy} onChange={(event) => setNotifications(event.target.checked)} />
-              Send me in-app notifications about new comments
-            </label>
+            <CommentChoices mode={mode} notifications={notifications} disabled={busy}
+              onMode={setMode} onNotifications={setNotifications} />
             <div className="comments-settings-actions">
               <button type="button" className="button secondary" disabled={busy || !changed} onClick={() => { setMode(savedMode); setNotifications(savedNotifications); setMessage('') }}>Cancel</button>
               <button type="button" className="button" disabled={busy || !changed} onClick={() => void save()}>{busy ? 'Saving…' : 'Save choices'}</button>

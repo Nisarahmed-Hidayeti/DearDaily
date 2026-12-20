@@ -30,8 +30,7 @@
   margin-left: auto;
 }
 
-.comments-sort select,
-.comments-owner-settings select {
+.comments-sort select {
   min-height: 44px;
   padding: 6px 10px;
   border: 1px solid var(--border);
@@ -325,44 +324,46 @@
 }
 
 .comments-owner-settings {
-  margin-bottom: 24px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
+  max-width: 420px;
+  margin: 0 0 16px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
-
 .comments-owner-settings summary {
   display: flex;
   align-items: center;
+  gap: 8px;
   min-height: 44px;
   width: fit-content;
-  color: var(--muted);
   cursor: pointer;
 }
-
+.comments-owner-settings details[open] summary svg {
+  transform: rotate(180deg);
+}
+.comments-owner-settings details[open] {
+  padding: 0 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--elevated);
+}
+.comments-owner-settings .comment-choices {
+  border-block: 1px solid var(--border);
+}
 .comments-owner-settings details > p,
 .comments-restore-list > p {
-  margin: 10px 0;
+  margin: 8px 0;
 }
-
-.comments-owner-settings label:not(.comments-checkbox) {
-  display: grid;
-  gap: 6px;
-  width: min(100%, 300px);
-  margin: 12px 0;
-}
-
 .comments-settings-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
-
-.comments-settings-actions .button,
-.comments-restore-list .button {
+.comments-settings-actions .button {
+  flex: 1 1 auto;
   min-height: 44px;
+  padding: 8px 12px;
+  font-size: 13px;
 }
 
 .comments-checkbox {
@@ -477,36 +478,6 @@
   padding: 4px 8px;
   color: var(--accent);
   font-size: 11px;
-}
-
-.publication-comments-settings {
-  display: grid;
-  gap: 8px;
-  margin: 18px 0;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.publication-comments-settings h3 {
-  margin: 0;
-  font-family: var(--font-serif, inherit);
-  font-size: 18px;
-}
-
-.publication-comments-settings > label:not(.publication-check) {
-  display: grid;
-  gap: 6px;
-}
-
-.publication-comments-settings select {
-  min-height: 44px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text);
 }
 
 @media (max-width: 600px) {
