@@ -316,7 +316,7 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
     await commenter.page.goto(`${origin}/account/privacy`)
     await commenter.page.getByRole('heading', { name: 'Comments and public identity' }).waitFor()
     await commenter.page.getByRole('button', { name: 'Erase all my comments' }).click()
-    const eraseDialog = commenter.page.getByRole('dialog', { name: 'Erase all my comments?' })
+    const eraseDialog = commenter.page.getByRole('dialog', { name: 'Erase all your comments?' })
     await eraseDialog.getByRole('button', { name: 'Erase comments' }).click()
     await commenter.page.getByText('Your comments were erased. Replies and neutral placeholders may remain in conversations.', { exact: true }).waitFor()
     const erased = await rpc(reader.client, 'dd_my_comments')
