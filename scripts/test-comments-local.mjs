@@ -346,7 +346,13 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
     await eraseDialog.getByRole('button', { name: 'Erase comments' }).click()
     await commenter.page.getByText('Your comments were erased. Replies and neutral placeholders may remain in conversations.', { exact: true }).waitFor()
     const erased = await rpc(reader.client, 'dd_my_comments')
-    check(erased.items.length === 0, 'account-wide UI erasure removes the reader’s comment text from its private list')
+    const privateExport = await rpc(reader.client, 'dd_export_my_comments')
+    check(
+      erased.items.length === 2 && erased.items.every((item) =>
+        item.body === null && item.state === 'deleted' && item.attribution_mode === 'anonymous',
+      ) && privateExport.items.length === 0,
+      'account-wide UI erasure scrubs text and attribution while retaining private tombstones outside the content export',
+    )
 
     await writer.page.goto(`${origin}/account/privacy`)
     await writer.page.getByRole('heading', { name: 'Comments and public identity' }).waitFor()

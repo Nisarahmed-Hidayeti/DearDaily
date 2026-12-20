@@ -207,6 +207,11 @@ select is(public.dd_owner_comment_settings('c2000000-0000-4000-8000-000000000001
 select is(jsonb_array_length(public.dd_my_comments()->'items'),3,'personal comment export is scoped to current account');
 select is(jsonb_array_length(public.dd_export_my_comments()->'items'),2,'private comments export exposes only current account content');
 select lives_ok($$select public.dd_delete_all_my_comments()$$,'account holder can erase all own comments');
+select is(jsonb_array_length(public.dd_my_comments()->'items'),3,'private tombstone metadata remains available to its account holder');
+select is((select count(*)::int from jsonb_array_elements(public.dd_my_comments()->'items') x
+  where x->>'body' is null and x->>'state'='deleted' and x->>'attribution_mode'='anonymous'),
+  3,'account-wide erase scrubs all comment text and public attribution');
+select is(jsonb_array_length(public.dd_export_my_comments()->'items'),0,'erased content is excluded from the private comment export');
 
 reset role;
 delete from auth.users where id='c1000000-0000-4000-8000-000000000002';
