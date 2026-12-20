@@ -27,6 +27,8 @@ import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { communityEnabled, myProfile } from '../community/communityApi'
 import type { PublicProfile } from '../community/communityApi'
+import { commentsFeatureEnabled, loadOwnerCommentSettings, saveStoryCommentSettings } from '../community/commentsApi'
+import type { CommentMode } from '../community/commentsApi'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { Modal } from '../../components/Shared'
@@ -159,9 +161,50 @@ function EntryForm({
   const [confirmation, setConfirmation] = useState<
     'publish' | 'unpublish' | 'delete' | null
   >(null)
+  const [commentSavedMode, setCommentSavedMode] = useState<CommentMode>('off')
+  const [commentModeAfterPublish, setCommentModeAfterPublish] = useState<CommentMode>('off')
+  const [commentSavedNotifications, setCommentSavedNotifications] = useState(false)
+  const [commentNotificationsAfterPublish, setCommentNotificationsAfterPublish] = useState(false)
+  const [commentSettingsReady, setCommentSettingsReady] = useState(false)
+  const [commentSettingsTarget, setCommentSettingsTarget] = useState<{ storyId: string; accountId: string } | null>(null)
+  const [commentSettingsMessage, setCommentSettingsMessage] = useState('')
+  const [commentReopenConfirmed, setCommentReopenConfirmed] = useState(false)
   const handledQuickAction = useRef<string | null>(null)
   const navigate = useNavigate()
   const { client, session } = useAuth()
+  const accountId = session?.user.id ?? ''
+  const permanentSession = Boolean(session && !session.user.is_anonymous)
+  const commentSettingsReadyForCurrent = commentSettingsReady &&
+    commentSettingsTarget?.storyId === state.id &&
+    commentSettingsTarget?.accountId === accountId &&
+    permanentSession && Boolean(client)
+  useEffect(() => {
+    let active = true
+    if (!commentsFeatureEnabled || !client || !permanentSession || !state.id) return
+    void loadOwnerCommentSettings(client, state.id)
+      .then((settings) => {
+        if (!active) return
+        const savedMode = settings.is_owner && ['both', 'named', 'paused', 'off'].includes(settings.mode ?? '')
+          ? settings.mode as CommentMode
+          : 'off'
+        const savedNotifications = settings.is_owner && settings.notifications_enabled === true
+        setCommentSavedMode(savedMode)
+        setCommentModeAfterPublish(savedMode)
+        setCommentSavedNotifications(savedNotifications)
+        setCommentNotificationsAfterPublish(savedNotifications)
+        setCommentReopenConfirmed(false)
+        setCommentSettingsMessage('')
+        setCommentSettingsTarget({ storyId: state.id, accountId })
+        setCommentSettingsReady(true)
+      })
+      .catch(() => {
+        if (!active) return
+        setCommentSettingsTarget({ storyId: state.id, accountId })
+        setCommentSettingsMessage('Comment preferences could not be checked. Publishing will keep existing story settings unchanged; new stories remain closed.')
+        setCommentSettingsReady(false)
+      })
+    return () => { active = false }
+  }, [client, accountId, permanentSession, state.id])
   const preferenceKey = session?.user.id
     ? `deardaily.publish-defaults.${session.user.id}`
     : null
@@ -753,6 +796,7 @@ function EntryForm({
                     </button>
                   </>
                 )}
+                {commentSettingsMessage && <p className="comments-message" role="status">{commentSettingsMessage}</p>}
                 {row && (
                   <button
                     className="button secondary"
@@ -870,6 +914,38 @@ function EntryForm({
                   Public mood: <strong>{draft.mood}</strong>
                 </p>
               )}
+              {commentsFeatureEnabled && session && !session.user.is_anonymous && (
+                <section className="publication-comments-settings" aria-label="Comments after publishing">
+                  <h3>Comments</h3>
+                  {commentSettingsReadyForCurrent ? (
+                    <>
+                      <label>
+                        After publishing
+                        <select value={commentModeAfterPublish} disabled={busy} onChange={(event) => {
+                          setCommentModeAfterPublish(event.target.value as CommentMode)
+                          setCommentReopenConfirmed(false)
+                        }}>
+                          <option value="off">Off</option>
+                          <option value="both">Named or anonymous</option>
+                          <option value="named">Named only</option>
+                          <option value="paused">Pause comments (read only)</option>
+                        </select>
+                      </label>
+                      <p className="tiny muted">New stories start with comments off. This choice is private and only applies to this public story.</p>
+                      <label className="publication-check">
+                        <input type="checkbox" checked={commentNotificationsAfterPublish} disabled={busy} onChange={(event) => setCommentNotificationsAfterPublish(event.target.checked)} />
+                        Send me in-app notifications about comments
+                      </label>
+                      {published && commentSavedMode === 'off' && commentModeAfterPublish !== 'off' && (
+                        <label className="publication-check">
+                          <input type="checkbox" checked={commentReopenConfirmed} disabled={busy} onChange={(event) => setCommentReopenConfirmed(event.target.checked)} />
+                          I understand the previous conversation may become visible again.
+                        </label>
+                      )}
+                    </>
+                  ) : <p className="tiny muted">Comment settings are unavailable until the saved choices can be checked. Existing stories will keep their current setting.</p>}
+                </section>
+              )}
               {voiceNotesEnabled &&
                 shareVoiceNotes &&
                 !!row?.voice_notes?.length && (
@@ -930,6 +1006,7 @@ function EntryForm({
                     (documentAssetIds(row?.writing_document).length > 0 &&
                       !approvePhotos))) ||
                 (confirmation === 'publish' && invalidPublicTags)
+                || (confirmation === 'publish' && commentSettingsReadyForCurrent && published && commentSavedMode === 'off' && commentModeAfterPublish !== 'off' && !commentReopenConfirmed)
               }
               onClick={async () => {
                 const kind = confirmation
@@ -952,6 +1029,31 @@ function EntryForm({
                       }
                     : undefined,
                 )
+                if (done && kind === 'publish' && commentsFeatureEnabled && commentSettingsReadyForCurrent &&
+                    (commentModeAfterPublish !== commentSavedMode || commentNotificationsAfterPublish !== commentSavedNotifications)) {
+                  try {
+                    await saveStoryCommentSettings(
+                      client!, state.id, commentModeAfterPublish, commentNotificationsAfterPublish,
+                      published && commentSavedMode === 'off' && commentModeAfterPublish !== 'off' && commentReopenConfirmed,
+                    )
+                    setCommentSavedMode(commentModeAfterPublish)
+                    setCommentSavedNotifications(commentNotificationsAfterPublish)
+                    setCommentSettingsMessage('Story published and comment choices saved.')
+                  } catch {
+                    let reconciled = false
+                    try {
+                      const latest = await loadOwnerCommentSettings(client!, state.id)
+                      reconciled = latest.is_owner && latest.mode === commentModeAfterPublish && latest.notifications_enabled === commentNotificationsAfterPublish
+                      if (reconciled) {
+                        setCommentSavedMode(commentModeAfterPublish)
+                        setCommentSavedNotifications(commentNotificationsAfterPublish)
+                      }
+                    } catch { /* The settings write remains uncertain. */ }
+                    setCommentSettingsMessage(reconciled
+                      ? 'Story published and comment choices saved.'
+                      : 'Story published, but comment settings were not confirmed. Open the story settings and check them before sharing; new conversations start closed.')
+                  }
+                }
                 if (done) setConfirmation(null)
                 if (done && (kind === 'publish' || kind === 'unpublish'))
                   window.dispatchEvent(new Event('deardaily:public-stories'))

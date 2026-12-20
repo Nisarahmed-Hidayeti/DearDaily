@@ -57,6 +57,11 @@ assert.equal(await request(origin + '/app/write'), live)
 assert.equal(cacheReads, 1, 'a successful reconnect uses the network again')
 assert.equal(request('https://api.example/private', 'cors'), undefined)
 assert.equal(request(origin + '/app/write', 'cors'), undefined)
+assert.equal(
+  request(origin + '/rest/v1/rpc/dd_get_comment_roots', 'cors'),
+  undefined,
+  'comment RPC requests bypass the service worker cache',
+)
 assert.equal(request(origin + '/icons/icon-192.png?token=private', 'cors'), undefined)
 assert.equal(request(origin + '/icons/icon-192.png', 'cors', new Map([['authorization', 'Bearer synthetic']])), undefined)
 let activation

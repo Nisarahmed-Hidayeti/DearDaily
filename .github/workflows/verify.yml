@@ -66,6 +66,8 @@ jobs:
       - name: Start isolated local Supabase (no hosted credentials)
         run: npx supabase start
       - run: npx supabase db reset
+      - name: Verify the comments journey against isolated Auth and Postgres APIs
+        run: node scripts/test-comments-local.mjs
       - run: npx supabase test db
       - name: Smoke test private entry and public voice lifecycle
         run: python3 scripts/test-voice-local.py

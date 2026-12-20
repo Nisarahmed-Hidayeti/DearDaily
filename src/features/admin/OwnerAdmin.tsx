@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Modal, PageHeading } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { ownerControlsEnabled } from './config'
+import { commentsFeatureEnabled } from '../community/commentsApi'
 type Story = {
   id: string
   title: string
@@ -28,6 +29,9 @@ export default function OwnerAdmin() {
   const [factor, setFactor] = useState<string | null>(null)
   const [qr, setQr] = useState('')
   const [code, setCode] = useState('')
+  const [commentsRollout, setCommentsRollout] = useState<boolean | null>(null)
+  const [commentsBusy, setCommentsBusy] = useState(false)
+  const [commentsMessage, setCommentsMessage] = useState('')
   useEffect(() => {
     if (!client || !ownerControlsEnabled) return
     let active = true
@@ -42,10 +46,12 @@ export default function OwnerAdmin() {
       if (!active) return
       setAccess(a.data)
       if (!a.data.owner) {
+        setCommentsRollout(null)
         setMessage('Restricted to the backend-verified owner.')
         return
       }
       if (!a.data.mfa) {
+        setCommentsRollout(null)
         const factors = await client.auth.mfa.listFactors()
         if (factors.error) throw Error()
         if (active) {
@@ -54,9 +60,12 @@ export default function OwnerAdmin() {
         }
         return
       }
-      const [s, b] = await Promise.all([
+      const [s, b, comments] = await Promise.all([
         client.rpc('owner_public_stories', { page }),
         client.rpc('owner_publishing_bans'),
+        commentsFeatureEnabled
+          ? client.rpc('dd_comments_rollout_enabled')
+          : Promise.resolve({ data: null, error: null }),
       ])
       if (
         s.error ||
@@ -68,6 +77,11 @@ export default function OwnerAdmin() {
       if (active) {
         setStories(s.data)
         setBans(b.data)
+        setCommentsRollout(
+          !comments.error && typeof comments.data === 'boolean'
+            ? comments.data
+            : null,
+        )
         setMessage('')
       }
     })().catch(() => {
@@ -161,6 +175,29 @@ export default function OwnerAdmin() {
       setBusy(false)
     }
   }
+  async function setCommentsEnabled(enabled: boolean) {
+    if (!client || commentsBusy || commentsRollout === null) return
+    setCommentsBusy(true)
+    setCommentsMessage('')
+    try {
+      const { error } = await client.rpc('dd_set_comments_rollout', {
+        p_enabled: enabled,
+      })
+      if (error) throw Error()
+      const verified = await client.rpc('dd_comments_rollout_enabled')
+      if (verified.error || verified.data !== enabled) throw Error()
+      setCommentsRollout(enabled)
+      setCommentsMessage(
+        enabled
+          ? 'Comments are available only on stories whose owners opt in.'
+          : 'Comments are closed globally. Per-story choices are preserved.',
+      )
+    } catch {
+      setCommentsMessage('The rollout change was not confirmed. Refresh before retrying.')
+    } finally {
+      setCommentsBusy(false)
+    }
+  }
   if (!ownerControlsEnabled)
     return (
       <div className="page">
@@ -236,6 +273,22 @@ export default function OwnerAdmin() {
       )}
       {access?.owner && access.mfa && (
         <>
+          {commentsFeatureEnabled && (
+            <section className="panel owner-comments-rollout">
+              <h2>Comments rollout</h2>
+              <p>Comment controls stay private by default. Stories remain closed until each writer opts in.</p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={commentsRollout === true}
+                  disabled={commentsBusy || commentsRollout === null}
+                  onChange={(event) => void setCommentsEnabled(event.target.checked)}
+                />
+                Enable comments on stories that opt in
+              </label>
+              <p role="status">{commentsMessage || (commentsRollout === null ? 'Comments rollout status could not be confirmed.' : commentsRollout ? 'Global rollout is on.' : 'Global rollout is off.')}</p>
+            </section>
+          )}
           <h2>Published stories</h2>
           {!stories.length && <p>No stories on this page.</p>}
           {stories.map((story) => (

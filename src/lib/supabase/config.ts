@@ -17,6 +17,14 @@ export interface AuthConfig {
 export function readAuthConfig(
   env: Record<string, unknown>,
 ): AuthConfig | null {
+  // Netlify deploy previews inherit site-level Supabase values unless a safe
+  // preview backend is configured. Until then, fail closed before creating a
+  // client so preview JavaScript cannot read or write production account data.
+  if (
+    env.VITE_NETLIFY_CONTEXT === 'deploy-preview' ||
+    env.VITE_NETLIFY_CONTEXT === 'branch-deploy'
+  )
+    return null
   const url = env.VITE_SUPABASE_URL
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
   if (typeof url !== 'string' || typeof key !== 'string') return null
@@ -25,10 +33,12 @@ export function readAuthConfig(
     const hosted =
       parsed.protocol === 'https:' &&
       /^[a-z0-9-]+\.supabase\.co$/.test(parsed.hostname)
+    const localPort = /^\d{1,5}$/.test(parsed.port) ? Number(parsed.port) : 0
     const local =
       parsed.protocol === 'http:' &&
       ['localhost', '127.0.0.1'].includes(parsed.hostname) &&
-      parsed.port === '54321'
+      localPort > 0 &&
+      localPort <= 65535
     if (
       (!hosted && !local) ||
       parsed.username ||
@@ -64,9 +74,13 @@ export function authRedirect(
 }
 // Only known internal destinations can be used after login; never echo a URL.
 export function safeNext(value: string | null): string {
-  return value === '/app/settings' ||
+  if (
+    value === '/app/settings' ||
     value === '/app/journal' ||
-    value === '/account'
-    ? value
-    : '/account'
+    value === '/account' ||
+    (value !== null &&
+      /^\/explore\/published\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))
+  )
+    return value
+  return '/account'
 }

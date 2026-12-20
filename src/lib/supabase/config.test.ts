@@ -19,10 +19,39 @@ describe('authentication configuration and redirect boundaries', () => {
       readAuthConfig({ ...valid, VITE_ENABLE_GOOGLE_AUTH: true }),
     ).toMatchObject({ googleEnabled: false })
   })
+  it.each(['deploy-preview', 'branch-deploy'])(
+    'never initializes the production client for Netlify %s builds',
+    (context) => {
+      expect(
+        readAuthConfig({ ...valid, VITE_NETLIFY_CONTEXT: context }),
+      ).toBeNull()
+    },
+  )
+  it('keeps production and local configuration available', () => {
+    expect(
+      readAuthConfig({ ...valid, VITE_NETLIFY_CONTEXT: 'production' }),
+    ).not.toBeNull()
+    expect(
+      readAuthConfig({
+        VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
+        VITE_SUPABASE_PUBLISHABLE_KEY: valid.VITE_SUPABASE_PUBLISHABLE_KEY,
+        VITE_NETLIFY_CONTEXT: 'dev',
+      }),
+    ).not.toBeNull()
+    expect(
+      readAuthConfig({
+        VITE_SUPABASE_URL: 'http://127.0.0.1:55431',
+        VITE_SUPABASE_PUBLISHABLE_KEY: valid.VITE_SUPABASE_PUBLISHABLE_KEY,
+        VITE_NETLIFY_CONTEXT: 'dev',
+      }),
+    ).not.toBeNull()
+  })
   it.each([
     {},
     { ...valid, VITE_SUPABASE_URL: 'https://evil.example' },
     { ...valid, VITE_SUPABASE_URL: 'http://dev-project.supabase.co' },
+    { ...valid, VITE_SUPABASE_URL: 'http://192.168.1.10:55431' },
+    { ...valid, VITE_SUPABASE_URL: 'http://127.0.0.1' },
     {
       ...valid,
       VITE_SUPABASE_URL: 'https://user:password@dev-project.supabase.co',
@@ -56,6 +85,18 @@ describe('authentication configuration and redirect boundaries', () => {
     null,
   ])('never follows untrusted next parameter %s', (next) => {
     expect(safeNext(next)).toBe('/account')
+  })
+  it('returns to an exact published story UUID after sign-in', () => {
+    const path = '/explore/published/a1000000-0000-4000-8000-000000000001'
+    expect(safeNext(path)).toBe(path)
+  })
+  it.each([
+    '/explore/published/not-a-uuid',
+    '/explore/published/a1000000-0000-4000-8000-000000000001?next=https://evil.example',
+    '/explore/published/a1000000-0000-4000-8000-000000000001/extra',
+    '/explore/published/a1000000-0000-4000-8000-000000000001/../account',
+  ])('rejects malformed published-story return path %s', (path) => {
+    expect(safeNext(path)).toBe('/account')
   })
 })
 

@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { PageHeading, Modal } from '../../components/Shared'
 import { unpublishStory } from '../journal/journalApi'
+import StoryCommentSettings from './StoryCommentSettings'
+import { commentsFeatureEnabled } from './commentsApi'
 import {
   storyFields,
   listOwnStoryIds,
@@ -93,6 +95,7 @@ export default function PublishedManager() {
               {r.public_username ? `@${r.public_username}` : 'Anonymous writer'}
             </p>
           </div>
+          {commentsFeatureEnabled && <StoryCommentSettings storyId={r.id} knownOwner />}
           {r.public_username && (
             <PinControl
               id={r.id}

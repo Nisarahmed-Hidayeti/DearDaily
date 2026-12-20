@@ -1,5 +1,7 @@
 [build]
-  command = "npm run build"
+  # Pass Netlify's read-only deploy context into the client so preview builds
+  # cannot initialize the production Supabase client.
+  command = "VITE_NETLIFY_CONTEXT=\"$CONTEXT\" npm run build"
   publish = "dist"
 
 [build.environment]
@@ -13,6 +15,25 @@
 VITE_ENABLE_YOUTUBE_MUSIC = "true"
 VITE_ENABLE_PUBLIC_RHYTHM = "true"
 VITE_ENABLE_LIVE_RHYTHM = "true"
+
+# No isolated hosted backend is configured for previews. Keep all account,
+# community, and comment paths unavailable there instead of targeting the
+# production Supabase project inherited from the Netlify site settings.
+[context.deploy-preview.environment]
+  VITE_SUPABASE_URL = "https://preview.invalid"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_preview_only_disabled"
+  VITE_ENABLE_COMMUNITY = "false"
+  VITE_ENABLE_COMMENTS = "false"
+  VITE_ENABLE_PROFILE_IMAGES = "false"
+  VITE_ALLOW_SIGNUP = "false"
+
+[context.branch-deploy.environment]
+  VITE_SUPABASE_URL = "https://preview.invalid"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_preview_only_disabled"
+  VITE_ENABLE_COMMUNITY = "false"
+  VITE_ENABLE_COMMENTS = "false"
+  VITE_ENABLE_PROFILE_IMAGES = "false"
+  VITE_ALLOW_SIGNUP = "false"
 
 [[plugins]]
   package = "./netlify/plugins/indexnow"
