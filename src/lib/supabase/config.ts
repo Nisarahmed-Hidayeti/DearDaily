@@ -72,9 +72,13 @@ export function authRedirect(
 }
 // Only known internal destinations can be used after login; never echo a URL.
 export function safeNext(value: string | null): string {
-  return value === '/app/settings' ||
+  if (
+    value === '/app/settings' ||
     value === '/app/journal' ||
-    value === '/account'
-    ? value
-    : '/account'
+    value === '/account' ||
+    (value !== null &&
+      /^\/explore\/published\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))
+  )
+    return value
+  return '/account'
 }

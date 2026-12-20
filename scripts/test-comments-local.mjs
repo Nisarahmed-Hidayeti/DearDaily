@@ -1,12 +1,15 @@
 /* global console */
 /* global URL */
+/* global process, fetch, setTimeout */
 import { Buffer } from 'node:buffer'
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
+import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
 const rawEnv = execFileSync('npx', ['supabase', 'status', '-o', 'env'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
@@ -15,7 +18,7 @@ const env = Object.fromEntries(rawEnv.trim().split('\n').map((line) => {
   return [line.slice(0, divider), line.slice(divider + 1).replace(/^"|"$/g, '')]
 }))
 assert.ok(['127.0.0.1', 'localhost', '::1'].includes(new URL(env.API_URL).hostname), 'Refusing a non-local Supabase API')
-assert.ok(env.JWT_SECRET && env.SERVICE_ROLE_KEY && env.ANON_KEY, 'Local Supabase test credentials are incomplete')
+assert.ok(env.SERVICE_ROLE_KEY && env.ANON_KEY, 'Local Supabase test credentials are incomplete')
 
 const clientOptions = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 const admin = createClient(env.API_URL, env.SERVICE_ROLE_KEY, clientOptions)
@@ -39,21 +42,55 @@ const rpc = async (client, name, args = {}) => {
   return result.data
 }
 
-function localAal2Token(userId) {
-  // Test-only token: its signing secret comes from the local Supabase stack,
-  // and the target host was checked above. This simulates the server claim
-  // after a successful MFA step without changing MFA configuration.
-  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
-  const payload = Buffer.from(JSON.stringify({
-    sub: userId,
-    role: 'authenticated',
-    aal: 'aal2',
-    iss: 'supabase',
-    iat: Math.floor(Date.now() / 1000),
-    exp: Math.floor(Date.now() / 1000) + 300,
-  })).toString('base64url')
-  const unsigned = `${header}.${payload}`
-  return `${unsigned}.${createHmac('sha256', env.JWT_SECRET).update(unsigned).digest('base64url')}`
+function decodeBase32(value) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  const bytes = []
+  let buffer = 0
+  let bits = 0
+  for (const character of value.replace(/=+$/, '').toUpperCase()) {
+    const digit = alphabet.indexOf(character)
+    assert.notEqual(digit, -1, 'Supabase returned a valid synthetic TOTP secret')
+    buffer = (buffer << 5) | digit
+    bits += 5
+    if (bits >= 8) {
+      bits -= 8
+      bytes.push((buffer >> bits) & 0xff)
+    }
+  }
+  return Buffer.from(bytes)
+}
+
+function currentTotpCode(secret) {
+  const counter = BigInt(Math.floor(Date.now() / 30000))
+  const message = Buffer.alloc(8)
+  message.writeBigUInt64BE(counter)
+  const digest = createHmac('sha1', decodeBase32(secret)).update(message).digest()
+  const offset = digest[digest.length - 1] & 0x0f
+  const value = (
+    ((digest[offset] & 0x7f) << 24) |
+    (digest[offset + 1] << 16) |
+    (digest[offset + 2] << 8) |
+    digest[offset + 3]
+  ) >>> 0
+  return String(value % 1000000).padStart(6, '0')
+}
+
+async function enrollAndVerifyTotp(account, label) {
+  const enrolled = await account.client.auth.mfa.enroll({
+    factorType: 'totp',
+    friendlyName: `Synthetic CI ${label}`,
+  })
+  assert.ifError(enrolled.error)
+  assert.ok(enrolled.data?.id && enrolled.data?.totp?.secret, 'Synthetic TOTP enrollment returned a factor and secret')
+  const verified = await account.client.auth.mfa.challengeAndVerify({
+    factorId: enrolled.data.id,
+    code: currentTotpCode(enrolled.data.totp.secret),
+  })
+  assert.ifError(verified.error)
+  const assurance = await account.client.auth.mfa.getAuthenticatorAssuranceLevel()
+  assert.ifError(assurance.error)
+  check(assurance.data.currentLevel === 'aal2' && assurance.data.nextLevel === 'aal2', `${label} completes a real local TOTP step-up to AAL2`)
+  return enrolled.data.id
 }
 
 function runLocalSql(name, sql) {
@@ -79,7 +116,7 @@ async function createAccount(label) {
   const signedIn = await client.auth.signInWithPassword({ email, password })
   assert.ifError(signedIn.error)
   assert.ok(signedIn.data.session?.access_token, 'Synthetic account session was not created')
-  clients[label] = { id, client, token: signedIn.data.session.access_token }
+  clients[label] = { id, client, token: signedIn.data.session.access_token, email, password }
   return clients[label]
 }
 
@@ -95,6 +132,217 @@ async function post(account, parentId, body, mode = 'anonymous', epoch = null) {
   })
 }
 
+async function availablePort() {
+  const server = createNetServer()
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const port = server.address().port
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
+  return port
+}
+
+async function testCommentsBrowserJourney(story, owner, reader, replier, moderator) {
+  assert.match(
+    env.PUBLISHABLE_KEY ?? '',
+    /^sb_publishable_[A-Za-z0-9_-]{16,}$/,
+    'Local browser uses the synthetic Supabase publishable key, never a service or legacy key',
+  )
+  const result = spawnSync('npm', ['run', 'build'], {
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      VITE_ENABLE_COMMUNITY: 'true',
+      VITE_ENABLE_COMMENTS: 'true',
+      VITE_ENABLE_JOURNALS: 'true',
+      VITE_ENABLE_RICH_EDITOR: 'true',
+      VITE_ALLOW_SIGNUP: 'false',
+      VITE_SUPABASE_URL: env.API_URL,
+      VITE_SUPABASE_PUBLISHABLE_KEY: env.PUBLISHABLE_KEY,
+      VITE_TURNSTILE_SITE_KEY: '',
+    },
+  })
+  assert.equal(result.status, 0, 'Account-backed comments UI build succeeded against local Supabase')
+  const port = await availablePort()
+  const origin = `http://127.0.0.1:${port}`
+  const server = spawn('node', [
+    'node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort',
+  ], { stdio: 'ignore' })
+  let browser
+  const storyPath = `/explore/published/${story.id}`
+  try {
+    let ready = false
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      if (server.exitCode !== null) throw Error(`Local comments preview exited with ${server.exitCode}`)
+      try {
+        if ((await fetch(origin)).ok) { ready = true; break }
+      } catch {
+        // Wait for the local preview server to bind.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    assert.ok(ready, 'Account-backed comments preview started locally')
+    browser = await chromium.launch({ headless: true })
+
+    async function signIn(account, label) {
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 1000 },
+        reducedMotion: 'reduce',
+        serviceWorkers: 'block',
+      })
+      const page = await context.newPage()
+      const pageErrors = []
+      page.on('pageerror', (error) => pageErrors.push(error.message))
+      await page.goto(`${origin}/auth/sign-in?next=${encodeURIComponent(storyPath)}`)
+      await page.getByLabel('Email address', { exact: true }).fill(account.email)
+      await page.getByLabel('Password', { exact: true }).fill(account.password)
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await page.waitForURL((url) => url.pathname === storyPath)
+      await page.getByRole('heading', { name: story.title, exact: true }).waitFor()
+      check(pageErrors.length === 0, `${label} signed in through the UI without browser errors`)
+      return { context, page, pageErrors }
+    }
+
+    async function saveWriterMode(session, value, notifications) {
+      const page = session.page
+      await page.getByText('Comments on this story', { exact: true }).click()
+      const select = page.getByLabel('Who can comment')
+      await select.waitFor()
+      await select.selectOption(value)
+      const notificationChoice = page.getByLabel('Send me in-app notifications about new comments')
+      if (await notificationChoice.isChecked() !== notifications) {
+        if (notifications) await notificationChoice.check()
+        else await notificationChoice.uncheck()
+      }
+      await page.getByRole('button', { name: 'Save choices' }).click()
+      if (value !== 'off' && session.savedMode === 'off') {
+        const dialog = page.getByRole('dialog', { name: 'Reopen this conversation?' })
+        await dialog.waitFor()
+        await dialog.getByRole('button', { name: 'Reopen conversation' }).click()
+      }
+      session.savedMode = value
+      await page.reload()
+      await page.getByText('Comments on this story', { exact: true }).click()
+      await page.getByLabel('Who can comment').waitFor()
+      check(await page.getByLabel('Who can comment').inputValue() === value, `writer's ${value} setting persists through reload`)
+      check(await page.getByLabel('Send me in-app notifications about new comments').isChecked() === notifications, `writer notification setting ${notifications ? 'on' : 'off'} persists through reload`)
+    }
+
+    const writer = await signIn(owner, 'Synthetic writer')
+    writer.savedMode = 'off'
+    await pageWait(writer.page, 'Comments on this story')
+    await saveWriterMode(writer, 'both', true)
+    check(await writer.page.getByLabel('Write a comment').isVisible(), 'writer can reopen comments for named and anonymous replies')
+    await saveWriterMode(writer, 'paused', true)
+    check(await writer.page.getByText('This conversation is read only.', { exact: true }).isVisible(), 'paused story is visibly read only')
+    check(await writer.page.getByLabel('Write a comment').count() === 0, 'paused story hides the composer')
+    await saveWriterMode(writer, 'named', true)
+
+    const commenter = await signIn(reader, 'Synthetic reader')
+    check(await commenter.page.getByText(/^This story accepts comments from a visible public profile\./).isVisible(), 'named-only story explains the public-profile requirement')
+    check(await commenter.page.getByLabel('Write a comment').count() === 0, 'account without a public profile cannot post to a named-only story')
+    await saveWriterMode(writer, 'both', true)
+    await commenter.page.reload()
+    const composer = commenter.page.getByLabel('Write a comment')
+    await composer.waitFor()
+    check(await commenter.page.getByRole('radio', { name: 'Anonymous' }).isChecked(), 'anonymous identity is the default posting choice')
+    await composer.fill('Synthetic UI anonymous root')
+    await commenter.page.getByRole('button', { name: 'Post', exact: true }).click()
+    await commenter.page.getByText('Your comment is posted.', { exact: true }).waitFor()
+    const anonymousRoot = commenter.page.locator('.comments-root').filter({ hasText: 'Synthetic UI anonymous root' })
+    await anonymousRoot.waitFor()
+    check(await anonymousRoot.locator('.comment-author').innerText() === 'Anonymous', 'signed-in writer can post anonymously through the browser')
+
+    const namedCommenter = await signIn(replier, 'Synthetic named commenter')
+    const identityChoice = namedCommenter.page.getByRole('radio', { name: 'Synthetic UI Replier' })
+    await identityChoice.waitFor()
+    await identityChoice.click()
+    await namedCommenter.page.getByLabel('Write a comment').fill('Synthetic UI named root')
+    await namedCommenter.page.getByRole('button', { name: 'Post', exact: true }).click()
+    await namedCommenter.page.getByText('Your comment is posted.', { exact: true }).waitFor()
+    check(await namedCommenter.page.getByText('Synthetic UI Replier', { exact: true }).count() > 0, 'named identity is shown only after explicit browser choice')
+
+    await commenter.page.reload()
+    const namedRoot = commenter.page.locator('.comments-root').filter({ hasText: 'Synthetic UI named root' })
+    await namedRoot.waitFor()
+    await namedRoot.getByRole('button', { name: 'Reply' }).click()
+    const replyComposer = commenter.page.getByLabel('Write a comment')
+    await replyComposer.fill('Synthetic UI cross-account reply')
+    await commenter.page.getByRole('button', { name: 'Post', exact: true }).click()
+    await commenter.page.getByText('Your comment is posted.', { exact: true }).waitFor()
+    check(await commenter.page.getByText('Synthetic UI cross-account reply', { exact: true }).isVisible(), 'second synthetic account posts and sees a cross-account reply')
+
+    const reporter = await signIn(moderator, 'Synthetic reporter')
+    const reportTarget = reporter.page.locator('.comments-root').filter({ hasText: 'Synthetic UI anonymous root' })
+    await reportTarget.locator('summary[aria-label="Options for comment by Anonymous"]').click()
+    await reportTarget.getByRole('button', { name: 'Report', exact: true }).click()
+    const reportDialog = reporter.page.getByRole('dialog', { name: 'Report this comment' })
+    await reportDialog.getByLabel('Reason').selectOption('spam')
+    await reportDialog.getByLabel('Additional context (optional)').fill('Synthetic browser report.')
+    await reportDialog.getByRole('button', { name: 'Submit report' }).click()
+    await reporter.page.getByText('Report received privately. The writer will not see who sent it.', { exact: true }).waitFor()
+    check(true, 'account-backed browser report is submitted with private confirmation')
+
+    await writer.page.locator('summary[aria-label="Open account menu"]').click()
+    const notifications = writer.page.getByRole('button', { name: /^Comments/ })
+    await notifications.waitFor()
+    await notifications.click()
+    const openNotice = writer.page.getByRole('button', { name: 'Open story' }).first()
+    await openNotice.waitFor()
+    await writer.page.getByRole('button', { name: 'Mark read' }).first().click()
+    await writer.page.getByText('Marked as read.', { exact: true }).waitFor()
+    await writer.page.goto(`${origin}/account/privacy`)
+    await writer.page.getByRole('heading', { name: 'Comments and public identity' }).waitFor()
+    await writer.page.locator('summary[aria-label="Open account menu"]').click()
+    await writer.page.getByRole('button', { name: /^Comments/ }).click()
+    const destination = writer.page.getByRole('button', { name: 'Open story' }).first()
+    await destination.waitFor()
+    await destination.click()
+    await writer.page.waitForURL((url) => url.pathname === storyPath)
+    check(true, 'writer marks a private notification read and its destination reopens the story')
+
+    await namedCommenter.page.reload()
+    const namedCard = namedCommenter.page.locator('.comments-root').filter({ hasText: 'Synthetic UI named root' })
+    await namedCard.locator('summary[aria-label="Options for comment by Synthetic UI Replier"]').click()
+    await namedCard.getByRole('button', { name: 'Delete your comment' }).click()
+    const deleteDialog = namedCommenter.page.getByRole('dialog', { name: 'Delete your comment?' })
+    await deleteDialog.getByRole('button', { name: 'Delete comment' }).click()
+    await namedCommenter.page.getByText('Comment updated.', { exact: true }).waitFor()
+    await namedCommenter.page.getByText('Comment removed', { exact: true }).waitFor()
+    await namedCommenter.page.getByRole('button', { name: /Read 1 reply/ }).click()
+    check(await namedCommenter.page.getByText('Synthetic UI cross-account reply', { exact: true }).isVisible(), 'deleting a parent preserves the unrelated reply as a neutral placeholder')
+
+    await commenter.page.goto(`${origin}/account/privacy`)
+    await commenter.page.getByRole('heading', { name: 'Comments and public identity' }).waitFor()
+    await commenter.page.getByRole('button', { name: 'Erase all my comments' }).click()
+    const eraseDialog = commenter.page.getByRole('dialog', { name: 'Erase all my comments?' })
+    await eraseDialog.getByRole('button', { name: 'Erase comments' }).click()
+    await commenter.page.getByText('Your comments were erased. Replies and neutral placeholders may remain in conversations.', { exact: true }).waitFor()
+    const erased = await rpc(reader.client, 'dd_my_comments')
+    check(erased.items.length === 0, 'account-wide UI erasure removes the reader’s comment text from its private list')
+
+    await writer.page.goto(`${origin}/account/privacy`)
+    await writer.page.getByRole('heading', { name: 'Comments and public identity' }).waitFor()
+    const mute = writer.page.getByRole('button', { name: 'Mute notifications' }).first()
+    await mute.waitFor()
+    await mute.click()
+    await writer.page.getByText('Story notifications muted.', { exact: true }).waitFor()
+    check(true, 'writer can mute future story notifications through account privacy controls')
+
+    for (const session of [writer, commenter, namedCommenter, reporter]) {
+      check(session.pageErrors.length === 0, 'account-backed comments UI emitted no browser exceptions')
+    }
+  } finally {
+    if (browser) await browser.close()
+    server.kill()
+  }
+}
+
+async function pageWait(page, exactText) {
+  await page.getByText(exactText, { exact: true }).waitFor()
+}
+
 try {
   const [owner, reader, replier, moderator] = await Promise.all([
     createAccount('owner'),
@@ -105,21 +353,46 @@ try {
   check(new Set(accounts).size === 4, 'four independent synthetic authenticated accounts created')
 
   seedLocalOwner(owner.id)
-  const aal2Owner = createClient(env.API_URL, env.ANON_KEY, {
-    ...clientOptions,
-    global: { headers: { Authorization: `Bearer ${localAal2Token(owner.id)}` } },
-  })
-  const aal2Moderator = createClient(env.API_URL, env.ANON_KEY, {
-    ...clientOptions,
-    global: { headers: { Authorization: `Bearer ${localAal2Token(moderator.id)}` } },
-  })
   const status = await rpc(anonymous, 'dd_comments_rollout_enabled')
   check(status === false, 'database rollout starts closed')
   const denied = await reader.client.rpc('dd_set_comments_rollout', { p_enabled: true })
   check(Boolean(denied.error), 'ordinary account cannot control global rollout')
-  await rpc(aal2Owner, 'dd_set_comments_rollout', { p_enabled: true })
+  const ownerAal1Denied = await owner.client.rpc('dd_set_comments_rollout', { p_enabled: true })
+  check(Boolean(ownerAal1Denied.error), 'synthetic owner at AAL1 cannot open the global rollout')
+  await enrollAndVerifyTotp(owner, 'owner')
+  await rpc(owner.client, 'dd_set_comments_rollout', { p_enabled: true })
   globalEnabled = true
   check(await rpc(anonymous, 'dd_comments_rollout_enabled') === true, 'owner AAL2 API action opens local rollout')
+
+  const [uiReader, uiReplier] = await Promise.all([
+    createAccount('ui-reader'),
+    createAccount('ui-replier'),
+  ])
+  const uiHandle = `ui${runId.replaceAll('-', '').slice(0, 14)}`
+  assert.ifError((await uiReplier.client.from('public_profiles').insert({
+    username: uiHandle,
+    display_name: 'Synthetic UI Replier',
+    visible: true,
+    avatar: 'moon',
+  })).error)
+  const uiStory = {
+    id: randomUUID(),
+    title: 'Synthetic UI comments story',
+  }
+  assert.ifError((await owner.client.from('journal_entries').insert({
+    id: uiStory.id,
+    title: uiStory.title,
+    body: 'Local-only browser story fixture for comments controls.',
+  })).error)
+  assert.ifError((await owner.client.from('public_stories').insert({
+    id: uiStory.id,
+    user_id: owner.id,
+    title: uiStory.title,
+    body: 'Local-only browser story fixture for comments controls.',
+  })).error)
+  await testCommentsBrowserJourney(uiStory, owner, uiReader, uiReplier, moderator)
+  assert.ifError((await owner.client.from('public_stories').delete().eq('id', uiStory.id)).error)
+  check((await rpc(anonymous, 'dd_get_comment_roots', { p_story_id: uiStory.id })).available === false, 'browser UI fixture is unpublished and its conversation is private again')
 
   const entry = randomUUID()
   storyId = entry
@@ -236,10 +509,11 @@ try {
   } finally {
     rmSync(modSeedDir, { recursive: true, force: true })
   }
-  const queue = await rpc(aal2Moderator, 'dd_comment_moderation_queue')
+  await enrollAndVerifyTotp(moderator, 'moderator')
+  const queue = await rpc(moderator.client, 'dd_comment_moderation_queue')
   const targetReport = queue.items.find((item) => item.comment_id === reply.comment.id)
   check(Boolean(targetReport), 'verified moderator can read the separate report queue')
-  await rpc(aal2Moderator, 'dd_moderate_comment', {
+  await rpc(moderator.client, 'dd_moderate_comment', {
     p_report_id: targetReport.report_id, p_decision: 'remove', p_reason: 'Synthetic integration removal.',
   })
   const afterRemoval = await rpc(anonymous, 'dd_get_comment_replies', {
@@ -278,12 +552,7 @@ try {
 } finally {
   if (globalEnabled && clients.owner?.client) {
     try {
-      const ownerToken = localAal2Token(clients.owner.id)
-      const ownerAal2 = createClient(env.API_URL, env.ANON_KEY, {
-        ...clientOptions,
-        global: { headers: { Authorization: `Bearer ${ownerToken}` } },
-      })
-      await ownerAal2.rpc('dd_set_comments_rollout', { p_enabled: false })
+      await clients.owner.client.rpc('dd_set_comments_rollout', { p_enabled: false })
     } catch {
       // The local stack is disposable; the suite reports other cleanup below.
     }

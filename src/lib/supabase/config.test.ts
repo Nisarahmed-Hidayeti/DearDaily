@@ -77,6 +77,18 @@ describe('authentication configuration and redirect boundaries', () => {
   ])('never follows untrusted next parameter %s', (next) => {
     expect(safeNext(next)).toBe('/account')
   })
+  it('returns to an exact published story UUID after sign-in', () => {
+    const path = '/explore/published/a1000000-0000-4000-8000-000000000001'
+    expect(safeNext(path)).toBe(path)
+  })
+  it.each([
+    '/explore/published/not-a-uuid',
+    '/explore/published/a1000000-0000-4000-8000-000000000001?next=https://evil.example',
+    '/explore/published/a1000000-0000-4000-8000-000000000001/extra',
+    '/explore/published/a1000000-0000-4000-8000-000000000001/../account',
+  ])('rejects malformed published-story return path %s', (path) => {
+    expect(safeNext(path)).toBe('/account')
+  })
 })
 
 it('uses the official domain for web authentication redirects', () => {
