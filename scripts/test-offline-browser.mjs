@@ -298,43 +298,34 @@ async function placeCaretAtTextOffset(editor, text, offset) {
   assert.ok(offset >= 0 && offset <= text.length, 'caret offset is in the text')
   assert.equal(await editor.innerText(), text, 'the plain-text paragraph is available')
 
-  // After autosave changes the route, a real click restores keyboard focus in
-  // Firefox; DOM-only focus() is unreliable for contenteditables. Read the
-  // caret position and use measured movement instead of Home shortcuts, which
-  // differ across engines for wrapped contenteditables.
+  // A real click restores focus in Firefox after autosave changes the route;
+  // DOM-only focus() is unreliable there. Establish the caret exactly after
+  // that click because center placement plus repeated arrow presses produced
+  // inconsistent offsets in CI. Toolbar clicks and typing/history remain real
+  // input events.
   await editor.click()
-  const initial = await editor.evaluate((root) => {
-    const selection = root.ownerDocument.getSelection()
-    if (!selection?.anchorNode || !root.contains(selection.anchorNode))
-      return { focused: false, collapsed: false, text: null, offset: -1 }
+  const caret = await editor.evaluate((root, { text: expectedText, caretOffset }) => {
+    const doc = root.ownerDocument
+    const walker = doc.createTreeWalker(root, 4)
+    let textNode = walker.nextNode()
+    while (textNode && textNode.textContent !== expectedText)
+      textNode = walker.nextNode()
+    if (!textNode) return { focused: false, collapsed: false, text: null, offset: -1 }
+    root.focus()
+    const selection = doc.getSelection()
+    if (!selection) return { focused: false, collapsed: false, text: null, offset: -1 }
+    selection.collapse(textNode, caretOffset)
     return {
       focused: root.ownerDocument.activeElement === root,
       collapsed: selection.isCollapsed,
-      text: selection.anchorNode.textContent,
+      text: selection.anchorNode?.textContent ?? null,
       offset: selection.anchorOffset,
     }
-  })
-  assert.equal(initial.focused, true, 'the filled editor has focus')
-  assert.equal(initial.text, text, 'the caret is in the plain-text paragraph')
-  assert.equal(initial.collapsed, true, 'the editor has a caret, not a text selection')
-  const key = offset < initial.offset ? 'ArrowLeft' : 'ArrowRight'
-  const movement = Math.abs(offset - initial.offset)
-  for (let character = 0; character < movement; character += 1)
-    await editor.press(key)
-
-  const current = await editor.evaluate((root) => {
-    const selection = root.ownerDocument.getSelection()
-    if (!selection?.anchorNode || !root.contains(selection.anchorNode))
-      return { focused: false, text: null, offset: -1 }
-    return {
-      focused: root.ownerDocument.activeElement === root,
-      text: selection.anchorNode.textContent,
-      offset: selection.anchorOffset,
-    }
-  })
-  assert.equal(current.focused, true, 'the editor has focus at the requested text offset')
-  assert.equal(current.text, text, 'the caret is in the plain-text paragraph')
-  assert.equal(current.offset, offset, 'the caret is at the requested text offset')
+  }, { text, caretOffset: offset })
+  assert.equal(caret.focused, true, 'the filled editor has focus')
+  assert.equal(caret.text, text, 'the caret is in the plain-text paragraph')
+  assert.equal(caret.collapsed, true, 'the editor has a caret, not a text selection')
+  assert.equal(caret.offset, offset, 'the caret is at the requested text offset')
 }
 
 async function testJournalTitleResize() {
