@@ -517,11 +517,6 @@ function CommentsPanelView({ storyId }: Props) {
                 <span id={`comment-count-${storyId}`} aria-live="polite" aria-atomic="true" className={codePoints > 1000 ? 'is-over-limit' : ''}>{codePoints}/1000</span>
                 <button className="button" disabled={pending || composing || !draft.trim() || codePoints > 1000 || !identityChoiceAllowed}>{pending ? 'Posting…' : 'Post'}</button>
               </div>
-              <p className="comments-identity-hint">
-                {postMode === 'named'
-                  ? <>Everyone will see <strong>{identity?.display_name}</strong>, your photo and your public profile. The text is public and could identify you.</>
-                  : 'Your name is hidden from readers and the writer. DearDaily can link this comment to your account for safety.'}
-              </p>
             </form>
           )}
           {!permanent && mode !== 'off' && mode !== 'paused' && (
@@ -534,7 +529,6 @@ function CommentsPanelView({ storyId }: Props) {
             <p className="comments-sign-in"><Link to="/account/public-profile">Set up a public profile</Link> if you want to comment by name. Anonymous comments remain available.</p>
           )}
           {mode === 'paused' && <p className="comments-note">This conversation is read only.</p>}
-          <p className="comments-note">Comments are limited to 1,000 characters. Keep private details out of public conversations.</p>
           {message && <p className="comments-message" role="status">{message}</p>}
           {loading ? <p role="status">Loading comments…</p> : null}
           {!loading && !roots.length && <p className="comments-empty">No comments yet.</p>}
