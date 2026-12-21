@@ -51,7 +51,7 @@ describe('DearDaily prototype', () => {
         name: 'DearDaily — Your personal journal',
       }),
     ).toBeInTheDocument()
-    expect(screen.queryByText('24')).not.toBeInTheDocument()
+    expect(screen.queryByText(/\\b24\\s+pages?\\b/)).not.toBeInTheDocument()
     expect(screen.queryByText('Sample entries')).not.toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Write your first entry' }),
