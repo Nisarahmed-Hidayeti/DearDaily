@@ -295,7 +295,7 @@
 }
 
 .page-style-dialog .page-style-body {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   scrollbar-gutter: stable;
 }
 
