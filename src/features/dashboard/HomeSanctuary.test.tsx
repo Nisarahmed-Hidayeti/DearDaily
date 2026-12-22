@@ -34,3 +34,24 @@ it('continues the most recently updated page and starts reflection on a fresh pa
   expect(reflection.getAttribute('href')).toMatch(/^\/app\/write\?prompt=/)
   expect(reflection.getAttribute('href')).not.toContain('/older-entry-updated-latest')
 })
+
+
+it('gives an empty journal a clear first-writing action without implying saved activity', () => {
+  render(
+    <MemoryRouter>
+      <HomeSanctuary memories={[]} total={0} words={0} activeDates={[]} />
+    </MemoryRouter>,
+  )
+
+  expect(
+    screen.getByRole('heading', { level: 1, name: 'Start where you are.' }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Write today/ })).toHaveAttribute(
+    'href',
+    '/app/write',
+  )
+  expect(
+    screen.getByRole('link', { name: /Begin with this/ }).getAttribute('href'),
+  ).toMatch(/^\/app\/write\?prompt=/)
+  expect(screen.getByText('0 pages · 0 words saved')).toBeInTheDocument()
+})

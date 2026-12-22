@@ -68,7 +68,7 @@ export function HomeSanctuary({
     <section className="home-sanctuary" aria-label="Your journal home">
       <div className="home-welcome">
         <p className="eyebrow">YOUR SPACE · {todayLabel.toUpperCase()}</p>
-        <h1>{latest ? greeting : 'DearDaily — Your personal journal'}</h1>
+        <h1>{latest ? greeting : 'Start where you are.'}</h1>
         <p className="home-subtitle">
           {latest
             ? 'Your thoughts are here when you want to return.'
