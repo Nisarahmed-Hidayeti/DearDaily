@@ -4,13 +4,53 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 
 // Only disposable local accounts. Never logs credentials, messages, links or tokens.
-const env = JSON.parse(readFileSync(process.argv[2], 'utf8'))
-if (env.API_URL !== 'http://127.0.0.1:54321')
-  throw Error('Local Auth tests only')
+let env
+try {
+  env = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+} catch {
+  throw Error('Expected private local CLI status JSON')
+}
 const mail = env.MAILPIT_URL || env.INBUCKET_URL
-if (mail !== 'http://127.0.0.1:54324')
+let expectedApi = 'http://127.0.0.1:54321'
+let expectedMail = 'http://127.0.0.1:54324'
+if (process.env.GITHUB_ACTIONS === 'true') {
+  const config = readFileSync('supabase/config.toml', 'utf8')
+  const project = config.match(/^project_id = "(deardaily-ci-\d+-\d+)"$/m)?.[1]
+  if (
+    project !==
+    `deardaily-ci-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`
+  )
+    throw Error('Refusing a non-fixture project')
+  const localUrl = (section) => {
+    const body = config.split(`[${section}]\n`)[1]?.split('\n[')[0]
+    const port = Number(body?.match(/^port = (\d+)$/m)?.[1])
+    if (!(port >= 1024 && port <= 65535))
+      throw Error('Missing local fixture port')
+    return `http://127.0.0.1:${port}`
+  }
+  expectedApi = localUrl('api')
+  expectedMail = localUrl('local_smtp')
+}
+if (env.API_URL !== expectedApi || !env.ANON_KEY || !env.SERVICE_ROLE_KEY)
+  throw Error('Local Auth tests only')
+if (mail !== expectedMail || mail === env.API_URL)
   throw Error('Local mail capture required')
-const options = { auth: { persistSession: false, autoRefreshToken: false } }
+const localFetch = (input, init) => {
+  const origin = new URL(
+    typeof input === 'string' ? input : (input.url ?? input),
+  ).origin
+  if (origin !== expectedApi && origin !== expectedMail)
+    throw Error('Non-local request refused')
+  return fetch(input, { ...init, redirect: 'error' })
+}
+const options = {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  },
+  global: { fetch: localFetch },
+}
 const client = () => createClient(env.API_URL, env.ANON_KEY, options)
 const admin = createClient(env.API_URL, env.SERVICE_ROLE_KEY, options)
 const users = [],
@@ -27,7 +67,9 @@ function check(ok, label) {
 }
 async function emailToken(address, kind) {
   for (let n = 0; n < 40; n++) {
-    const list = await fetch(`${mail}/api/v1/messages`).then((r) => r.json())
+    const list = await localFetch(`${mail}/api/v1/messages`).then((r) =>
+      r.json(),
+    )
     const message = list.messages.find(
       (m) =>
         m.To?.some((to) => to.Address === address) &&
@@ -37,9 +79,9 @@ async function emailToken(address, kind) {
     )
     if (message) {
       if (!messages.includes(message.ID)) messages.push(message.ID)
-      const detail = await fetch(`${mail}/api/v1/message/${message.ID}`).then(
-        (r) => r.json(),
-      )
+      const detail = await localFetch(
+        `${mail}/api/v1/message/${message.ID}`,
+      ).then((r) => r.json())
       const body = (detail.HTML || detail.Text || '').replaceAll('&amp;', '&')
       const match = body.match(/https?:[^\s"<>]+\/verify\?[^\s"<>]+/)
       if (!match) throw Error('Captured verification link missing')
@@ -213,7 +255,8 @@ try {
     password: b.password,
   })
   check(!!old.error && !old.data.session, 'Old password rejected after reset')
-  const fresh = await client().auth.signInWithPassword({
+  const recoveredClient = client()
+  const fresh = await recoveredClient.auth.signInWithPassword({
     email: b.email,
     password: newPassword,
   })
@@ -226,6 +269,40 @@ try {
     type: 'recovery',
   })
   check(!!replay.error && !replay.data.session, 'Recovery link reuse denied')
+  const request = await recoveredClient.rpc('request_account_deletion')
+  check(!request.error, 'Signed-in user can request deletion')
+  const own = await recoveredClient.rpc('my_account_deletion_request')
+  const other = await a.c.rpc('my_account_deletion_request')
+  check(
+    !own.error && !!own.data && !other.error && other.data === null,
+    'Only the requesting account sees the deletion request',
+  )
+  // Exercise the real Auth cascade before any manual fixture entry cleanup.
+  const deleted = await admin.auth.admin.deleteUser(b.id)
+  check(
+    !deleted.error,
+    'Local Auth deletes exactly the requested synthetic user',
+  )
+  users.splice(users.indexOf(b), 1)
+  const remaining = await admin
+    .from('journal_entries')
+    .select('id,user_id')
+    .in('id', entries)
+  check(
+    !remaining.error &&
+      remaining.data.length === 1 &&
+      remaining.data[0].id === entries[0] &&
+      remaining.data[0].user_id === a.id,
+    'Deletion removes the correct private entry and preserves the other account',
+  )
+  const deletedLogin = await client().auth.signInWithPassword({
+    email: b.email,
+    password: newPassword,
+  })
+  check(
+    !!deletedLogin.error && !deletedLogin.data.session,
+    'Deleted fixture cannot sign in',
+  )
   console.log(
     `Local registration checks passed: ${checks}. External email, Google signup and hosted CAPTCHA are not covered.`,
   )
@@ -241,7 +318,7 @@ try {
     if (result.error) cleanupErrors.push('Exact local user cleanup failed')
   }
   if (messages.length) {
-    const result = await fetch(`${mail}/api/v1/messages`, {
+    const result = await localFetch(`${mail}/api/v1/messages`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ IDs: messages }),

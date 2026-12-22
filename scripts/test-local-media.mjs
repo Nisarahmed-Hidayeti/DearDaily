@@ -22,6 +22,12 @@ assert.equal(
   '127.0.0.1',
   'This test is local only',
 )
+// Signed URLs are private. Never follow them outside this fixture or print them.
+async function readLocalImage(url) {
+  if (!url || new URL(url).origin !== env.API_URL)
+    throw Error('Expected a local media URL')
+  return fetch(url, { redirect: 'error' })
+}
 const options = { auth: { persistSession: false, autoRefreshToken: false } }
 const admin = createClient(env.API_URL, env.SERVICE_ROLE_KEY, options)
 const anon = createClient(env.API_URL, env.ANON_KEY, options)
@@ -37,6 +43,7 @@ const gateway = `${env.API_URL}/functions/v1/media-gateway`
 async function request(token, body, headers = {}) {
   return fetch(gateway, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       apikey: env.ANON_KEY,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -83,7 +90,10 @@ try {
     email: `closed-${tag}@example.test`,
     password: randomBytes(32).toString('base64url'),
   })
-  check(Boolean(signup.error), 'Public registration remains blocked')
+  check(
+    Boolean(signup.error),
+    'Registration stays disabled in the private media fixture',
+  )
   const [a, b] = entries
   check(users[0] !== users[1], 'Two distinct authenticated users')
   const hidden = await b.client
@@ -117,7 +127,7 @@ try {
   const read = await request(a.token, { action: 'read', id: media.id })
   check(read.status === 200, 'A can read own private image')
   const signed = await read.json(),
-    image = await fetch(signed.url)
+    image = await readLocalImage(signed.url)
   check(
     image.status === 200 &&
       image.headers.get('content-type')?.includes('image/webp'),
@@ -189,7 +199,7 @@ try {
   })
   check(publicRead.status === 302, 'Published image accessible anonymously')
   check(
-    (await fetch(publicRead.headers.get('location'))).status === 200,
+    (await readLocalImage(publicRead.headers.get('location'))).status === 200,
     'Published image delivery works',
   )
   const cross = await b.client

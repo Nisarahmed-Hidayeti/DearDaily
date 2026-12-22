@@ -1,4 +1,5 @@
 /* global URL, console */
+import { browserPolicy as csp } from './browser-policy.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
@@ -12,38 +13,26 @@ assert.match(
   /for\s*=\s*"\/\*"[\s\S]*?\[headers\.values\][\s\S]*?Permissions-Policy\s*=\s*"camera=\(\), geolocation=\(\), microphone=\(self\)"/,
   'Global browser permissions must deny unused camera/location and allow same-origin microphone recording',
 )
-const csp = config.match(
-  /Content-Security-Policy-Report-Only\s*=\s*"([^"]+)"/,
-)?.[1]
-assert.ok(
-  csp,
-  'Start CSP in report-only mode while existing integrations are verified',
-)
 assert.match(csp, /object-src 'none'/)
 assert.match(csp, /base-uri 'self'/)
 assert.match(csp, /frame-ancestors 'none'/)
+assert.match(csp, /default-src 'self'/)
+assert.match(csp, /form-action 'self'/)
 assert.match(csp, /https:\/\/\*\.supabase\.co/)
+assert.match(csp, /script-src[^;]*'wasm-unsafe-eval'/)
+assert.match(csp, /style-src 'self' 'unsafe-inline'/)
+assert.match(csp, /img-src 'self' data: blob:/)
+assert.match(csp, /connect-src 'self'/)
+assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com/)
+assert.match(csp, /worker-src 'self' blob:/)
 assert.doesNotMatch(
   csp,
-  /unsafe-eval|script-src[^;]*unsafe-inline|\*\s*(?:;|$)/,
+  /(?:^|[\s;'])unsafe-eval(?:[\s;']|$)|script-src[^;]*unsafe-inline|https:\/\/\*(?:[\x2f;\s]|$)|\*\s*(?:;|$)/,
 )
-const baseline = config.match(
-  /(?:^|\n)\s*Content-Security-Policy\s*=\s*"([^"]+)"/,
- )?.[1]
-assert.ok(baseline, 'Deploy a tested narrow enforcing CSP baseline')
-assert.match(baseline, /base-uri 'self'/)
-assert.match(baseline, /object-src 'none'/)
-assert.match(baseline, /form-action 'self'/)
-assert.match(baseline, /frame-ancestors 'none'/)
 assert.doesNotMatch(
-  baseline,
-  /(?:default-src|script-src|style-src|img-src|connect-src|frame-src)\s/,
-  'Keep resource policy in report-only until integration coverage is complete',
-)
-assert.match(
   config,
   /Content-Security-Policy-Report-Only\s*=/,
-  'Keep the stricter CSP in report-only mode while integrations are verified',
+  'Do not leave a weaker parallel report-only policy behind',
 )
 assert.match(
   config,
@@ -62,6 +51,5 @@ assert.match(
 )
 
 console.log('PASS Netlify browser permissions policy')
-console.log('PASS narrow enforcing CSP baseline')
-console.log('PASS restrictive CSP report-only policy')
+console.log('PASS enforced resource policy and narrow external allowlist')
 console.log('PASS production-only registration UI configuration')

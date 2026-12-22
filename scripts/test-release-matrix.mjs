@@ -1,14 +1,23 @@
-/* global process, console, setTimeout, URL, fetch, window, document, localStorage, requestAnimationFrame, getComputedStyle */
+/* global process, console, setTimeout, URL, window, document, localStorage, requestAnimationFrame, getComputedStyle */
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { createServer as createNetServer } from 'node:net'
 import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { chromium, firefox, webkit } from 'playwright'
 
+import { securityPreview } from './security-preview.mjs'
+import { assertDocumentPolicy, browserPolicy } from './browser-policy.mjs'
+
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const output = process.env.DD_MATRIX_OUTPUT ?? '/tmp/deardaily-release-matrix.jsonl'
+// Only the matrix uses a separate, synthetic API origin.
+const browserCsp = browserPolicy.replace(
+  /connect-src ([^;]+)/,
+  'connect-src $1 http://127.0.0.1:54321',
+)
+const htmlHeaders = { 'content-security-policy': browserCsp }
 const uuid = 'a1000000-0000-4000-8000-000000000001'
 const guestEntry = 'a2000000-0000-4000-8000-000000000001'
 const story = {
@@ -93,20 +102,6 @@ function buildSynthetic(commentsEnabled = false) {
   if (result.stdout) process.stdout.write(result.stdout)
   if (result.stderr) process.stderr.write(result.stderr)
   assert.equal(result.status, 0, 'Synthetic browser-only build must complete')
-}
-async function waitForServer(origin, child) {
-  const started = Date.now()
-  while (Date.now() - started < 20000) {
-    if (child.exitCode !== null) throw new Error(`Preview exited ${child.exitCode}`)
-    try {
-      const response = await fetch(origin)
-      if (response.ok) return
-    } catch {
-      // The local preview may need a moment to bind its port.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  throw new Error('Vite preview did not become ready')
 }
 function pathFor(path) {
   if (path === '/app/entries/:fixture-id') return '/app/entries/morning'
@@ -212,14 +207,14 @@ async function installFixture(context, path) {
   for (const [path, file] of staticPages) {
     await context.route((url) => url.pathname === path, async (route) => route.fulfill({
       status: 200,
-      contentType: 'text/html; charset=utf-8',
+      headers: htmlHeaders, contentType: 'text/html; charset=utf-8',
       body: await readFile(`${repo}/dist/${file}`, 'utf8'),
     }))
   }
   for (const [path, file] of [['/about.html', 'about.html'], ['/journal-guide.html', 'journal-guide.html'], ['/offline.html', 'offline.html'], ['/404.html', '404.html']]) {
-    await context.route((url) => url.pathname === path, async (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: await readFile(`${repo}/dist/${file}`, 'utf8') }))
+    await context.route((url) => url.pathname === path, async (route) => route.fulfill({ status: 200, headers: htmlHeaders, contentType: 'text/html; charset=utf-8', body: await readFile(`${repo}/dist/${file}`, 'utf8') }))
   }
-  await context.route((url) => url.pathname === '/app-shell.html' || url.pathname === '/private-app-shell.html', async (route) => route.fulfill({ status: 404, contentType: 'text/html; charset=utf-8', body: await readFile(`${repo}/dist/404.html`, 'utf8') }))
+  await context.route((url) => url.pathname === '/app-shell.html' || url.pathname === '/private-app-shell.html', async (route) => route.fulfill({ status: 404, headers: htmlHeaders, contentType: 'text/html; charset=utf-8', body: await readFile(`${repo}/dist/404.html`, 'utf8') }))
   await context.route('https://**/*', (route) => route.abort())
 }
 async function waitReady(page, spec) {
@@ -303,6 +298,7 @@ async function checkOne(browser, engine, viewport, requestedPath) {
   let bodyText = ''
   try {
     const response = await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
+    assertDocumentPolicy(response, browserCsp)
     responseStatus = response?.status() ?? null
     assert.equal(responseStatus, 200, `${path} initial HTTP status`)
     await waitReady(page, spec)
@@ -313,12 +309,13 @@ async function checkOne(browser, engine, viewport, requestedPath) {
       scrollWidth: document.documentElement.scrollWidth,
       bodyChars: (document.body.innerText || '').trim().length,
       imageCount: document.images.length,
-      cspEvents: window.__dearDailyCspEvents?.length ?? 0,
+      cspEvents: window.__dearDailyCspEvents.length,
       brokenImages: [...document.images].filter((image) => !image.complete || image.naturalWidth === 0).map((image) => image.currentSrc || image.src),
     }))
     const overflow = layout.scrollWidth - layout.width
     assert.equal(overflow > 1, false, `${path} horizontal overflow ${overflow}px at ${viewport}px`)
     assert.ok(layout.bodyChars > (spec.minChars ?? 70), `${path} unexpectedly blank: ${bodyText}`)
+    assert.equal(layout.cspEvents, 0, `${path} triggered an enforced CSP violation`)
     assert.deepEqual(layout.brokenImages, [], `${path} has broken images`)
     assert.deepEqual(localFailures, [], `${path} has local resource failures`)
     assert.deepEqual(exceptions, [], `${path} raised page exceptions`)
@@ -360,7 +357,8 @@ async function checkCommentsStory(browser, engine, viewport) {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   try {
-    await page.goto(`${origin}/explore/published/${uuid}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
+    const response = await page.goto(`${origin}/explore/published/${uuid}`, { waitUntil: 'domcontentloaded', timeout: 30000 })
+    assertDocumentPolicy(response, browserCsp)
     await page.getByRole('heading', { name: story.title, exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
     await page.getByText(story.body, { exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
     await page.getByRole('heading', { name: 'Comments', exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
@@ -369,6 +367,7 @@ async function checkCommentsStory(browser, engine, viewport) {
     const layout = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
+      cspEvents: window.__dearDailyCspEvents.length,
       panel: (() => {
         const rect = document.querySelector('.comments-panel')?.getBoundingClientRect()
         return rect ? { x: rect.x, right: rect.right, width: rect.width } : null
@@ -381,6 +380,7 @@ async function checkCommentsStory(browser, engine, viewport) {
       })(),
     }))
     assert.ok(layout.scrollWidth <= layout.width + 1, `comments story overflows at ${viewport}px: ${JSON.stringify(layout)}`)
+    assert.equal(layout.cspEvents, 0, 'Comments triggered an enforced CSP violation')
     assert.ok(layout.panel && layout.panel.x >= 0 && layout.panel.right <= viewport + 1, `comments panel escapes the viewport at ${viewport}px: ${JSON.stringify(layout.panel)}`)
     assert.equal(layout.sortStyle?.appearance, 'none', `sort control uses native platform styling in ${engine}`)
     assert.notEqual(layout.sortStyle?.backgroundColor, 'rgba(0, 0, 0, 0)', 'sort control has an explicit theme surface')
@@ -389,7 +389,7 @@ async function checkCommentsStory(browser, engine, viewport) {
       ? `/tmp/deardaily-release-comments-${engine}-${viewport}.png`
       : undefined
     if (screenshot) await page.screenshot({ path: screenshot, fullPage: true })
-    records.push({ engine, viewport, path: `/explore/published/${uuid} [comments enabled, read-only visitor]`, expected: 'story and public comments render with sign-in prompt', overflowPx: layout.scrollWidth - layout.width, screenshot, result: 'PASS' })
+    records.push({ engine, viewport, path: `/explore/published/${uuid} [comments enabled, read-only visitor]`, expected: 'story and public comments render with sign-in prompt', overflowPx: layout.scrollWidth - layout.width, cspEvents: layout.cspEvents, screenshot, result: 'PASS' })
   } catch (error) {
     const screenshot = evidencePath(engine, viewport, `/explore-published-comments-${viewport}`)
     await page.screenshot({ path: screenshot, fullPage: true }).catch(() => undefined)
@@ -504,10 +504,9 @@ async function checkKeyboardZoomAndMenus(browser) {
 buildSynthetic()
 const port = await freePort()
 const origin = `http://127.0.0.1:${port}`
-const preview = spawn('node', ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: repo, stdio: 'ignore' })
+const preview = await securityPreview(port, browserCsp)
 let browser
 try {
-  await waitForServer(origin, preview)
   const engines = (process.env.DD_MATRIX_ENGINES ?? 'chromium,firefox,webkit').split(',').map((name) => name.trim())
   const browserTypes = { chromium, firefox, webkit }
   for (const engine of (process.env.DD_MATRIX_ONLY_STATES === '1' ? [] : engines)) {
@@ -532,7 +531,6 @@ try {
     browser = undefined
   }
   buildSynthetic(true)
-  await waitForServer(origin, preview)
   for (const engine of engines) {
     const type = browserTypes[engine]
     assert.ok(type, `Unsupported engine: ${engine}`)
@@ -594,7 +592,7 @@ try {
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, body: '', headers: cors })
       return route.fulfill({ status: 200, contentType: 'application/json', body: '[]', headers: { ...cors, 'content-range': '*/0' } })
     })
-    await context.route((url) => url.pathname === '/app-shell.html' || url.pathname === '/private-app-shell.html', async (route) => route.fulfill({ status: 404, contentType: 'text/html; charset=utf-8', body: await readFile(`${repo}/dist/404.html`, 'utf8') }))
+    await context.route((url) => url.pathname === '/app-shell.html' || url.pathname === '/private-app-shell.html', async (route) => route.fulfill({ status: 404, headers: htmlHeaders, contentType: 'text/html; charset=utf-8', body: await readFile(`${repo}/dist/404.html`, 'utf8') }))
     const page = await context.newPage()
     const missingStatus = new Promise((resolve) => page.on('response', (response) => { if (response.url().endsWith('/app-shell.html')) resolve(response.status()) }))
     await page.goto(`${origin}/explore/published/b1000000-0000-4000-8000-00000000000${kind === 'missing' ? '1' : '2'}`, { waitUntil: 'domcontentloaded' })
@@ -615,5 +613,5 @@ try {
   }
 } finally {
   await browser?.close().catch(() => undefined)
-  preview.kill('SIGTERM')
+  await preview.close()
 }

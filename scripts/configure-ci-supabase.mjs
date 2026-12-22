@@ -29,7 +29,9 @@ try {
     reservations.push(server)
     replacements.set(port, server.address().port)
   }
-  const apiPort = config.match(/^\[api\]\n(?:(?!\[)[^\n]*\n)*?port = (\d+)$/m)?.[1]
+  const apiPort = config.match(
+    /^\[api\]\n(?:(?!\[)[^\n]*\n)*?port = (\d+)$/m,
+  )?.[1]
   if (!apiPort || !config.includes('# [edge_runtime.secrets]'))
     throw Error('Missing local gateway configuration')
   config = config.replace(
@@ -44,6 +46,27 @@ try {
     /^(port|shadow_port) = (\d+)$/gm,
     (_, field, port) => `${field} = ${replacements.get(port)}`,
   )
+  if (process.argv[2] === '--registration') {
+    if (process.env.GITHUB_ACTIONS !== 'true')
+      throw Error('Registration fixtures require an isolated Actions runner')
+    const before = config
+    // Only the disposable registration job needs two signups and one reset.
+    config = config.replace(
+      /^(\[auth\]\n(?:(?!\[)[^\n]*\n)*?)enable_signup = false$/m,
+      '$1enable_signup = true',
+    )
+    if (
+      config === before ||
+      !/^\[local_smtp\]\nenabled = true$/m.test(config) ||
+      /^\[auth\.email\.smtp\]/m.test(config) ||
+      !/^project_id = "deardaily-ci-\d+-\d+"$/m.test(config)
+    )
+      throw Error('Expected isolated local Auth and mail capture')
+    config = config.replace(
+      /^(\[auth\.rate_limit\]\n(?:(?!\[)[^\n]*\n)*?)email_sent = 2$/m,
+      '$1email_sent = 3',
+    )
+  }
   await writeFile(path, config)
   console.log(
     'Configured an isolated CI project with reserved free ports; no hosted settings changed.',

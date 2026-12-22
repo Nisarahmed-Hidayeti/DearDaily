@@ -64,18 +64,45 @@ jobs:
         id: ci_supabase
         run: node scripts/configure-ci-supabase.mjs
       - name: Start isolated local Supabase (no hosted credentials)
-        run: npx supabase start
+        run: npx supabase start > /dev/null
       - run: npx supabase db reset
       - name: Verify the comments journey against isolated Auth and Postgres APIs
         run: node scripts/test-comments-local.mjs
       - run: npx supabase test db
       - name: Smoke test private entry and public voice lifecycle
         run: python3 scripts/test-voice-local.py
-      - name: Verify real local profile image permissions
+      - name: Verify local profile images and private journal media
         run: |
           umask 077
-          npx supabase status -o env > "$RUNNER_TEMP/deardaily-local-profile.env" 2>/dev/null
-          node --experimental-strip-types scripts/test-profile-images.mjs "$RUNNER_TEMP/deardaily-local-profile.env"
-          rm "$RUNNER_TEMP/deardaily-local-profile.env"
+          status_file=$(mktemp "$RUNNER_TEMP/dd-profile.XXXXXX")
+          trap 'rm -f "$status_file"' EXIT
+          npx supabase status -o env > "$status_file" 2>/dev/null
+          node --experimental-strip-types scripts/test-profile-images.mjs "$status_file"
+          node scripts/test-local-media.mjs "$status_file"
       - if: always() && steps.ci_supabase.outcome == 'success'
+        run: npx supabase stop --no-backup
+
+  registration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Prepare isolated signup and local email capture
+        id: fixture
+        run: node scripts/configure-ci-supabase.mjs --registration
+      - name: Verify signup, private entries, recovery and account deletion
+        run: |
+          set -euo pipefail
+          umask 077
+          status_file=$(mktemp "$RUNNER_TEMP/dd-registration.XXXXXX")
+          trap 'rm -f "$status_file"' EXIT
+          npx supabase start > /dev/null
+          npx supabase status -o json > "$status_file" 2>/dev/null
+          node scripts/test-local-registration.mjs "$status_file"
+      - if: always() && steps.fixture.outcome == 'success'
         run: npx supabase stop --no-backup

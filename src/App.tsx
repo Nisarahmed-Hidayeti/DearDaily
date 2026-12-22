@@ -104,6 +104,7 @@ function ThemedRoutes() {
         <AuthStatus />
         <Suspense fallback={<LoadingState>Opening your space…</LoadingState>}>
           <Routes>
+            <Route path="/app" element={<LegacyHome />} />
             <Route path="/privacy" element={<LegalPage kind="privacy" />} />
             <Route path="/terms" element={<LegalPage kind="terms" />} />
             {(
@@ -289,7 +290,6 @@ function ThemedRoutes() {
                 </>
               )}
               <Route index element={<Dashboard />} />
-              <Route path="/app" element={<LegacyHome />} />
               <Route path="/app/journal" element={<Dashboard library />} />
               <Route
                 path="/account"
