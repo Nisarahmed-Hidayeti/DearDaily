@@ -37,6 +37,7 @@
 }
 
 .home-reflection {
+  position: relative;
   isolation: isolate;
   overflow: hidden;
   align-self: stretch;
@@ -516,5 +517,13 @@
   .journal-library .journal-gallery > .pin-card {
     animation: none;
     transition: none;
+  }
+
+  .home-week-day i {
+    transition: none;
+  }
+
+  .page-style-dialog .page-style-body {
+    scroll-behavior: auto;
   }
 }
