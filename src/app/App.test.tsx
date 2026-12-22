@@ -32,7 +32,7 @@ describe('DearDaily prototype', () => {
     page()
     expect(
       screen.getByRole('heading', {
-        name: 'DearDaily — Your personal journal',
+        name: 'Start where you are.',
       }),
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Write'))
@@ -48,7 +48,7 @@ describe('DearDaily prototype', () => {
     ).not.toBeInTheDocument()
     expect(
       screen.getByRole('heading', {
-        name: 'DearDaily — Your personal journal',
+        name: 'Start where you are.',
       }),
     ).toBeInTheDocument()
     
