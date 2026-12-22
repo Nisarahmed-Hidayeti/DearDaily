@@ -69,7 +69,7 @@ describe('backend owner authorization and MFA', () => {
       error: null,
     })
     state.listFactors.mockResolvedValue({
-      data: { totp: [{ id: 'synthetic-factor' }] },
+      data: { totp: [{ id: 'synthetic-factor', status: 'verified' }] },
       error: null,
     })
     state.challengeAndVerify.mockResolvedValue({

@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { chromium, firefox, webkit } from 'playwright'
 
 import { securityPreview } from './security-preview.mjs'
-import { assertDocumentPolicy } from './browser-policy.mjs'
+import { assertDocumentPolicy, browserPolicy } from './browser-policy.mjs'
 
 const engine = process.env.DEARDAILY_TEST_BROWSER ?? 'chromium'
 const browserType = { chromium, firefox, webkit }[engine]
@@ -36,7 +36,6 @@ async function freePort() {
 const previewPort = await freePort()
 const origin = `http://127.0.0.1:${previewPort}`
 const backendOrigin = 'http://127.0.0.1:54321'
-const offlineContexts = new WeakSet()
 async function enforceCsp(context) {
   await context.addInitScript(() => {
     window.__dearDailyCspEvents = []
@@ -44,48 +43,8 @@ async function enforceCsp(context) {
       window.__dearDailyCspEvents.push(event.violatedDirective)
     })
   })
-  await context.route(`${origin}/**`, async (route) => {
-    const request = route.request()
-    const url = new URL(request.url())
-    const isFixtureApi =
-      url.pathname.startsWith('/auth/v1/') ||
-      url.pathname.startsWith('/rest/v1/') ||
-      url.pathname.startsWith('/functions/v1/') ||
-      url.pathname === '/synthetic-private-photo'
-    if (!isFixtureApi) return route.continue()
-    if (offlineContexts.has(context))
-      return route.abort('internetdisconnected')
-    const headers = { ...request.headers() }
-    delete headers.connection
-    delete headers['content-length']
-    delete headers.host
-    const method = request.method()
-    let response
-    try {
-      response = await fetch(`${backendOrigin}${url.pathname}${url.search}`, {
-        method,
-        headers,
-        ...(method === 'GET' || method === 'HEAD' || method === 'OPTIONS'
-          ? {}
-          : { body: request.postDataBuffer() ?? undefined }),
-      })
-    } catch (error) {
-      if (error?.cause?.code !== 'UND_ERR_SOCKET') throw error
-      console.warn(
-        `Synthetic fixture proxy request was canceled while closing a browser: ${method} ${url.pathname}`,
-      )
-      return route.abort('failed').catch(() => undefined)
-    }
-    await route.fulfill({
-      status: response.status,
-      headers: Object.fromEntries(response.headers),
-      body: Buffer.from(await response.arrayBuffer()),
-    })
-  })
 }
 async function setOffline(context, offline) {
-  if (offline) offlineContexts.add(context)
-  else offlineContexts.delete(context)
   await context.setOffline(offline)
 }
 const account = 'aa000000-0000-4000-8000-000000000001'
@@ -108,9 +67,14 @@ const photo = Buffer.from(
 const email = 'offline-fixture@example.test'
 const password = 'synthetic-password-only'
 const passphrase = 'synthetic trail aubergine window'
-const token = 'synthetic-fixture-access-token'
+// Supabase's MFA assurance helper decodes the access token to determine AAL.
+// Use a minimal synthetic AAL1 JWT so this no-MFA fixture exercises the real
+// account assurance gate instead of failing on a non-JWT placeholder token.
+const token =
+  'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhYWwiOiJhYWwxIiwiYW1yIjpbXX0.c3ludGhldGljLWZpeHR1cmUtc2lnbmF0dXJl'
 const otherEmail = 'other-fixture@example.test'
-const otherToken = 'other-fixture-access-token'
+const otherToken =
+  'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhYWwiOiJhYWwxIiwiYW1yIjpbXX0.b3RoZXItc3ludGhldGljLXNpZ25hdHVyZQ'
 const otherAccount = 'aa000000-0000-4000-8000-000000000002'
 const user = (id = account, address = email) => ({
   id,
@@ -550,7 +514,19 @@ async function signIn(page, address) {
       return false
     }
   }, address)
-  await page.getByRole('heading', { name: 'Make yourself at home.' }).waitFor()
+  try {
+    await page
+      .getByRole('heading', { name: 'Make yourself at home.' })
+      .waitFor()
+  } catch (error) {
+    console.error(
+      'Post-sign-in account gate diagnostic:',
+      await page.locator('body').innerText().then((text) => text.slice(-1200)),
+      'synthetic auth requests:',
+      backendRequests.filter((request) => request.includes('/auth/v1/')),
+    )
+    throw error
+  }
 }
 
 async function openSettings(page) {
@@ -1296,7 +1272,12 @@ try {
     backend.once('error', reject)
     backend.listen(54321, '127.0.0.1', resolve)
   })
-  preview = await securityPreview(previewPort)
+  preview = await securityPreview(previewPort, browserPolicy, {
+    '/auth/v1': { target: backendOrigin },
+    '/rest/v1': { target: backendOrigin },
+    '/functions/v1': { target: backendOrigin },
+    '/synthetic-private-photo': { target: backendOrigin },
+  })
 
   await testJournalTitleResize()
   await testCoverUpload(true)
@@ -1339,6 +1320,7 @@ try {
   })
   await signIn(first, email)
   await first.evaluate(() => navigator.serviceWorker.ready)
+  await first.waitForFunction(() => navigator.serviceWorker.controller !== null)
   try {
     await startOfflineSetup(first)
     await first
@@ -2090,9 +2072,19 @@ try {
       .getByRole('alert')
       .getByText(/Pending writing must sync or be resolved/)
       .waitFor()
+    const retainedSession = await signOutPage.evaluate(() => {
+      const key = Object.keys(localStorage).find((item) =>
+        item.endsWith('-auth-token'),
+      )
+      try {
+        return JSON.parse(localStorage.getItem(key ?? '') ?? '{}').user?.email
+      } catch {
+        return undefined
+      }
+    })
     assert.equal(
-      await signOutPage.getByRole('button', { name: 'Sign out' }).count(),
-      1,
+      retainedSession,
+      email,
       'Sign-out must leave the authenticated session intact while the vault exists',
     )
     const retained = await signOutPage.evaluate(
@@ -2121,6 +2113,18 @@ try {
       .getByRole('alert')
       .getByRole('link', { name: 'Offline settings' })
       .click()
+    try {
+      await signOutPage
+        .getByRole('button', { name: 'Remove offline data' })
+        .waitFor({ timeout: 5000 })
+    } catch (error) {
+      console.error(
+        'Offline settings after denied sign-out diagnostic:',
+        signOutPage.url(),
+        await signOutPage.locator('body').innerText().then((text) => text.slice(-1500)),
+      )
+      throw error
+    }
     signOutPage.once('dialog', (dialog) => dialog.accept())
     await signOutPage
       .getByRole('button', { name: 'Remove offline data' })

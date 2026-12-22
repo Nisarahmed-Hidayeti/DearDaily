@@ -10,6 +10,7 @@ const offline = { title: 'Offline fixture' }
 const live = { title: 'Live fixture' }
 let fail = false
 let cacheReads = 0
+let clientClaims = 0
 const deletedCaches = []
 vm.runInNewContext(
   await readFile(new URL('../public/sw.js', import.meta.url), 'utf8'),
@@ -17,6 +18,7 @@ vm.runInNewContext(
     URL,
     self: {
       location: { origin },
+      clients: { claim: async () => { clientClaims++ } },
       addEventListener: (event, handler) => handlers.set(event, handler),
     },
     fetch: async () => {
@@ -68,6 +70,7 @@ let activation
 handlers.get('activate')({ waitUntil: (work) => { activation = work } })
 await activation
 assert.deepEqual(deletedCaches, ['deardaily-static-v1', 'deardaily-static-v2'])
+assert.equal(clientClaims, 1, 'activation claims already-open pages in scope')
 console.log(
-  'PASS service worker navigation fallback, reconnect, and cache isolation',
+  'PASS service worker navigation fallback, reconnect, cache isolation, and page claiming',
 )

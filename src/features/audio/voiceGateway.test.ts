@@ -60,6 +60,7 @@ it('does not sign another user’s private audio even with a genuine session', a
     } as unknown as SupabaseClient,
     () =>
       ({
+        rpc: vi.fn(async () => ({ data: true, error: null })),
         auth: {
           getUser: async () => ({ data: { user: { id: who } }, error: null }),
         },
@@ -73,6 +74,32 @@ it('does not sign another user’s private audio even with a genuine session', a
       )
     ).status,
   ).toBe(404)
+  expect(signed).not.toHaveBeenCalled()
+})
+it('blocks private audio operations before service access when step-up is required', async () => {
+  const serviceRpc = vi.fn(),
+    signed = vi.fn(),
+    userRpc = vi.fn(async () => ({ data: false, error: null }))
+  const handler = createVoiceHandler(
+    {
+      rpc: serviceRpc,
+      storage: { from: () => ({ createSignedUrl: signed }) },
+    } as unknown as SupabaseClient,
+    () =>
+      ({
+        rpc: userRpc,
+        auth: {
+          getUser: async () => ({ data: { user: { id: who } }, error: null }),
+        },
+      }) as unknown as SupabaseClient,
+    [],
+  )
+  const response = await handler(
+    post({ action: 'read', id }, { Authorization: 'Bearer valid' }),
+  )
+  expect(response.status).toBe(403)
+  expect(userRpc).toHaveBeenCalledWith('deardaily_mfa_gate_satisfied')
+  expect(serviceRpc).not.toHaveBeenCalled()
   expect(signed).not.toHaveBeenCalled()
 })
 it('checks a currently published snapshot before issuing any public URL', async () => {

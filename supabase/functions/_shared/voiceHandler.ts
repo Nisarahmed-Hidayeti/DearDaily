@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { accountMfaGateSatisfied } from './mfaGate.ts'
 import { boundedVoice, validateWav, excerptWav } from './voice.ts'
 const uuid = (v: unknown): v is string =>
   typeof v === 'string' &&
@@ -83,6 +84,8 @@ export function createVoiceHandler(
         identity = await client.auth.getUser(authorization.slice(7))
       if (identity.error || !identity.data.user)
         return json({ error: 'Sign in required' }, 401)
+      if (!(await accountMfaGateSatisfied(client)))
+        return json({ error: 'Second-factor verification required' }, 403)
       const who = identity.data.user.id
       if (request.headers.get('x-action') === 'upload') {
         const entry = request.headers.get('x-entry-id')

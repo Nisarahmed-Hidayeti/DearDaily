@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { commentsFeatureEnabled } from './commentsApi'
 import './comments.css'
@@ -35,20 +35,53 @@ function CommentsNotificationsForAccount({
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(false)
+  const [stepUpRequired, setStepUpRequired] = useState(false)
   const permanent = Boolean(session && !session.user.is_anonymous)
 
   const refresh = useCallback(async () => {
     if (!client || !permanent) return
     setLoading(true)
     try {
+      const assurance = await client.auth.mfa.getAuthenticatorAssuranceLevel()
+      if (assurance.error || !assurance.data) throw Error()
+      const factors =
+        assurance.data.currentLevel === 'aal1'
+          ? await client.auth.mfa.listFactors()
+          : null
+      if (factors?.error) throw factors.error
+      const hasVerifiedFactor = factors?.data
+        ? [
+            ...factors.data.totp,
+            ...factors.data.phone,
+            ...factors.data.webauthn,
+            ...factors.data.recovery_code,
+          ].some((factor) => factor.status === 'verified')
+        : false
+      if (assurance.data.currentLevel === 'aal1' && hasVerifiedFactor) {
+        setNotices([])
+        setStepUpRequired(true)
+        setStatus('Verify your sign-in to open account notifications.')
+        return
+      }
+      setStepUpRequired(false)
       const { data, error } = await client.rpc('dd_my_comment_notifications', {
         p_limit: 20,
       })
       if (error || !Array.isArray(data)) throw Error()
       setNotices(data as Notice[])
       setStatus('')
-    } catch {
-      setStatus('Notifications could not be confirmed. Reconnect to retry.')
+    } catch (error) {
+      const stepUp =
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === '42501'
+      setStepUpRequired(stepUp)
+      setStatus(
+        stepUp
+          ? 'Verify your sign-in to open account notifications.'
+          : 'Notifications could not be confirmed. Reconnect to retry.',
+      )
     } finally {
       setLoading(false)
     }
@@ -146,6 +179,9 @@ function CommentsNotificationsForAccount({
       {open && (
         <div id="comment-notification-list" className="comment-notification-list">
           {status && <p role="status">{status}</p>}
+          {stepUpRequired && (
+            <Link to="/">Verify your sign-in</Link>
+          )}
           {loading && <p role="status">Checking notifications…</p>}
           {!loading && !status && notices.length === 0 && (
             <p>No new comments on your stories.</p>
