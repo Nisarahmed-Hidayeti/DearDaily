@@ -59,7 +59,7 @@ describe('theme preferences', () => {
     )
     expect(
       screen.getByRole('heading', {
-        name: 'DearDaily — Your personal journal',
+        name: 'Start where you are.',
       }),
     ).toBeInTheDocument()
     expect(document.documentElement).toHaveAttribute(
