@@ -12,6 +12,22 @@ import {
 } from './document'
 import { photographicCovers, coverThumbnail, type PhotoCoverId } from './covers'
 import { PageCover } from './PageCover'
+
+const featuredCoverIds = new Set([
+  'met-oxbow',
+  'met-lake-george',
+  'met-landers-peak',
+  'met-beeches',
+  'forest-light',
+  'pacific-dusk',
+  'cafe-memory',
+  'quiet-lake',
+  'golden-hour',
+  'soft-blossoms',
+  'city-after-dark',
+  'star-road',
+])
+
 export function PageAppearance({
   document,
   preset,
@@ -46,6 +62,9 @@ export function PageAppearance({
     [success, setSuccess] = useState(false)
   const [panel, setPanel] = useState<'cover' | 'emoji'>('cover')
   const [showAllCovers, setShowAllCovers] = useState(false)
+  const visibleCovers = showAllCovers
+    ? photographicCovers
+    : photographicCovers.filter((cover) => featuredCoverIds.has(cover.id))
   const { style: sheetStyle } = useSheetViewport(open)
   const uploadHelpId = useId()
   const inFlight = useRef(false)
@@ -314,36 +333,22 @@ export function PageAppearance({
                       tabIndex={0}
                     >
                       {[
-                        ...new Set(photographicCovers.map((c) => c.collection)),
-                      ].map((group) => (
-                        <section
-                          className="cover-collection"
-                          key={group}
-                          aria-label={group}
-                        >
-                          <h4>{group}</h4>
-                          <div className="cover-gallery">
-                            {(showAllCovers
-                              ? photographicCovers
-                              : photographicCovers.filter((c) =>
-                                  [
-                                    'met-oxbow',
-                                    'met-lake-george',
-                                    'met-landers-peak',
-                                    'met-beeches',
-                                    'forest-light',
-                                    'pacific-dusk',
-                                    'cafe-memory',
-                                    'quiet-lake',
-                                    'golden-hour',
-                                    'soft-blossoms',
-                                    'city-after-dark',
-                                    'star-road',
-                                  ].includes(c.id),
-                                )
-                            )
-                              .filter((c) => c.collection === group)
-                              .map((c) => (
+                        ...new Set(
+                          visibleCovers.map((cover) => cover.collection),
+                        ),
+                      ].map((group) => {
+                        const covers = visibleCovers.filter(
+                          (cover) => cover.collection === group,
+                        )
+                        return (
+                          <section
+                            className="cover-collection"
+                            key={group}
+                            aria-label={group}
+                          >
+                            <h4>{group}</h4>
+                            <div className="cover-gallery">
+                              {covers.map((c) => (
                                 <button
                                   type="button"
                                   key={c.id}
@@ -368,9 +373,10 @@ export function PageAppearance({
                                   )}
                                 </button>
                               ))}
-                          </div>
-                        </section>
-                      ))}
+                            </div>
+                          </section>
+                        )
+                      })}
                     </div>
                   </fieldset>
                 </>
