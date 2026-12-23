@@ -49,7 +49,7 @@ No Edge Function or Storage migration is part of this feature. To add guest phot
 
 - Browser refresh/closure: retry uses the same account-bound server map and locally saved snapshot. Cloud insert retries are idempotent. Local originals are not deleted.
 - Local edits or deletion during a partial copy: the saved migration snapshot remains the source for unfinished targets; changed or deleted local originals are preserved/handled independently. Edits are reported to the user. No cloud edit is applied to local storage.
-- Multiple tabs: Web Locks serialize migration and local journal read-modify-write operations. Browsers without Web Locks fail closed rather than performing an unsafe concurrent write.
+- Multiple tabs: Web Locks serialize local collection read-modify-write operations with each other, and a separate lock serializes migration-state changes. They intentionally do not block local writing during an account copy; transfer reads the approved immutable snapshot, then reports any source entries edited while copying. Browsers without Web Locks fail closed for either operation.
 - Lost response after insert/verification/finish: query the stable target and server receipt; do not allocate a second target ID.
 - Account switch: local and server account bindings reject resuming with another account.
 - Pin quota: private cloud pins support up to 1000 entries. Manifest reservation checks the incoming pin set before entry uploads, and every pin is verified. Public profile pins keep their separate six-item limit.
