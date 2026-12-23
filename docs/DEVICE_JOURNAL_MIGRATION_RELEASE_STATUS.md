@@ -1,57 +1,73 @@
 # Private-first device journal migration — release status
 
-**Status: implemented and verified in CI; release remains blocked by production safety gates.** GitHub PR [#263](https://github.com/Nisarahmed-Hidayeti/DearDaily/pull/263) is open as a draft. No production database, Storage object, account, configuration, or deployment was changed.
+Updated 2026-12-23.
+
+**Status: the combined security and guest-copy candidate is verified in CI; production migration and deployment are still pending.** PR #263 is open and non-draft. The production database and application deployment were not changed.
 
 ## Candidate
 
-- Branch: `codex/private-first-journal-migration`
-- Base: `85f71067add71133322d1919ad9f6506b791bfa3`
-- Version and release tags: unchanged.
-- Concurrent work: PR #262 is an open draft against the same base and adds MFA protections. This candidate detects and calls its `deardaily_mfa_gate_satisfied()` function when present, and has a verified-factor fallback. The feature still needs integration testing against the final main branch after PR #262 is independently reviewed and resolved.
+- PR: [#263 — Private-first local journal copy on first verified signup](https://github.com/Nisarahmed-Hidayeti/DearDaily/pull/263)
+- Exact combined head: `0d8f05e08b45b63620d9a2bfce7e9342eae014e2`
+- Base: `main` at `755798fe3001bc8ba36accd69d3d1c340a92e995`
+- PR #262 MFA/backend security work is merged into that base; the combined PR retains it.
+- PR #264 is a separate guest-copy implementation with the same migration timestamp as #263. Do not merge both.
 
-## Implemented behavior
+## Product and safety behavior
 
-- Guest entries remain in the browser's local journal across registration, sign-out, cloud editing, cloud deletion, and account switching.
-- Email signup with local entries offers an explicit one-time copy checkbox or keep-local choice. A signup-time intent is recorded privately by an Auth trigger; email verification and the original local signup receipt are required before copying.
-- Existing-account sign-in, OAuth, recovery, session restoration, and token refresh do not start a copy. A different account cannot resume an account-bound partial copy.
-- The migration reserves a fixed source-to-target manifest before entry upload. Retries reuse stable target IDs, reread and compare supported fields, verify pins, and finish only after the server confirms every item. Imported entries remain private.
-- Signed-in dashboards no longer preview local drafts. The guest editor route and transfer actions preserve the guest/cloud boundary.
-- Titles, body/rich document, date, mood (including unset), tags, category, music metadata, preset cover/icon, pins, and local ordering timestamps are carried over. Existing saved `Calm` values are retained; the default mood is no longer silently applied to new entries.
-- Guest uploaded photo/voice references are deliberately rejected before upload because this implementation has no safe private-media copy contract. Local originals remain available and the UI/legal copy explains this limitation.
+- Private journaling remains primary. Browser-local guest entries stay independent and readable after account sign-out.
+- On first email-verified signup, users can opt into one copy to that new account. The original local entries are not changed or deleted; cloud edits and deletions do not change the local originals.
+- Existing-account sign-in, OAuth, password recovery, session restore and token refresh cannot claim or copy the guest journal.
+- Stable source-to-target IDs, a private HMAC-backed manifest, retry checks, content verification and pin/order preservation protect against duplicate or partial imports.
+- Imported entries remain private and are never published automatically.
+- Guest photo/voice attachments pause the copy safely because this flow has no media-copy contract; local originals remain available.
+- The MFA step-up protections cover private account data, comments, media and owner/moderator operations.
 
 ## Verification
 
 | Check | Result |
 | --- | --- |
-| Local unit suite | **PASS** — 104 files, 516 tests |
+| Local unit suite | **PASS** — 541 tests across 106 files |
 | TypeScript, ESLint, production build | **PASS** |
-| SEO, PWA, service worker, security headers, release-page checks | **PASS** |
-| `npm audit --audit-level=high` and `npm audit --omit=dev` | **PASS** — 0 vulnerabilities each |
-| Exact-head GitHub verify workflow #741 | **PASS** on implementation head `5a714d2`; route readiness, Chromium/Firefox/WebKit offline suites, isolated migration replay, comments/Auth integration, private-entry/voice and profile-image checks all passed |
-| Isolated database suite | **PASS** — 26 SQL files, 750 pgTAP assertions; `device_journal_migration.test.sql` passed |
-| CodeQL and dependency review | **PASS** on implementation head `5a714d2` |
-| 37-entry migration lifecycle | Covered by synthetic unit/browser/database checks for content fidelity, pins, local/cloud independence, retry, cloud adds/deletes, local edits, and Account B isolation |
-| Local browser/pgTAP execution | **BLOCKED locally** — browser download returned HTTP 403 and Docker/Postgres are unavailable. GitHub CI supplied passing isolated browser and database evidence. |
-| Hosted migration list and dry run | **NOT VERIFIED** in this checkout; no hosted migration was attempted. |
+| Exact-head GitHub verify run [#750](https://github.com/Nisarahmed-Hidayeti/DearDaily/actions/runs/51348081588) | **PASS** |
+| Exact-head CodeQL [#208](https://github.com/Nisarahmed-Hidayeti/DearDaily/actions/runs/51348081565) and dependency review [#148](https://github.com/Nisarahmed-Hidayeti/DearDaily/actions/runs/51348081479) | **PASS** |
+| Route/viewport matrix | **PASS** — 242 records, zero failures |
+| Offline recovery | **PASS** — Chromium, Firefox and WebKit |
+| Isolated Supabase database suite | **PASS** — 28 SQL files, 811 pgTAP tests |
+| Registration, MFA/comments, voice, profile-image and private-media checks | **PASS** — synthetic CI accounts and data |
 
-A documentation-only release-status refresh follows workflow #741; its own exact-head checks must pass before merge. Unit fixtures and CI journeys use synthetic data only. No real journal rows or private user content were read, exported, or modified.
+No test used production account data or private journal content.
 
-## Remaining release blockers and owner actions
+## Production state and release gates
 
-1. Integrate and review concurrent PR #262 with this candidate, then rerun the complete current-head CI and migration tests. Keep MFA and RLS controls enabled.
-2. From the trusted owner machine, verify the linked Supabase project reference and full hosted migration history. Existing release records warn that the hosted ledger has needed reconciliation; do not use a blanket `db push` or fabricate migration history. Apply only the reviewed migration after the history and exact dry run are proven safe.
-3. Create a fresh coordinated encrypted database/Auth plus Storage recovery point. Preserve it off-device and complete an isolated restore, matching object hashes and references. The previously reported Dec 20 backup is not a current recovery point for later live writes.
-4. Obtain required independent review and verify branch protection, production project association, rollback deployment, and production flags. Do not merge, apply the migration, enable rollout, or deploy before these gates pass.
+A read-only Supabase Dashboard check shows the production migration ledger ends at `20261219000100`. The three migrations in this candidate that are not yet live are:
 
-The current environment has no authenticated Supabase CLI session or access to the owner's local backup directory. Those platform-enforced access gaps cannot be resolved by guessing credentials or by using the Dec 20 backup as a substitute.
+1. `20261215000100_require_step_up_for_mfa_accounts.sql`
+2. `20261222000100_mfa_private_comment_step_up.sql`
+3. `20261222000200_private_first_device_journal_copy.sql`
+
+The first is timestamped before an already-applied migration, so the final linked migration list and dry run must be checked with the owner CLI. Do not guess the ledger, mark migrations applied without running them, or apply the SQL through the remote Dashboard editor. Supabase documents that remote SQL editor changes bypass migration history and can make `db push` fail.
+
+The owner completed a Dec 23 encrypted database/Auth and Storage backup. Isolated RAM restore passed for 29 objects across four buckets, with 28 application media references resolving; the snapshots were 13 seconds apart. Both local SHA-256 checks passed. After explicit approval, all four archive/sidecar files were uploaded to the private DearDaily Drive folder. Drive marked them unshared and reported file sizes and MD5 checksums matching local files. Create a newer backup before migration if production writes occurred after that snapshot.
+
+The current agent session cannot reach the authenticated owner terminal: terminal/worktree connector attempts failed, and this workspace has no Supabase CLI login. Nothing was migrated or deployed.
+
+Once the authenticated owner CLI is connected:
+
+1. Verify the linked target is the expected production project and run `npx supabase migration list --linked`.
+2. Run `npx supabase db push --linked --include-all --dry-run`. Confirm it lists exactly the three migrations above and no unplanned roles, seed files or other changes. Stop if the result differs.
+3. Apply through the CLI only after that exact dry run, then verify the migration ledger and run authenticated production smoke checks for signup, copy/no-copy, account switching, MFA step-up and recovery. If production has changed since the backup, create and verify a newer pair first.
+4. Merge/deploy only after migration and production checks pass. Verify the deployed commit and live routes afterward.
+
+The `web-v1.2.0` tag/release was not created. The repository release boundary remains unchanged. No hosted migration, production settings change, tag, merge of PR #263, or production deployment has occurred.
 
 ## Rollback notes
 
-The database change is additive for migration state and private entry ordering, but also changes the `mood` column to allow an unset value and replaces private page/pin routines. Do not manually reverse or drop the schema after copies exist: that can discard durable migration receipts or ordering metadata. If the frontend must be reverted, retain the additive tables/receipts and use a reviewed forward migration for any schema adjustment. Recover production only from a verified coordinated database/Auth and Storage restore point; do not restore an older archive over newer live writes.
+Do not manually drop the migration tables or receipts after copies exist; that can remove retry and ordering state. If the frontend must be reverted, preserve the additive copy tables/receipts and make any schema change with a reviewed forward migration. Restore production only from a verified coordinated database/Auth plus Storage recovery point; do not restore an older snapshot over newer live writes.
 
-## Research and implementation references
+## References
 
-- `docs/DEVICE_JOURNAL_MIGRATION.md` — lifecycle, RPC contract, privacy and recovery limitations.
-- `supabase/migrations/20261222000200_private_first_device_journal_copy.sql` — server-side signup intent, claim, manifest, verification, pins, ordering, and access controls.
-- `supabase/tests/database/device_journal_migration.test.sql` — synthetic database permission and lifecycle checks.
-- Official Supabase guidance: [user metadata can be changed by signed-in users](https://supabase.com/docs/guides/auth/managing-user-data), so it is used only to capture explicit signup intent and never as ongoing authorization; [database migration workflow](https://supabase.com/docs/guides/deployment/database-migrations) calls for checking local/remote migration history before deployment; [database backups exclude Storage file bytes](https://supabase.com/docs/guides/platform/backups), so both database and media must be recovered and verified.
+- `docs/DEVICE_JOURNAL_MIGRATION.md` — lifecycle, RPC contract, privacy and recovery limits.
+- `supabase/migrations/20261222000200_private_first_device_journal_copy.sql` — signup intent, claims, manifest, verification, pins, ordering and access controls.
+- `supabase/tests/database/device_journal_migration.test.sql` — synthetic lifecycle and permission checks.
+- [Supabase database migrations](https://supabase.com/docs/guides/deployment/database-migrations)
+- [Supabase CLI `db push`](https://supabase.com/docs/reference/cli/supabase-db-push)

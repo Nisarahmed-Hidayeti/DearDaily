@@ -1,5 +1,23 @@
 # Production backup and isolated restore
 
+## Latest owner-reported recovery and off-device verification — 2026-12-23
+
+The owner ran the complete backup and isolated restore workflow. The encrypted database/Auth archive was restored into isolated RAM-only PostgreSQL, and the corresponding media set matched:
+
+- Database/Auth archive: `deardaily-database-20261223T132904Z.tar.gpg`
+- Database/Auth SHA-256: `3a4d9babec820ef41038b89a85e871966988014e668c4db1641a0eefa06d1ce7`
+- Storage archive: `deardaily-media-20261223T132917Z.tar.gpg`
+- Storage SHA-256: `fa2d19e00afbf9ae1763803d18e2bd8767da944c9f574c8cf41ffb238240ba0d`
+- Isolated restore: 29 objects across four buckets; database-only and media-only counts were zero.
+- Application media references: 28 checked; none were missing from database metadata or the media archive.
+- The media snapshot was 13 seconds later than the database/Auth snapshot. This is a closely coordinated pair, not an atomic snapshot.
+- The owner-reported run returned `CROSS_ARCHIVE_RESTORE=PASS` and `SNAPSHOT_OBJECT_SET=MATCH`.
+
+Both local SHA-256 sidecars were checked. After explicit approval, the two encrypted archives and both sidecars were copied to the private DearDaily Google Drive folder. Drive reported all four items as unshared, and each remote file size and MD5 checksum matched its local counterpart. The encrypted Drive files were not downloaded and independently rehashed after upload. The GPG passphrase was not uploaded or recorded here.
+
+This recovery point describes the data at the snapshot times. If production writes occurred afterward, create a newer coordinated pair and verify its isolated restore before a high-risk production change.
+
+
 ## Latest independently documented recovery rehearsal — 2026-12-04
 
 The owner created encrypted local backups and ran the full restoration rehearsal
@@ -29,7 +47,7 @@ restore. The project has no managed backup retention on its verified Free plan.
 Keep an owner-controlled second encrypted copy outside this laptop before relying
 on these archives as disaster recovery.
 
-## Owner-reported December 20 recovery and current evidence
+## Historical December 20 recovery point
 
 The owner reported that the December 20 encrypted database and media archives
 were restored in isolation, with `CROSS_ARCHIVE_RESTORE=PASS`,
