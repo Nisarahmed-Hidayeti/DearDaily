@@ -1,6 +1,6 @@
 # Private-first device journal migration — release status
 
-**Status: implemented in the local candidate; not yet release-ready.** No production database, Storage object, account, configuration, or deployment was changed. No GitHub PR or commit has been created from this checkout yet.
+**Status: implemented in a draft candidate; not yet release-ready.** GitHub PR [#263](https://github.com/Nisarahmed-Hidayeti/DearDaily/pull/263) is open at `c7d5941735ce5a88ff34c7c41ac09ecce0c787ea`. No production database, Storage object, account, configuration, or deployment was changed.
 
 ## Candidate
 
