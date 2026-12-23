@@ -3,6 +3,7 @@ import { MoreHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Modal } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
+import { RequirePrivateAssurance } from '../auth/AuthPages'
 import { ProfileImage, usePublicImages } from '../profile-images/ProfileImage'
 import {
   commentErrorMessage,
@@ -54,7 +55,11 @@ export default function CommentsPanel({ storyId }: Props) {
   const accountKey = session
     ? `${session.user.id}:${session.user.is_anonymous ? 'temporary' : 'permanent'}`
     : 'guest'
-  return <CommentsPanelView key={`${storyId}:${accountKey}`} storyId={storyId} />
+  return (
+    <RequirePrivateAssurance>
+      <CommentsPanelView key={`${storyId}:${accountKey}`} storyId={storyId} />
+    </RequirePrivateAssurance>
+  )
 }
 
 function CommentsPanelView({ storyId }: Props) {

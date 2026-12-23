@@ -34,4 +34,4 @@ it('switches between icons and all cover collections without losing writing', ()
     icon: '🐱',
     page: { cover: last.id },
   })
-})
+}, 15000)

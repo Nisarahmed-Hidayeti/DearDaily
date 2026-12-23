@@ -13,7 +13,11 @@ const notice = {
   read_at: null,
 }
 
-async function mountNotifications(isAnonymous = false) {
+async function mountNotifications(
+  isAnonymous = false,
+  assurance = { currentLevel: 'aal2', nextLevel: 'aal2' },
+  verifiedFactor = false,
+) {
   vi.stubEnv('VITE_ENABLE_COMMUNITY', 'true')
   vi.stubEnv('VITE_ENABLE_COMMENTS', 'true')
   vi.resetModules()
@@ -24,7 +28,26 @@ async function mountNotifications(isAnonymous = false) {
     return { data: null, error: null }
   })
   vi.mocked(useAuth).mockReturnValue({
-    client: { rpc },
+    client: {
+      rpc,
+      auth: {
+        mfa: {
+          getAuthenticatorAssuranceLevel: vi.fn().mockResolvedValue({
+            data: assurance,
+            error: null,
+          }),
+          listFactors: vi.fn().mockResolvedValue({
+            data: {
+              totp: verifiedFactor ? [{ id: 'synthetic-totp', status: 'verified' }] : [],
+              phone: [],
+              webauthn: [],
+              recovery_code: [],
+            },
+            error: null,
+          }),
+        },
+      },
+    },
     session: { user: { id: 'synthetic-writer', is_anonymous: isAnonymous } },
   } as never)
   const { default: CommentsNotifications } = await import('./CommentsNotifications')
@@ -57,5 +80,33 @@ describe('private story comment notifications', () => {
   it('does not expose notifications to temporary accounts', async () => {
     await mountNotifications(true)
     expect(screen.queryByRole('button', { name: /Comments/ })).not.toBeInTheDocument()
+  })
+
+  it('asks an enrolled account to step up before loading private notifications', async () => {
+    const rpc = await mountNotifications(false, {
+      currentLevel: 'aal1',
+      nextLevel: 'aal2',
+    }, true)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Comments' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Verify your sign-in to open account notifications.',
+    )
+    expect(screen.getByRole('link', { name: 'Verify your sign-in' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+    expect(rpc).not.toHaveBeenCalledWith('dd_my_comment_notifications', expect.anything())
+  })
+
+  it('keeps notifications available when no factor has been verified', async () => {
+    await mountNotifications(false, {
+      currentLevel: 'aal1',
+      nextLevel: 'aal2',
+    })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Comments (1)' }))
+    expect(await screen.findByText(/Synthetic public story/)).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Verify your sign-in' })).not.toBeInTheDocument()
   })
 })

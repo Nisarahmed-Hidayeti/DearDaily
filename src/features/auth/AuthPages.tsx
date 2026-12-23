@@ -15,7 +15,7 @@ import BotCheck from './BotCheck'
 type Mode = 'sign-in' | 'sign-up' | 'forgot-password' | 'reset-password'
 type RecoveryFactor = {
   id: string
-  type: 'totp' | 'phone'
+  type: 'totp' | 'phone' | 'webauthn' | 'recovery_code'
   challengeId?: string
 }
 const titles: Record<Mode, string> = {
@@ -64,6 +64,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const [recoveryFactor, setRecoveryFactor] = useState<RecoveryFactor | null>(
     null,
   )
+  const [recoveryFactors, setRecoveryFactors] = useState<RecoveryFactor[]>([])
   const [mfaCode, setMfaCode] = useState('')
   const [recoveryCode, setRecoveryCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -93,6 +94,29 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const needsConfirmation = mode === 'sign-up' || mode === 'reset-password'
   const disabled =
     !client || busy || loading || signupClosed || resetUnavailable
+
+  async function changeRecoveryFactor(id: string) {
+    const factor = recoveryFactors.find((item) => item.id === id)
+    if (!client || !factor || busy) return
+    setMfaCode('')
+    setError('')
+    setRecoveryFactor(factor)
+    if (factor.type !== 'phone') return
+    setBusy(true)
+    try {
+      const challenge = await client.auth.mfa.challenge({
+        factorId: factor.id,
+        channel: 'sms',
+      })
+      if (challenge.error || !challenge.data?.id) throw Error()
+      setRecoveryFactor({ ...factor, challengeId: challenge.data.id })
+      setError('A code was sent to your verified phone. Enter it to continue.')
+    } catch {
+      setError('We could not send a code. Try again in a moment.')
+    } finally {
+      setBusy(false)
+    }
+  }
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!client || disabled || (needsBotCheck && !captchaToken)) return
@@ -149,20 +173,27 @@ export function AuthPage({ mode }: { mode: Mode }) {
       } else {
         if (recoveryFactor) {
           const verified =
-            recoveryFactor.type === 'totp'
-              ? await client.auth.mfa.challengeAndVerify({
-                  factorId: recoveryFactor.id,
-                  code: mfaCode,
-                })
-              : recoveryFactor.challengeId
-                ? await client.auth.mfa.verify({
+            recoveryFactor.type === 'recovery_code'
+              ? await client.auth.mfa.recoveryCodes.verify({ code: mfaCode })
+              : recoveryFactor.type === 'webauthn'
+                ? await client.auth.mfa.webauthn.authenticate({
                     factorId: recoveryFactor.id,
-                    challengeId: recoveryFactor.challengeId,
-                    code: mfaCode,
                   })
-                : null
+                : recoveryFactor.type === 'totp'
+                  ? await client.auth.mfa.challengeAndVerify({
+                      factorId: recoveryFactor.id,
+                      code: mfaCode,
+                    })
+                  : recoveryFactor.challengeId
+                    ? await client.auth.mfa.verify({
+                        factorId: recoveryFactor.id,
+                        challengeId: recoveryFactor.challengeId,
+                        code: mfaCode,
+                      })
+                    : null
           if (!verified || verified.error) throw verified?.error ?? Error()
           setRecoveryFactor(null)
+          setRecoveryFactors([])
           setMfaCode('')
         }
         const result = await client.auth.updateUser({ password })
@@ -186,15 +217,29 @@ export function AuthPage({ mode }: { mode: Mode }) {
         try {
           const factors = await client.auth.mfa.listFactors()
           if (factors.error) throw factors.error
-          const factor = (factors.data.totp[0] ?? factors.data.phone[0]) as
-            { id: string; factor_type: 'totp' | 'phone' } | undefined
+          const availableFactors: RecoveryFactor[] = [
+            ...factors.data.totp
+              .filter((item) => item.status === 'verified')
+              .map((item) => ({ id: item.id, type: 'totp' as const })),
+            ...factors.data.phone
+              .filter((item) => item.status === 'verified')
+              .map((item) => ({ id: item.id, type: 'phone' as const })),
+            ...factors.data.webauthn
+              .filter((item) => item.status === 'verified')
+              .map((item) => ({ id: item.id, type: 'webauthn' as const })),
+            ...factors.data.recovery_code
+              .filter((item) => item.status === 'verified')
+              .map((item) => ({ id: item.id, type: 'recovery_code' as const })),
+          ]
+          const factor = availableFactors[0]
           if (!factor) {
             setError(
               'Your account requires a second verification step before its password can change. Sign in with your enrolled factor, then request a fresh recovery link.',
             )
             return
           }
-          const type = factor.factor_type
+          setRecoveryFactors(availableFactors)
+          const type = factor.type
           const challengeResult =
             type === 'phone'
               ? await client.auth.mfa.challenge({
@@ -213,7 +258,11 @@ export function AuthPage({ mode }: { mode: Mode }) {
           setError(
             type === 'phone'
               ? 'Your password needs a second verification step. We sent a code to your enrolled phone; enter it below to finish.'
-              : 'Your password needs a second verification step. Enter a current authenticator code below to finish.',
+              : type === 'webauthn'
+                ? 'Your password needs a second verification step. Use your enrolled passkey or security key below to finish.'
+                : type === 'recovery_code'
+                  ? 'Your password needs a second verification step. Enter one unused MFA backup code below. It is different from the emailed password recovery code.'
+                  : 'Your password needs a second verification step. Enter a current authenticator app code below. It is different from the emailed recovery code.',
           )
           return
         } catch {
@@ -238,6 +287,14 @@ export function AuthPage({ mode }: { mode: Mode }) {
             setError('That code did not verify. We sent a fresh code; try it.')
             return
           }
+        } else if (recoveryFactor?.type === 'webauthn') {
+          setError('Your passkey or security key did not verify. Try again.')
+          return
+        } else if (recoveryFactor?.type === 'recovery_code') {
+          setError(
+            'That MFA backup code could not be verified. Try another unused code.',
+          )
+          return
         } else {
           setError('That authenticator code did not verify. Try a fresh code.')
           return
@@ -450,23 +507,75 @@ export function AuthPage({ mode }: { mode: Mode }) {
               </label>
             </>
           )}
-          {mode === 'reset-password' && recoveryFactor && (
+          {mode === 'reset-password' &&
+            recoveryFactor &&
+            recoveryFactor.type !== 'webauthn' && (
+              <>
+                <label>
+                  {recoveryFactor.type === 'phone'
+                    ? 'Text message code'
+                    : recoveryFactor.type === 'recovery_code'
+                      ? 'MFA backup code'
+                      : 'Authenticator code'}
+                  <input
+                    type="text"
+                    inputMode={
+                      recoveryFactor.type === 'recovery_code'
+                        ? 'text'
+                        : 'numeric'
+                    }
+                    autoComplete={
+                      recoveryFactor.type === 'recovery_code'
+                        ? 'off'
+                        : 'one-time-code'
+                    }
+                    pattern={
+                      recoveryFactor.type === 'recovery_code'
+                        ? undefined
+                        : '[0-9]{6}'
+                    }
+                    minLength={recoveryFactor.type === 'recovery_code' ? 1 : 6}
+                    maxLength={recoveryFactor.type === 'recovery_code' ? 64 : 6}
+                    required
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value)}
+                    disabled={disabled}
+                  />
+                </label>
+                {recoveryFactor.type === 'totp' && (
+                  <small className="muted">
+                    Use your authenticator app code. It is different from the
+                    emailed recovery code.
+                  </small>
+                )}
+                {recoveryFactor.type === 'recovery_code' && (
+                  <small className="muted">
+                    This is an unused MFA backup code, not the emailed password
+                    recovery code.
+                  </small>
+                )}
+              </>
+            )}
+          {mode === 'reset-password' && recoveryFactors.length > 1 && (
             <label>
-              {recoveryFactor.type === 'phone'
-                ? 'Verification code'
-                : 'Authenticator code'}
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                minLength={6}
-                maxLength={6}
-                required
-                value={mfaCode}
-                onChange={(e) => setMfaCode(e.target.value)}
-                disabled={disabled}
-              />
+              Choose a verification method
+              <select
+                value={recoveryFactor?.id ?? ''}
+                onChange={(event) => void changeRecoveryFactor(event.target.value)}
+                disabled={busy}
+              >
+                {recoveryFactors.map((factor) => (
+                  <option key={factor.id} value={factor.id}>
+                    {factor.type === 'totp'
+                      ? 'Authenticator app'
+                      : factor.type === 'phone'
+                        ? 'Text message'
+                        : factor.type === 'webauthn'
+                          ? 'Passkey or security key'
+                          : 'MFA backup code'}
+                  </option>
+                ))}
+              </select>
             </label>
           )}
           {error && (
@@ -587,7 +696,7 @@ export function AuthCallback() {
   )
 }
 export function RequireAccount({ children }: { children: React.ReactNode }) {
-  const { session, loading, error, recovery } = useAuth()
+  const { client, session, loading, recovery } = useAuth()
   if (loading)
     return (
       <div className="page" role="status">
@@ -595,7 +704,399 @@ export function RequireAccount({ children }: { children: React.ReactNode }) {
       </div>
     )
   if (recovery) return <Navigate replace to="/auth/reset-password" />
-  if (!session || error)
-    return <Navigate replace to="/auth/sign-in?next=%2Faccount" />
-  return children
+  if (!session) return <Navigate replace to="/auth/sign-in?next=%2Faccount" />
+  if (!client) return <Navigate replace to="/auth/sign-in?next=%2Faccount" />
+  return (
+    <AccountAssuranceGate
+      key={session.user.id}
+      client={client}
+      userId={session.user.id}
+    >
+      {children}
+    </AccountAssuranceGate>
+  )
+}
+
+export function RequirePrivateAssurance({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  const { client, session, loading, recovery } = useAuth()
+  if (loading)
+    return (
+      <div className="page" role="status">
+        Restoring your account…
+      </div>
+    )
+  if (recovery) return <Navigate replace to="/auth/reset-password" />
+  // Device-only writing remains available without an account session.
+  if (!session) return children
+  if (!client)
+    return (
+      <div className="page" role="status">
+        Checking your account security…
+      </div>
+    )
+  return (
+    <AccountAssuranceGate
+      key={session.user.id}
+      client={client}
+      userId={session.user.id}
+    >
+      {children}
+    </AccountAssuranceGate>
+  )
+}
+
+type AccountFactor = {
+  id: string
+  type: 'totp' | 'phone' | 'webauthn' | 'recovery_code'
+}
+type AccountAssuranceState =
+  | { status: 'checking' }
+  | { status: 'ready' }
+  | { status: 'error'; message: string }
+  | {
+      status: 'challenge'
+      factor: AccountFactor
+      factors: AccountFactor[]
+      challengeId?: string
+    }
+
+function AccountAssuranceGate({
+  client,
+  userId,
+  children,
+}: {
+  client: NonNullable<ReturnType<typeof useAuth>['client']>
+  userId: string
+  children: React.ReactNode
+}) {
+  const { session, signOut } = useAuth()
+  const [state, setState] = useState<AccountAssuranceState>({
+    status: 'checking',
+  })
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [checkVersion, setCheckVersion] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    void (async () => {
+      const assurance = await client.auth.mfa.getAuthenticatorAssuranceLevel()
+      if (assurance.error || !assurance.data) throw Error()
+      if (
+        assurance.data.currentLevel === 'aal2' ||
+        assurance.data.currentLevel === 'aal3' ||
+        (assurance.data.currentLevel === 'aal1' &&
+          assurance.data.nextLevel === 'aal1')
+      ) {
+        if (active) setState({ status: 'ready' })
+        return
+      }
+      const factors = await client.auth.mfa.listFactors()
+      if (factors.error || !factors.data) throw Error()
+      const availableFactors: AccountFactor[] = [
+        ...factors.data.totp
+          .filter((item) => item.status === 'verified')
+          .map((item) => ({ id: item.id, type: 'totp' as const })),
+        ...factors.data.phone
+          .filter((item) => item.status === 'verified')
+          .map((item) => ({ id: item.id, type: 'phone' as const })),
+        ...factors.data.webauthn
+          .filter((item) => item.status === 'verified')
+          .map((item) => ({ id: item.id, type: 'webauthn' as const })),
+        ...factors.data.recovery_code
+          .filter((item) => item.status === 'verified')
+          .map((item) => ({ id: item.id, type: 'recovery_code' as const })),
+      ]
+      const factor = availableFactors[0]
+      if (!factor) {
+        // The database gate counts verified factors only. A stale or pending
+        // enrollment must not lock out the account before it is verified.
+        if (active) setState({ status: 'ready' })
+        return
+      }
+      if (active)
+        setState({
+          status: 'challenge',
+          factor,
+          factors: availableFactors,
+        })
+    })().catch(() => {
+      if (active)
+        setState({
+          status: 'error',
+          message:
+            'We could not verify this sign-in. Private pages remain locked; check your connection and retry.',
+        })
+    })
+    return () => {
+      active = false
+    }
+  }, [client, userId, session?.access_token, checkVersion])
+
+  async function sendPhoneCode() {
+    if (state.status !== 'challenge' || state.factor.type !== 'phone' || busy)
+      return
+    setBusy(true)
+    setMessage('')
+    try {
+      const challenge = await client.auth.mfa.challenge({
+        factorId: state.factor.id,
+        channel: 'sms',
+      })
+      if (challenge.error || !challenge.data?.id) throw Error()
+      setState({ ...state, challengeId: challenge.data.id })
+      setMessage('A code was sent to the verified phone on this account.')
+    } catch {
+      setMessage('We could not send a code. Try again in a moment.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function selectFactor(id: string) {
+    if (state.status !== 'challenge' || busy) return
+    const factor = state.factors.find((item) => item.id === id)
+    if (!factor) return
+    setCode('')
+    setMessage('')
+    setState({ status: 'challenge', factor, factors: state.factors })
+  }
+
+  async function verify(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (state.status !== 'challenge' || busy || !code.trim()) return
+    if (state.factor.type === 'phone' && !state.challengeId) {
+      setMessage('Send a fresh text code before entering it.')
+      return
+    }
+    setBusy(true)
+    setMessage('')
+    try {
+      const result =
+        state.factor.type === 'recovery_code'
+          ? await client.auth.mfa.recoveryCodes.verify({ code: code.trim() })
+          : state.factor.type === 'webauthn'
+            ? await client.auth.mfa.webauthn.authenticate({
+                factorId: state.factor.id,
+              })
+            : state.factor.type === 'totp'
+              ? await client.auth.mfa.challengeAndVerify({
+                  factorId: state.factor.id,
+                  code: code.trim(),
+                })
+              : await client.auth.mfa.verify({
+                  factorId: state.factor.id,
+                  challengeId: state.challengeId!,
+                  code: code.trim(),
+                })
+      if (result.error) throw Error()
+      const assurance = await client.auth.mfa.getAuthenticatorAssuranceLevel()
+      if (
+        assurance.error ||
+        (assurance.data?.currentLevel !== 'aal2' &&
+          assurance.data?.currentLevel !== 'aal3')
+      )
+        throw Error()
+      setCode('')
+      setState({ status: 'ready' })
+    } catch {
+      setCode('')
+      setMessage('That code could not be verified. Try a fresh code.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function verifyPasskey() {
+    if (
+      state.status !== 'challenge' ||
+      state.factor.type !== 'webauthn' ||
+      busy
+    )
+      return
+    setBusy(true)
+    setMessage('')
+    try {
+      const result = await client.auth.mfa.webauthn.authenticate({
+        factorId: state.factor.id,
+      })
+      if (result.error) throw Error()
+      const assurance = await client.auth.mfa.getAuthenticatorAssuranceLevel()
+      if (
+        assurance.error ||
+        (assurance.data?.currentLevel !== 'aal2' &&
+          assurance.data?.currentLevel !== 'aal3')
+      )
+        throw Error()
+      setState({ status: 'ready' })
+    } catch {
+      setMessage(
+        'Your passkey or security key could not be verified. Try again.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (state.status === 'ready') return children
+  return (
+    <main id="main" tabIndex={-1} className="auth-layout account-mfa-prompt">
+      <Logo />
+      <section className="panel auth-card" aria-labelledby="mfa-title">
+        <h1 id="mfa-title">Verify your sign-in</h1>
+        {state.status === 'checking' ? (
+          <p role="status">Checking your account security…</p>
+        ) : state.status === 'error' ? (
+          <>
+            <p role="alert">{state.message}</p>
+            <button
+              className="button secondary"
+              onClick={() => {
+                setState({ status: 'checking' })
+                setCode('')
+                setMessage('')
+                setCheckVersion((version) => version + 1)
+              }}
+            >
+              Check again
+            </button>
+            <button
+              className="button secondary"
+              onClick={() => void signOut()}
+              disabled={busy}
+            >
+              Sign out
+            </button>
+          </>
+        ) : (
+          <>
+            <p>
+              This account has a verified second factor. Verify it to open
+              private pages.
+            </p>
+            {state.factors.length > 1 && (
+              <label htmlFor="account-mfa-factor">
+                Choose a verification method
+                <select
+                  id="account-mfa-factor"
+                  value={state.factor.id}
+                  onChange={(event) => selectFactor(event.target.value)}
+                  disabled={busy}
+                >
+                  {state.factors.map((factor) => (
+                    <option key={factor.id} value={factor.id}>
+                      {factor.type === 'totp'
+                        ? 'Authenticator app'
+                        : factor.type === 'phone'
+                          ? 'Text message'
+                          : factor.type === 'webauthn'
+                            ? 'Passkey or security key'
+                            : 'MFA backup code'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {state.factor.type === 'webauthn' ? (
+              <>
+                <p>Use the passkey or security key enrolled on this account.</p>
+                <button
+                  className="button"
+                  onClick={() => void verifyPasskey()}
+                  disabled={busy}
+                >
+                  Verify with passkey
+                </button>
+                {message && <p role="status">{message}</p>}
+                <button
+                  className="button secondary"
+                  onClick={() => void signOut()}
+                  disabled={busy}
+                >
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                {state.factor.type === 'phone' && !state.challengeId && (
+                  <button
+                    className="button"
+                    onClick={() => void sendPhoneCode()}
+                    disabled={busy}
+                  >
+                    Send a verification code
+                  </button>
+                )}
+                <form onSubmit={(event) => void verify(event)}>
+                  <label htmlFor="account-mfa-code">
+                    {state.factor.type === 'totp'
+                      ? 'Authenticator code'
+                      : state.factor.type === 'recovery_code'
+                        ? 'MFA backup code'
+                        : 'Text message code'}
+                  </label>
+                  <input
+                    id="account-mfa-code"
+                    inputMode={
+                      state.factor.type === 'recovery_code' ? 'text' : 'numeric'
+                    }
+                    autoComplete={
+                      state.factor.type === 'recovery_code'
+                        ? 'off'
+                        : 'one-time-code'
+                    }
+                    maxLength={state.factor.type === 'recovery_code' ? 64 : 12}
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    disabled={
+                      busy ||
+                      (state.factor.type === 'phone' && !state.challengeId)
+                    }
+                    required
+                  />
+                  <button
+                    className="button"
+                    disabled={
+                      busy ||
+                      !code.trim() ||
+                      (state.factor.type === 'phone' && !state.challengeId)
+                    }
+                  >
+                    Verify and continue
+                  </button>
+                </form>
+                {state.factor.type === 'totp' && (
+                  <p className="muted">
+                    Use your authenticator app code, not the emailed password
+                    recovery code.
+                  </p>
+                )}
+                {state.factor.type === 'recovery_code' && (
+                  <p className="muted">
+                    Use one unused MFA backup code, not the emailed password
+                    recovery code.
+                  </p>
+                )}
+                {state.factor.type === 'phone' && state.challengeId && (
+                  <button
+                    className="button secondary"
+                    onClick={() => void sendPhoneCode()}
+                    disabled={busy}
+                  >
+                    Send a fresh code
+                  </button>
+                )}
+                {message && <p role="status">{message}</p>}
+              </>
+            )}
+          </>
+        )}
+      </section>
+    </main>
+  )
 }

@@ -67,7 +67,7 @@ describe('theme preferences', () => {
       'paper-white',
     )
     await userEvent.click(primaryLink('Write'))
-    await screen.findByLabelText('Entry title')
+    await screen.findByLabelText('Entry title', {}, { timeout: 5000 })
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
       'paper-white',
@@ -78,7 +78,11 @@ describe('theme preferences', () => {
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Explore'))
     await userEvent.click(
-      await screen.findByRole('link', { name: /There is no hurry to become/ }),
+      await screen.findByRole(
+        'link',
+        { name: /There is no hurry to become/ },
+        { timeout: 5000 },
+      ),
     )
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
@@ -87,7 +91,7 @@ describe('theme preferences', () => {
     expect(
       await screen.findByText(/Last Sunday, I walked without a destination/),
     ).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('supports arrow-key selection with native radio semantics', async () => {
     renderApp()

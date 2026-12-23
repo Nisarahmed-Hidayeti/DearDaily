@@ -70,6 +70,7 @@ import {
   AuthPage,
   AuthCallback,
   RequireAccount,
+  RequirePrivateAssurance,
 } from './features/auth/AuthPages'
 const Account = lazy(() => import('./features/auth/Account'))
 const OwnerAdmin = lazy(() => import('./features/admin/OwnerAdmin'))
@@ -104,6 +105,7 @@ function ThemedRoutes() {
         <AuthStatus />
         <Suspense fallback={<LoadingState>Opening your space…</LoadingState>}>
           <Routes>
+            <Route path="/app" element={<LegacyHome />} />
             <Route path="/privacy" element={<LegalPage kind="privacy" />} />
             <Route path="/terms" element={<LegalPage kind="terms" />} />
             {(
@@ -245,33 +247,41 @@ function ThemedRoutes() {
                   <Route
                     path="/account/public-profile"
                     element={
-                      <RequireAccount>
-                        <ProfileSettings />
-                      </RequireAccount>
+                      <RequirePrivateAssurance>
+                        <RequireAccount>
+                          <ProfileSettings />
+                        </RequireAccount>
+                      </RequirePrivateAssurance>
                     }
                   />
                   <Route
                     path="/app/published"
                     element={
-                      <RequireAccount>
-                        <PublishedManager />
-                      </RequireAccount>
+                      <RequirePrivateAssurance>
+                        <RequireAccount>
+                          <PublishedManager />
+                        </RequireAccount>
+                      </RequirePrivateAssurance>
                     }
                   />
                   <Route
                     path="/moderation"
                     element={
-                      <RequireAccount>
-                        <Moderation />
-                      </RequireAccount>
+                      <RequirePrivateAssurance>
+                        <RequireAccount>
+                          <Moderation />
+                        </RequireAccount>
+                      </RequirePrivateAssurance>
                     }
                   />
                   <Route
                     path="/account/privacy"
                     element={
-                      <RequireAccount>
-                        <AccountPrivacy />
-                      </RequireAccount>
+                      <RequirePrivateAssurance>
+                        <RequireAccount>
+                          <AccountPrivacy />
+                        </RequireAccount>
+                      </RequirePrivateAssurance>
                     }
                   />
                 </>
@@ -288,27 +298,67 @@ function ThemedRoutes() {
                   />
                 </>
               )}
-              <Route index element={<Dashboard />} />
-              <Route path="/app" element={<LegacyHome />} />
-              <Route path="/app/journal" element={<Dashboard library />} />
+              <Route
+                index
+                element={
+                  <RequirePrivateAssurance>
+                    <Dashboard />
+                  </RequirePrivateAssurance>
+                }
+              />
+              <Route
+                path="/app/journal"
+                element={
+                  <RequirePrivateAssurance>
+                    <Dashboard library />
+                  </RequirePrivateAssurance>
+                }
+              />
               <Route
                 path="/account"
                 element={
-                  <RequireAccount>
-                    {communityEnabled ? (
-                      <ProfileSettings key={session?.user.id} />
-                    ) : (
-                      <Account key={session?.user.id} />
-                    )}
-                  </RequireAccount>
+                  <RequirePrivateAssurance>
+                    <RequireAccount>
+                      {communityEnabled ? (
+                        <ProfileSettings key={session?.user.id} />
+                      ) : (
+                        <Account key={session?.user.id} />
+                      )}
+                    </RequireAccount>
+                  </RequirePrivateAssurance>
                 }
               />
-              <Route path="/app/write" element={<Editor />} />
-              <Route path="/app/write/:id" element={<Editor />} />
-              <Route path="/app/settings" element={<Settings />} />
+              <Route
+                path="/app/write"
+                element={
+                  <RequirePrivateAssurance>
+                    <Editor />
+                  </RequirePrivateAssurance>
+                }
+              />
+              <Route
+                path="/app/write/:id"
+                element={
+                  <RequirePrivateAssurance>
+                    <Editor />
+                  </RequirePrivateAssurance>
+                }
+              />
+              <Route
+                path="/app/settings"
+                element={
+                  <RequirePrivateAssurance>
+                    <Settings />
+                  </RequirePrivateAssurance>
+                }
+              />
               <Route
                 path="/app/entries/:id"
-                element={<StoryDetail personal />}
+                element={
+                  <RequirePrivateAssurance>
+                    <StoryDetail personal />
+                  </RequirePrivateAssurance>
+                }
               />
               <Route path="/explore" element={<Explore />} />
               <Route path="/explore/samples" element={<DemoExplore />} />

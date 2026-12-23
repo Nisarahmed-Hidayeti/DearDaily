@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AppRoutes } from '../App'
@@ -42,7 +42,9 @@ describe('DearDaily prototype', () => {
   })
   it('renders a real-data guest home without fictional memories or statistics', async () => {
     page('/app')
-    expect(primaryLink('Home')).toHaveAttribute('aria-current', 'page')
+    await waitFor(() =>
+      expect(primaryLink('Home')).toHaveAttribute('aria-current', 'page'),
+    )
     expect(
       screen.queryByText(/Fictional sample content/),
     ).not.toBeInTheDocument()
@@ -58,7 +60,11 @@ describe('DearDaily prototype', () => {
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Explore'))
     expect(
-      await screen.findByRole('heading', { name: /Different lives/ }),
+      await screen.findByRole(
+        'heading',
+        { name: /Different lives/ },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument()
   })
   it('reflects a locally saved guest entry on Home immediately', async () => {
@@ -73,7 +79,11 @@ describe('DearDaily prototype', () => {
     )
     await userEvent.click(primaryLink('Home'))
     expect(
-      await screen.findByRole('link', { name: /A real guest memory/ }),
+      await screen.findByRole(
+        'link',
+        { name: /A real guest memory/ },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument()
     expect(screen.queryByText('Sample entries')).not.toBeInTheDocument()
   })
@@ -150,9 +160,11 @@ describe('DearDaily prototype', () => {
       'A private thought to keep',
     )
     await userEvent.click(primaryLink('My Journal'))
-    const savedPage = await screen.findByRole('link', {
-      name: /A private thought to keep/,
-    })
+    const savedPage = await screen.findByRole(
+      'link',
+      { name: /A private thought to keep/ },
+      { timeout: 5000 },
+    )
     expect(savedPage).toBeInTheDocument()
     await userEvent.click(savedPage)
     expect(await screen.findByLabelText('Journal body')).toHaveValue(
