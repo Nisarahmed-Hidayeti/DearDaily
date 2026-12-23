@@ -721,27 +721,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
               </select>
             </label>
           )}
-            <label>
-              Choose a verification method
-              <select
-                value={recoveryFactor?.id ?? ''}
-                onChange={(event) => void changeRecoveryFactor(event.target.value)}
-                disabled={busy}
-              >
-                {recoveryFactors.map((factor) => (
-                  <option key={factor.id} value={factor.id}>
-                    {factor.type === 'totp'
-                      ? 'Authenticator app'
-                      : factor.type === 'phone'
-                        ? 'Text message'
-                        : factor.type === 'webauthn'
-                          ? 'Passkey or security key'
-                          : 'MFA backup code'}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           {error && (
             <p role="alert" className="auth-notice">
               {error}
