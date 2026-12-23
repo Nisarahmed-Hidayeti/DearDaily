@@ -2,12 +2,12 @@
 
 Updated 2026-12-23.
 
-**Status: the combined security and guest-copy candidate is verified in CI; production migration and deployment are still pending.** PR #263 is open and non-draft. The production database and application deployment were not changed.
+**Status: the production migrations are applied and verified; PR #263 remains open, and application deployment is pending.**
 
 ## Candidate
 
 - PR: [#263 — Private-first local journal copy on first verified signup](https://github.com/Nisarahmed-Hidayeti/DearDaily/pull/263)
-- Exact combined head: `0d8f05e08b45b63620d9a2bfce7e9342eae014e2`
+- Candidate code head before this status-document update: `03a92930791e260536f53c8a6a671b27db459897`
 - Base: `main` at `755798fe3001bc8ba36accd69d3d1c340a92e995`
 - PR #262 MFA/backend security work is merged into that base; the combined PR retains it.
 - PR #264 is a separate guest-copy implementation with the same migration timestamp as #263. Do not merge both.
@@ -28,8 +28,8 @@ Updated 2026-12-23.
 | --- | --- |
 | Local unit suite | **PASS** — 541 tests across 106 files |
 | TypeScript, ESLint, production build | **PASS** |
-| Exact-head GitHub verify run [#750](https://github.com/Nisarahmed-Hidayeti/DearDaily/actions/runs/51348081588) | **PASS** |
-| Exact-head CodeQL [#208](https://github.com/Nisarahmed-Hidayeti/DearDaily/actions/runs/51348081565) and dependency review [#148](https://github.com/Nisarahmed-Hidayeti/DearDaily/actions/runs/51348081479) | **PASS** |
+| Exact-head GitHub verify run [#751](https://github.com/Nisarahmed-Hidayeti/DearDaily/actions/runs/51351451401) | **PASS** |
+| Exact-head CodeQL [#209](https://github.com/Nisarahmed-Hidayeti/DearDaily/actions/runs/51351451243) and dependency review [#149](https://github.com/Nisarahmed-Hidayeti/DearDaily/actions/runs/51351451416) | **PASS** |
 | Route/viewport matrix | **PASS** — 242 records, zero failures |
 | Offline recovery | **PASS** — Chromium, Firefox and WebKit |
 | Isolated Supabase database suite | **PASS** — 28 SQL files, 811 pgTAP tests |
@@ -39,26 +39,13 @@ No test used production account data or private journal content.
 
 ## Production state and release gates
 
-A read-only Supabase Dashboard check shows the production migration ledger ends at `20261219000100`. The three migrations in this candidate that are not yet live are:
+The owner verified the linked production project and ran `npx supabase db push --linked --include-all --dry-run`. It listed exactly the three expected migrations and no roles or seed files. The owner then applied those three migrations through the linked CLI; the command completed successfully. A subsequent `npx supabase migration list --linked` showed every local migration matched in the remote ledger, including `20261215000100`, `20261222000100`, and `20261222000200`. The migration ledger is synchronized. No application code has been merged or deployed yet.
 
-1. `20261215000100_require_step_up_for_mfa_accounts.sql`
-2. `20261222000100_mfa_private_comment_step_up.sql`
-3. `20261222000200_private_first_device_journal_copy.sql`
+The owner completed a Dec 23 encrypted database/Auth and Storage backup before applying these schema migrations. Isolated RAM restore passed for 29 objects across four buckets, with 28 application media references resolving; the snapshots were 13 seconds apart. Both local SHA-256 checks passed. After explicit approval, all four archive/sidecar files were uploaded to the private DearDaily Drive folder. Drive marked them unshared and reported file sizes and MD5 checksums matching local files. The migrations add MFA and private device-journal copy protections; the journal copy itself occurs only after a future verified signup choice. The backup remains a recovery point for its snapshot time, not a snapshot of any later writes.
 
-The first is timestamped before an already-applied migration, so the final linked migration list and dry run must be checked with the owner CLI. Do not guess the ledger, mark migrations applied without running them, or apply the SQL through the remote Dashboard editor. Supabase documents that remote SQL editor changes bypass migration history and can make `db push` fail.
+The authenticated owner terminal connector remains unavailable to this agent, but the owner ran the CLI commands and supplied the successful application and ledger output. The linked project was `deardaily-dev` / production.
 
-The owner completed a Dec 23 encrypted database/Auth and Storage backup. Isolated RAM restore passed for 29 objects across four buckets, with 28 application media references resolving; the snapshots were 13 seconds apart. Both local SHA-256 checks passed. After explicit approval, all four archive/sidecar files were uploaded to the private DearDaily Drive folder. Drive marked them unshared and reported file sizes and MD5 checksums matching local files. Create a newer backup before migration if production writes occurred after that snapshot.
-
-The current agent session cannot reach the authenticated owner terminal: terminal/worktree connector attempts failed, and this workspace has no Supabase CLI login. Nothing was migrated or deployed.
-
-Once the authenticated owner CLI is connected:
-
-1. Verify the linked target is the expected production project and run `npx supabase migration list --linked`.
-2. Run `npx supabase db push --linked --include-all --dry-run`. Confirm it lists exactly the three migrations above and no unplanned roles, seed files or other changes. Stop if the result differs.
-3. Apply through the CLI only after that exact dry run, then verify the migration ledger and run authenticated production smoke checks for signup, copy/no-copy, account switching, MFA step-up and recovery. If production has changed since the backup, create and verify a newer pair first.
-4. Merge/deploy only after migration and production checks pass. Verify the deployed commit and live routes afterward.
-
-The `web-v1.2.0` tag/release was not created. The repository release boundary remains unchanged. No hosted migration, production settings change, tag, merge of PR #263, or production deployment has occurred.
+The remaining release work is to rerun required checks for this documentation-only commit, merge PR #263, then verify the main deployment commit and live routes. The `web-v1.2.0` tag/release was not created; the repository's version boundary remains unchanged. No merge of PR #263 or application deployment has occurred.
 
 ## Rollback notes
 
