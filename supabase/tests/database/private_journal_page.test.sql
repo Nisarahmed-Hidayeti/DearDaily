@@ -41,22 +41,22 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is(jsonb_array_length(public.private_journal_page('',null,null,'newest',0)),0,'empty journal');
 
-insert into public.journal_entries(id,title,body,entry_date,status)
-select gen_random_uuid(), lpad(n::text,5,'0'), repeat('synthetic ', 40), current_date - n, 'draft'
+insert into public.journal_entries(id,title,body,entry_date,status,mood)
+select gen_random_uuid(), lpad(n::text,5,'0'), repeat('synthetic ', 40), current_date - n, 'draft', 'Calm'
 from generate_series(1,24) as n;
 select is(jsonb_array_length(public.private_journal_page('',null,null,'newest',0)),24,'exact page has no extra row');
-insert into public.journal_entries(id,title,body,entry_date,status)
-select gen_random_uuid(), lpad(n::text,5,'0'), repeat('synthetic ', 40), current_date - n, 'draft'
+insert into public.journal_entries(id,title,body,entry_date,status,mood)
+select gen_random_uuid(), lpad(n::text,5,'0'), repeat('synthetic ', 40), current_date - n, 'draft', 'Calm'
 from generate_series(25,100) as n;
 select is(jsonb_array_length(public.private_journal_page('',null,null,'newest',0)),25,'100 entries returns one page plus lookahead');
 select diag(pg_temp.measure_page(100));
-insert into public.journal_entries(id,title,body,entry_date,status)
-select gen_random_uuid(), lpad(n::text,5,'0'), repeat('synthetic ', 40), current_date - n, 'draft'
+insert into public.journal_entries(id,title,body,entry_date,status,mood)
+select gen_random_uuid(), lpad(n::text,5,'0'), repeat('synthetic ', 40), current_date - n, 'draft', 'Calm'
 from generate_series(101,1000) as n;
 select is(jsonb_array_length(public.private_journal_page('',null,null,'newest',0)),25,'1000 entries returns bounded page');
 select diag(pg_temp.measure_page(1000));
-insert into public.journal_entries(id,title,body,entry_date,status)
-select gen_random_uuid(), lpad(n::text,5,'0'), repeat('synthetic ', 40), current_date - n, 'draft'
+insert into public.journal_entries(id,title,body,entry_date,status,mood)
+select gen_random_uuid(), lpad(n::text,5,'0'), repeat('synthetic ', 40), current_date - n, 'draft', 'Calm'
 from generate_series(1001,10000) as n;
 select is(jsonb_array_length(public.private_journal_page('',null,null,'newest',0)),25,'10000 entries returns bounded page');
 select diag(pg_temp.measure_page(10000));

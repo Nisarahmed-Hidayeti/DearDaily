@@ -4,6 +4,7 @@ import { voiceNotesEnabled, type VoiceNote } from '../audio/audio'
 import { uploadVoice } from '../audio/audioApi'
 import { MoodPicker } from './MoodPicker'
 import { journalCategories } from './entryMetadata'
+import { publicCategories } from './publicationPlan'
 import { uploadEntryPhoto } from './entryPhotoUpload'
 import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
@@ -33,8 +34,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { AtSign, Music, Mic, Smile, X } from 'lucide-react'
 import { Modal } from '../../components/Shared'
 import { useJournalEntry } from './useJournalEntry'
-import { draftFingerprint, draftOf, entryTitle } from './journalApi'
-import type { DeviceDraft } from './localDrafts'
+import { entryTitle } from './journalApi'
 import { JournalTitle } from './JournalTitle'
 import { JournalPrompt } from './JournalPrompt'
 import '../rich-editor/write-experience.css'
@@ -49,31 +49,30 @@ import {
   documentText,
   type WritingDocument,
 } from '../rich-editor/document'
-import {
-  deleteDeviceDraftIfUnchanged,
-  deviceTransferId,
-  getDeviceDraft,
-} from './localDrafts'
+import { deviceTransferId } from './localDrafts'
 
 export default function CloudEditor() {
   const { id } = useParams()
   const location = useLocation()
+  if (!id && deviceTransferId(location.search))
+    return <LegacyTransferNotice />
+  return <CloudEditorForm id={id} />
+}
+
+function CloudEditorForm({ id }: { id?: string }) {
+  const location = useLocation()
   // Adopt the saved URL without replacing the live editor or upload dialog.
   // A different existing entry still receives an independent component lifetime.
   const [entry, setNewPage] = useState(() => {
-    const transfer = id ? undefined : deviceTransferId(location.search)
     return {
-      newId: transfer ?? crypto.randomUUID(),
+      newId: crypto.randomUUID(),
       routeKey: location.key,
-      transfer,
     }
   })
   if (!id && entry.routeKey !== location.key) {
-    const transfer = deviceTransferId(location.search)
     setNewPage({
-      newId: transfer ?? crypto.randomUUID(),
+      newId: crypto.randomUUID(),
       routeKey: location.key,
-      transfer,
     })
   }
   return (
@@ -81,64 +80,35 @@ export default function CloudEditor() {
       key={id ?? entry.newId}
       existingId={id}
       newId={entry.newId}
-      deviceDraftId={entry.transfer}
     />
   )
 }
+
+function LegacyTransferNotice() {
+  return (
+    <section className="page" aria-labelledby="legacy-transfer-title">
+      <h1 id="legacy-transfer-title">Your local journal is still here.</h1>
+      <p role="status">
+        This old transfer link is disabled. Your local original remains in this
+        browser. Sign out to return to your local journal.
+      </p>
+      <Link className="button secondary" to="/account">
+        Go to your account
+      </Link>
+    </section>
+  )
+}
+
 function EntryForm({
   existingId,
   newId,
-  deviceDraftId,
 }: {
   existingId?: string
   newId: string
-  deviceDraftId?: string
 }) {
   const location = useLocation()
-  const state = useJournalEntry(existingId, newId, deviceDraftId !== undefined)
+  const state = useJournalEntry(existingId, newId)
   const { draft, setDraft, ready, error, dirty, row, published } = state
-  const importedDeviceDraft = useRef<DeviceDraft | null>(null)
-  const [retainedDeviceCopy, setRetainedDeviceCopy] = useState(false)
-  useEffect(() => {
-    if (
-      !ready ||
-      existingId ||
-      !deviceDraftId ||
-      importedDeviceDraft.current?.id === deviceDraftId
-    )
-      return
-    const localDraft = getDeviceDraft(deviceDraftId)
-    if (!localDraft) return
-    setDraft(draftOf(localDraft))
-    importedDeviceDraft.current = localDraft
-  }, [ready, existingId, deviceDraftId, setDraft])
-  useEffect(() => {
-    const imported = importedDeviceDraft.current
-    if (!row || !imported || row.id !== imported.id) return
-    const expectedCloudCopy = {
-      ...draftOf(imported),
-      title: entryTitle(imported.title, imported.entry_date),
-    }
-    if (
-      draftFingerprint(draftOf(row)) !== draftFingerprint(expectedCloudCopy)
-    ) {
-      setRetainedDeviceCopy(true)
-      return
-    }
-    let active = true
-    void deleteDeviceDraftIfUnchanged(imported.id, imported).then((deleted) => {
-      if (!active) return
-      if (deleted) {
-        importedDeviceDraft.current = null
-        setRetainedDeviceCopy(false)
-      } else {
-        setRetainedDeviceCopy(true)
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [row])
   useSuppressSavePage()
   const { appearance } = useAppearance()
   const font = appearance.font
@@ -364,7 +334,7 @@ function EntryForm({
   }
   let invalidPublicTags = false
   try {
-    publicationTags(draft.tags.join(','))
+    publicationTags(plan.tags)
   } catch {
     invalidPublicTags = true
   }
@@ -474,13 +444,6 @@ function EntryForm({
       {comments.message && !detailsOpen && (
         <p className="auth-notice" role="status">
           {comments.message}
-        </p>
-      )}
-      {retainedDeviceCopy && (
-        <p className="draft-notice" role="status">
-          The cloud copy is saved. The guest copy remains in this browser’s
-          device journal because it changed during transfer or could not be
-          safely removed. Review both copies before deleting either one.
         </p>
       )}
       <div className="editor-layout">
@@ -649,9 +612,33 @@ function EntryForm({
                   className="public-story-settings"
                 >
                   <p className="muted">
-                    The public copy includes your category and tags. Your
-                    journal stays private.
+                    Choose public details separately. Your private category,
+                    tags and journal date stay private.
                   </p>
+                  <label htmlFor="public-category">Public category</label>
+                  <select
+                    id="public-category"
+                    value={plan.category}
+                    disabled={!ready || busy}
+                    onChange={(event) =>
+                      patchPlan({ category: event.target.value })
+                    }
+                  >
+                    {publicCategories.map((category) => (
+                      <option key={category}>{category}</option>
+                    ))}
+                  </select>
+                  <label htmlFor="public-tags">Public tags</label>
+                  <input
+                    id="public-tags"
+                    value={plan.tags}
+                    maxLength={154}
+                    disabled={!ready || busy}
+                    onChange={(event) =>
+                      patchPlan({ tags: event.target.value })
+                    }
+                    placeholder="Optional, up to five"
+                  />
                   {profile?.visible && (
                     <label className="publication-check">
                       <input
@@ -1029,8 +1016,8 @@ function EntryForm({
                     ? {
                         public_username:
                           byline && profile?.visible ? profile.username : null,
-                        public_category: draft.category,
-                        public_tags: publicationTags(draft.tags.join(',')),
+                        public_category: plan.category,
+                        public_tags: publicationTags(plan.tags),
                         share_voice_notes: shareVoiceNotes,
                         share_mood: shareMood,
                       }

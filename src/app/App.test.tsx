@@ -104,6 +104,7 @@ describe('DearDaily prototype', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Details & share' }),
     )
+    await userEvent.click(screen.getByRole('button', { name: 'Add mood' }))
     await userEvent.click(screen.getByRole('button', { name: /Happy/ }))
     expect(screen.getByRole('button', { name: /Happy/ })).toHaveAttribute(
       'aria-pressed',

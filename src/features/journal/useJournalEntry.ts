@@ -65,7 +65,7 @@ export function useJournalEntry(
     !draft.music &&
     !draft.voice_notes?.length &&
     !documentAssetIds(draft.writing_document).length &&
-    draft.mood === 'Calm' &&
+    draft.mood === null &&
     draft.category === 'Personal' &&
     draft.tags.length === 0 &&
     !draft.writing_document?.icon &&

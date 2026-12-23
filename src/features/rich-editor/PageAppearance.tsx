@@ -12,6 +12,22 @@ import {
 } from './document'
 import { photographicCovers, coverThumbnail, type PhotoCoverId } from './covers'
 import { PageCover } from './PageCover'
+
+const featuredCoverIds = new Set([
+  'met-oxbow',
+  'met-lake-george',
+  'met-landers-peak',
+  'met-beeches',
+  'forest-light',
+  'pacific-dusk',
+  'cafe-memory',
+  'quiet-lake',
+  'golden-hour',
+  'soft-blossoms',
+  'city-after-dark',
+  'star-road',
+])
+
 export function PageAppearance({
   document,
   preset,
@@ -45,6 +61,10 @@ export function PageAppearance({
     [error, setError] = useState(''),
     [success, setSuccess] = useState(false)
   const [panel, setPanel] = useState<'cover' | 'emoji'>('cover')
+  const [showAllCovers, setShowAllCovers] = useState(false)
+  const visibleCovers = showAllCovers
+    ? photographicCovers
+    : photographicCovers.filter((cover) => featuredCoverIds.has(cover.id))
   const { style: sheetStyle } = useSheetViewport(open)
   const uploadHelpId = useId()
   const inFlight = useRef(false)
@@ -95,6 +115,7 @@ export function PageAppearance({
   }
   const openAppearance = (section: 'cover' | 'emoji') => {
     setPanel(section)
+    setShowAllCovers(false)
     setDraft(document ?? documentFromText(''))
     setCover(preset ?? null)
     setEmoji(entryIcon(document, icon) ?? '')
@@ -297,6 +318,14 @@ export function PageAppearance({
                   )}
                   <fieldset className="cover-browser">
                     <legend className="sr-only">Cover gallery</legend>
+                    <button
+                      type="button"
+                      className="quiet"
+                      aria-expanded={showAllCovers}
+                      onClick={() => setShowAllCovers((current) => !current)}
+                    >
+                      {showAllCovers ? 'Show selected covers' : 'Browse all covers'}
+                    </button>
                     <div
                       className="cover-collections"
                       role="region"
@@ -304,18 +333,22 @@ export function PageAppearance({
                       tabIndex={0}
                     >
                       {[
-                        ...new Set(photographicCovers.map((c) => c.collection)),
-                      ].map((group) => (
-                        <section
-                          className="cover-collection"
-                          key={group}
-                          aria-label={group}
-                        >
-                          <h4>{group}</h4>
-                          <div className="cover-gallery">
-                            {photographicCovers
-                              .filter((c) => c.collection === group)
-                              .map((c) => (
+                        ...new Set(
+                          visibleCovers.map((cover) => cover.collection),
+                        ),
+                      ].map((group) => {
+                        const covers = visibleCovers.filter(
+                          (cover) => cover.collection === group,
+                        )
+                        return (
+                          <section
+                            className="cover-collection"
+                            key={group}
+                            aria-label={group}
+                          >
+                            <h4>{group}</h4>
+                            <div className="cover-gallery">
+                              {covers.map((c) => (
                                 <button
                                   type="button"
                                   key={c.id}
@@ -340,9 +373,10 @@ export function PageAppearance({
                                   )}
                                 </button>
                               ))}
-                          </div>
-                        </section>
-                      ))}
+                            </div>
+                          </section>
+                        )
+                      })}
                     </div>
                   </fieldset>
                 </>

@@ -38,7 +38,7 @@ export interface Draft {
   cover_preset?: CoverPreset | null
   title: string
   body: string
-  mood: Mood
+  mood: Mood | null
   tags: string[]
   category: string
   entry_date: string
@@ -75,6 +75,15 @@ export function localDay(date = new Date()): string {
 export function entryTitle(title: string, entryDate: string): string {
   return title.trim() || formatLocalDate(parseLocalDate(entryDate))
 }
+export function publicStoryTitle(
+  privateTitle: string,
+  entryDate: string,
+  previousPublicTitle?: string,
+): string {
+  if (previousPublicTitle) return previousPublicTitle
+  const title = privateTitle.trim()
+  return !title || title === entryTitle('', entryDate) ? 'Untitled story' : title
+}
 export function newDraft(): Draft {
   const entry_date = localDay()
   return {
@@ -85,7 +94,7 @@ export function newDraft(): Draft {
       : {}),
     title: '',
     body: '',
-    mood: 'Calm',
+    mood: null,
     tags: [],
     category: 'Personal',
     entry_date,
@@ -102,7 +111,9 @@ export function draftOf(row: Draft): Draft {
           page_icon: row.page_icon ?? null,
           cover_preset: row.cover_preset ?? null,
         }
-      : {}),
+      : row.writing_document?.publication
+        ? { writing_document: row.writing_document }
+        : {}),
     title: row.title,
     body: row.body,
     mood: row.mood,
@@ -151,10 +162,9 @@ export async function saveEntry(
   draft: Draft,
   version: number | null,
 ) {
-  const savedDraft = {
-    ...draft,
-    title: entryTitle(draft.title, draft.entry_date),
-  }
+  // The date is a display placeholder only. Keep intentionally empty titles
+  // empty in storage so migration and later edits remain lossless.
+  const savedDraft = { ...draft }
   if (draft.voice_notes) validateVoiceNotes(draft.voice_notes)
   if (draft.music) validateMusic(draft.music, true)
   const query =
@@ -249,6 +259,7 @@ export type EntrySummary = Pick<
   | 'title'
   | 'body'
   | 'entry_date'
+  | 'updated_at'
   | 'status'
   | 'tags'
   | 'mood'
@@ -264,7 +275,7 @@ export type RecentJournalEntry = Pick<
 
 export type JournalCursor = Pick<
   EntrySummary,
-  'id' | 'title' | 'entry_date' | 'pinned_at'
+  'id' | 'title' | 'entry_date' | 'updated_at' | 'pinned_at'
 >
 
 export async function readJournalPage(
@@ -278,7 +289,7 @@ export async function readJournalPage(
   },
 ) {
   const { after } = filters
-  const { data, error } = await client.rpc('private_journal_page_after', {
+  const { data, error } = await client.rpc('private_journal_page_after_v2', {
     search_text: filters.search,
     mood_filter: filters.mood,
     date_filter: filters.date,
@@ -286,6 +297,7 @@ export async function readJournalPage(
     after_id: after?.id ?? null,
     after_title: after?.title ?? null,
     after_date: after?.entry_date ?? null,
+    after_updated_at: after?.updated_at ?? null,
     after_pin: after?.pinned_at ?? null,
   })
   if (error || !Array.isArray(data)) throw new Error('Entries unavailable')
@@ -315,6 +327,7 @@ export async function readJournalPage(
           id: last.id,
           title: last.title,
           entry_date: last.entry_date,
+          updated_at: last.updated_at,
           pinned_at: last.pinned_at,
         }
       : null
@@ -373,6 +386,16 @@ export async function publishStory(
   exists: boolean,
   metadata?: StoryMetadata,
 ) {
+  let previousPublicTitle: string | undefined
+  if (exists) {
+    const { data, error } = await client
+      .from('public_stories')
+      .select('title')
+      .eq('id', entry.id)
+      .maybeSingle()
+    if (error || !data?.title) throw new Error('Published story unavailable')
+    previousPublicTitle = data.title
+  }
   const publicDocument = documentAssetIds(entry.writing_document).length
     ? validateDocument(
         await preparePublicPhotos(client, entry.id, entry.version),
@@ -398,7 +421,11 @@ export async function publishStory(
   const fields = {
     ...(voiceNotesEnabled ? { voice_notes: voiceCopies } : {}),
     ...(persistentMusicEnabled ? { music: publicMusic(entry.music) } : {}),
-    title: entryTitle(entry.title, entry.entry_date),
+    title: publicStoryTitle(
+      entry.title,
+      entry.entry_date,
+      previousPublicTitle,
+    ),
     body: entry.body,
     ...(richEditorEnabled
       ? {
@@ -451,7 +478,7 @@ export function exportMarkdown(draft: Draft, publicOnly = false) {
     `# ${entryTitle(draft.title, draft.entry_date)}\n\n${draft.body}\n` +
     (publicOnly
       ? ''
-      : `\n---\nDate: ${draft.entry_date}\nMood: ${draft.mood}\nCategory: ${draft.category}\nTags: ${draft.tags.join(', ')}\n`)
+      : `\n---\nDate: ${draft.entry_date}\n${draft.mood ? `Mood: ${draft.mood}\n` : ''}Category: ${draft.category}\nTags: ${draft.tags.join(', ')}\n`)
   const url = URL.createObjectURL(
     new Blob([text], { type: 'text/markdown;charset=utf-8' }),
   )

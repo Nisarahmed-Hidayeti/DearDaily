@@ -174,7 +174,7 @@ export function EntryQuickActions({
       if (updated === false) {
         setFeedback(
           storage === 'cloud'
-            ? 'You can pin up to six entries.'
+            ? 'Could not update this pin. Try again.'
             : 'This entry could not be updated on this device.',
         )
         return
@@ -233,10 +233,7 @@ export function EntryQuickActions({
   }
   const editorAction = (action: 'publish' | 'unpublish' | 'delete') =>
     `/app/write/${encodeURIComponent(id)}?quickAction=${action}`
-  const editHref =
-    storage === 'device'
-      ? `/app/write?deviceDraft=${encodeURIComponent(id)}`
-      : `/app/write/${encodeURIComponent(id)}`
+  const editHref = `/app/write/${encodeURIComponent(id)}`
 
   return (
     <>

@@ -14,12 +14,23 @@ it('switches between icons and all cover collections without losing writing', ()
   expect(screen.queryByRole('button', { name: /^Page icon$/ })).toBeNull()
   const covers = screen.getByRole('region', { name: 'Cover collections' })
   expect(covers).toHaveAttribute('tabindex', '0')
-  const headings = within(covers)
-    .getAllByRole('heading')
-    .map((heading) => heading.textContent)
-  expect(headings).toEqual([
-    ...new Set(photographicCovers.map((c) => c.collection)),
-  ])
+  const visibleButtons = [...covers.querySelectorAll('.cover-gallery button')]
+  const visibleNames = visibleButtons.map((button) =>
+    button.getAttribute('aria-label'),
+  )
+  const featuredCollections = [
+    ...new Set(
+      photographicCovers
+        .filter((cover) => visibleNames.includes(cover.name))
+        .map((cover) => cover.collection),
+    ),
+  ]
+  expect(visibleButtons).toHaveLength(12)
+  expect(
+    within(covers)
+      .getAllByRole('heading')
+      .map((heading) => heading.textContent),
+  ).toEqual(featuredCollections)
   fireEvent.click(screen.getByRole('button', { name: 'Emoji' }))
   expect(screen.queryByRole('region', { name: 'Cover collections' })).toBeNull()
   const icons = screen.getByRole('group', { name: 'Choose a page icon' })
@@ -28,6 +39,17 @@ it('switches between icons and all cover collections without losing writing', ()
   const last = photographicCovers.at(-1)!
   expect(cat).toHaveAttribute('aria-pressed', 'true')
   fireEvent.click(screen.getByRole('button', { name: 'Cover' }))
+  const gallery = screen.getByRole('region', { name: 'Cover collections' })
+  expect(gallery.querySelectorAll('.cover-gallery button')).toHaveLength(12)
+  fireEvent.click(screen.getByRole('button', { name: 'Browse all covers' }))
+  expect(gallery.querySelectorAll('.cover-gallery button')).toHaveLength(
+    photographicCovers.length,
+  )
+  expect(
+    within(gallery)
+      .getAllByRole('heading')
+      .map((heading) => heading.textContent),
+  ).toEqual([...new Set(photographicCovers.map((cover) => cover.collection))])
   fireEvent.click(screen.getByRole('button', { name: last.name }))
   expect(apply.mock.calls.at(-1)![0].document).toMatchObject({
     content: original.content,

@@ -61,6 +61,40 @@
   margin-top: 16px;
   overflow-wrap: anywhere;
 }
+.guest-copy-choice {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 16px 0 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+.guest-copy-choice legend {
+  padding: 0 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.guest-copy-choice p,
+.guest-copy-choice small {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.guest-copy-choice label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  line-height: 1.5;
+}
+.guest-copy-choice input[type='radio'] {
+  width: auto;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
 .auth-links {
   display: flex;
   flex-wrap: wrap;

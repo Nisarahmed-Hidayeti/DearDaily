@@ -24,10 +24,6 @@ import {
 import type { EntrySummary, JournalCursor } from '../journal/journalApi'
 import type { HomeMemory } from './HomeSanctuary'
 import { journalStats } from '../journal/journalStats'
-import {
-  deviceDraftsChangedEvent,
-  listDeviceDrafts,
-} from '../journal/localDrafts'
 import { HomeSanctuary } from './HomeSanctuary'
 import {
   EntryQuickActions,
@@ -49,7 +45,6 @@ export default function CloudDashboard({
   const [search, setSearch] = useState('')
   const [mood, setMood] = useState('All moods')
   const [date, setDate] = useState('')
-  const [deviceDrafts, setDeviceDrafts] = useState(() => listDeviceDrafts())
   const [order, setOrder] = useState(() =>
     readSortPreference(
       journalSortKey,
@@ -177,15 +172,6 @@ export default function CloudDashboard({
       active = false
     }
   }, [client, session, library, refresh])
-  useEffect(() => {
-    const refreshLocal = () => setDeviceDrafts(listDeviceDrafts())
-    window.addEventListener('focus', refreshLocal)
-    window.addEventListener(deviceDraftsChangedEvent, refreshLocal)
-    return () => {
-      window.removeEventListener('focus', refreshLocal)
-      window.removeEventListener(deviceDraftsChangedEvent, refreshLocal)
-    }
-  }, [])
   function resetPage() {
     setCursors([null])
     setNextCursor(null)
@@ -254,58 +240,6 @@ export default function CloudDashboard({
       )}
       {
         <>
-          {!!deviceDrafts.length && (
-            <section className="panel recent device-drafts">
-              <div className="row spread">
-                <h2>Journal entries on this device</h2>
-                <span className="badge">Device only</span>
-              </div>
-              <EntryQuickActionsProvider>
-                <div className="journal-gallery">
-                  {deviceDrafts.map((draft) => (
-                    <article
-                      className="journal-device-draft-row"
-                      key={draft.id}
-                    >
-                      <Link
-                        to={`/app/write?deviceDraft=${encodeURIComponent(draft.id)}`}
-                        className="entry-row"
-                      >
-                        <div>
-                          <span className="tiny muted">
-                            {new Date(draft.updated_at).toLocaleString()}
-                          </span>
-                          <h3 className="journal-card-title-spacer">
-                            {entryTitle(draft.title, draft.entry_date)}
-                          </h3>
-                          <p>
-                            {draft.body.slice(0, 180) ||
-                              'An empty page, ready when you are.'}
-                          </p>
-                          <span className="visibility">
-                            Open and sync this page to your account
-                          </span>
-                        </div>
-                      </Link>
-                      {library && (
-                        <div className="journal-device-row-actions">
-                          <EntryQuickActions
-                            id={draft.id}
-                            draft={draft}
-                            storage="device"
-                            pinned={!!draft.pinnedAt}
-                            onChanged={() =>
-                              setDeviceDrafts(listDeviceDrafts())
-                            }
-                          />
-                        </div>
-                      )}
-                    </article>
-                  ))}
-                </div>
-              </EntryQuickActionsProvider>
-            </section>
-          )}
           {!library && (
             <HomeSanctuary
               memories={homeRows}

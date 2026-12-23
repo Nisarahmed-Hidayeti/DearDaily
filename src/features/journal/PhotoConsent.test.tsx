@@ -57,6 +57,7 @@ it('keeps approval for metadata-only saves but requires fresh consent if the pho
     </MemoryRouter>,
   )
   await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Share & publish' }))
   await userEvent.click(screen.getByRole('button', { name: 'Publish story' }))
   const consent = screen.getByRole('checkbox', {
     name: /I approve publishing these photos/,
