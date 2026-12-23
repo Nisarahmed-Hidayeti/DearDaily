@@ -13,15 +13,17 @@ create index device_journal_signup_intents_device
 
 create table deardaily_private.device_journal_migration_claims (
   device_journal_id uuid primary key,
-  -- No auth.users FK: keep a small tombstone after account deletion so this
-  -- browser journal can never be claimed by a later account.
-  user_id uuid not null,
+  -- The account binding is cleared on account deletion, while a small retired
+  -- tombstone prevents a later account from claiming the same browser journal.
+  user_id uuid,
   expected_count integer check (expected_count is null or expected_count between 1 and 1000),
-  state text not null check (state in ('eligible','copying','complete','declined')),
+  state text not null check (state in ('eligible','copying','complete','declined','retired')),
   created_at timestamptz not null default clock_timestamp(),
   completed_at timestamptz,
-  check ((state in ('eligible','declined') and expected_count is null)
-      or (state in ('copying','complete') and expected_count between 1 and 1000))
+  check ((state in ('eligible','declined','retired') and expected_count is null)
+      or (state in ('copying','complete') and expected_count between 1 and 1000)),
+  check ((state='retired' and user_id is null)
+      or (state<>'retired' and user_id is not null))
 );
 
 create table deardaily_private.device_journal_migration_items (
@@ -130,6 +132,24 @@ create trigger record_device_journal_signup
   after insert or update of email_confirmed_at on auth.users
   for each row execute function deardaily_private.record_device_journal_signup();
 
+-- Keep the one-time anti-reassignment receipt without retaining a deleted
+-- account identifier or migration count. Entry mappings and signup intent rows
+-- continue to cascade with auth.users.
+create function deardaily_private.retire_deleted_device_journal_claims()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  update deardaily_private.device_journal_migration_claims
+  set user_id=null, expected_count=null, state='retired', completed_at=null
+  where user_id=old.id;
+  return old;
+end;
+$$;
+revoke all on function deardaily_private.retire_deleted_device_journal_claims() from public,anon,authenticated;
+create trigger retire_deleted_device_journal_claims
+  before delete on auth.users
+  for each row execute function deardaily_private.retire_deleted_device_journal_claims();
+
 -- New entries may intentionally have no mood. Older saved entries retain their
 -- existing mood values, including Calm; no existing row is rewritten.
 alter table public.journal_entries alter column mood drop default;
@@ -183,7 +203,7 @@ begin
   end if;
   select * into claim from deardaily_private.device_journal_migration_claims c
     where c.device_journal_id=p_device_journal_id for update;
-  if not found or claim.user_id<>caller then
+  if not found or claim.user_id is distinct from caller then
     raise exception 'Local journal is reserved for another verified account' using errcode='42501';
   end if;
   if claim.state='eligible' then

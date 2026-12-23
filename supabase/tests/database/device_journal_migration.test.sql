@@ -163,9 +163,19 @@ select throws_ok($$select public.claim_device_journal_migration(
 
 reset role;
 delete from auth.users where id='99000000-0000-4000-8000-000000000102';
+select is((select state from deardaily_private.device_journal_migration_claims
+  where device_journal_id='88000000-0000-4000-8000-000000000001'),'retired',
+  'one-time reservation remains retired after account deletion');
+select ok((select user_id is null and expected_count is null
+  from deardaily_private.device_journal_migration_claims
+  where device_journal_id='88000000-0000-4000-8000-000000000001'),
+  'deletion removes the account identifier and count from the retained receipt');
 select is((select count(*)::int from deardaily_private.device_journal_migration_claims
   where device_journal_id='88000000-0000-4000-8000-000000000001'),1,
-  'one-time reservation remains after account deletion');
+  'one minimal anti-reassignment tombstone remains');
+select is((select count(*)::int from deardaily_private.device_journal_migration_items
+  where device_journal_id='88000000-0000-4000-8000-000000000001'),0,
+  'account deletion removes entry mappings and integrity fingerprints');
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000101","role":"authenticated"}',true);
 select throws_ok($$select public.claim_device_journal_migration(

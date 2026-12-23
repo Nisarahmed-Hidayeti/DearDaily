@@ -125,7 +125,11 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               be unavailable; no server copy can restore content that was never
               uploaded. On a shared device, other people using the same browser
               profile may be able to read local pages. Operational logs may
-              include request, network and error information.
+              include request, network and error information. If an account
+              that reserved a local-journal copy is deleted, a minimal random
+              device receipt remains so a different account cannot claim the
+              same journal; it contains no journal text and the deleted
+              account ID is cleared.
             </p>
             <h2>Your choices and deletion</h2>
             <p>
