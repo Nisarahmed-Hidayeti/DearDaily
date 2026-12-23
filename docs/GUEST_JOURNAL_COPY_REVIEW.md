@@ -44,8 +44,9 @@ make a second copy of journal bodies for the transfer.
 The database manifest contains no journal content. Private rows remain protected
 by existing ownership policies. Copy RPCs are granted only to authenticated
 users, run with a pinned empty search path, and expose generic failures. Public
-story rows are outside the copy path. Account deletion does not release a source
-claim for reassignment.
+story rows are outside the copy path. Account deletion erases the source entry
+IDs and revision fingerprints while retaining only the anonymous source claim
+needed to prevent reassignment.
 
 This is a first-account copy, not ongoing guest-to-cloud synchronization. Later
 guest edits stay in the browser. Existing guest media and voice notes cannot be
@@ -93,7 +94,8 @@ Blocked or not verified locally:
 - Hosted Auth, production database, user data, live account flows, and media
   transfer: not accessed or tested.
 
-The GitHub draft PR is the next place to run the repository's Docker-backed
-database tests, full browser matrix, release checks, and security workflows.
+GitHub Actions on the draft PR must run the repository's Docker-backed database
+tests, full browser matrix, release checks, and security workflows before this
+candidate is considered validated.
 No production migration, auth setting, merge, deployment, tag, or release is
 part of this candidate.

@@ -200,5 +200,14 @@ select throws_ok($$select public.begin_guest_journal_copy(
 select ok(not has_function_privilege('anon',
   'public.copy_guest_journal_entry(uuid,text,text)','execute'),
   'anonymous role cannot execute copy entry function');
+
+reset role;
+delete from auth.users where id = 'a5000000-0000-4000-8000-000000000001';
+select is((select count(*)::int from deardaily_private.guest_journal_copy_items
+  where source_id = 'a6000000-0000-4000-8000-000000000001'),0,
+  'account deletion removes the private entry ID and revision manifest');
+select ok(exists(select 1 from deardaily_private.guest_journal_claims
+  where source_id = 'a6000000-0000-4000-8000-000000000001' and user_id is null),
+  'account deletion retains only the anonymous source claim to prevent reassignment');
 select * from finish();
 rollback;

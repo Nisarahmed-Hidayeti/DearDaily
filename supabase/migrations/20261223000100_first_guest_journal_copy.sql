@@ -399,6 +399,21 @@ create trigger note_deleted_guest_copy_entry
 after delete on public.journal_entries
 for each row execute function deardaily_private.note_deleted_guest_copy_entry();
 
+-- Keep only the source claim after account deletion. Entry IDs and revision
+-- fingerprints are no longer needed once the private cloud account is removed.
+create function deardaily_private.purge_guest_journal_copy_manifest_on_account_delete()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  delete from deardaily_private.guest_journal_copies c where c.user_id = old.id;
+  return old;
+end;
+$$;
+revoke all on function deardaily_private.purge_guest_journal_copy_manifest_on_account_delete()
+  from public, anon, authenticated;
+create trigger purge_guest_journal_copy_manifest_on_account_delete
+before delete on auth.users
+for each row execute function deardaily_private.purge_guest_journal_copy_manifest_on_account_delete();
+
 revoke all on function public.finish_guest_journal_signup_without_copy(uuid) from public, anon;
 revoke all on function public.bind_guest_journal_signup(uuid,text) from public, anon;
 revoke all on function public.begin_guest_journal_copy(uuid,jsonb) from public, anon;
