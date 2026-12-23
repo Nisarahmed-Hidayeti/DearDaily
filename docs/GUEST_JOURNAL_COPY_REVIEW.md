@@ -1,8 +1,9 @@
 # DearDaily guest journal and private-first review
 
-Status: candidate implementation on `codex/simplicity-private-first`. This report
-describes repository code and synthetic local checks only. It does not certify
-the hosted database or production behavior.
+Status: candidate implementation on `codex/simplicity-private-first`. GitHub CI
+passed against the isolated synthetic database and browser fixtures on commit
+`c29e8938c9c6c1fe975397e043a176e66f594fc3`. This does not certify the hosted
+database or production behavior.
 
 ## Intended user behavior
 
@@ -78,11 +79,24 @@ Passed locally:
 - `npm run seo:check` (7 pages and 12 sitemap URLs)
 - `git diff --check`
 - Targeted guest-copy, auth, music-publication, and photo-consent UI tests
-- Full frontend suite: 513 passed; the one remaining release-boundary test
-  failed because the sandbox denied its nested Git process (`spawnSync git
-  EPERM`).
+- `git diff --check`
 
-Blocked or not verified locally:
+Passed in GitHub Actions on `c29e8938c9c6c1fe975397e043a176e66f594fc3`:
+
+- Dependency review and CodeQL
+- `npm ci`, frozen Deno voice-gateway check, and `npm audit --audit-level=high`
+- Typecheck, lint, all 104 frontend test files, production build, release-page,
+  SEO, PWA, service-worker and Netlify-header checks
+- Route/readiness matrix: 242 records, zero failures
+- Offline/recovery browser tests in Chromium, Firefox and WebKit
+- Isolated Supabase migration reset and account-backed comments checks
+- Database suite: 28 pgTAP files and 753 tests, all passed; the guest-copy
+  test verifies source isolation, account confirmation, retries, exact private
+  fields, deletion behavior and account-deletion manifest cleanup
+- Synthetic private-entry, public-voice lifecycle and profile-image permission
+  checks
+
+Blocked or not verified in this local sandbox:
 
 - Supabase/pgTAP migration tests: no usable local Docker daemon. The Supabase
   CLI also attempted to write its telemetry file under the read-only home
@@ -92,10 +106,9 @@ Blocked or not verified locally:
 - `npm audit`: the npm advisory endpoint could not resolve from this network
   (`EAI_AGAIN registry.npmjs.org`).
 - Hosted Auth, production database, user data, live account flows, and media
-  transfer: not accessed or tested.
+  transfer: not accessed or tested. The Netlify preview has no Auth service
+  configured, so its sign-in controls are disabled; no live signup was tried.
 
-GitHub Actions on the draft PR must run the repository's Docker-backed database
-tests, full browser matrix, release checks, and security workflows before this
-candidate is considered validated.
-No production migration, auth setting, merge, deployment, tag, or release is
-part of this candidate.
+The draft PR's Netlify preview deployed successfully. It is a preview only.
+No production migration, Auth setting, merge, production deployment, tag, or
+release is part of this candidate.
