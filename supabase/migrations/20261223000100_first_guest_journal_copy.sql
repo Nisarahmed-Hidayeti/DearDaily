@@ -223,7 +223,7 @@ begin
     insert into deardaily_private.guest_journal_copy_items(
       source_id, source_entry_id, target_entry_id, source_revision
     ) values (source_journal_id, source_value, gen_random_uuid(), revision_value)
-      on conflict (source_id, source_entry_id) do nothing;
+      on conflict on constraint guest_journal_copy_items_pkey do nothing;
   end loop;
 
   select count(*) into item_count from deardaily_private.guest_journal_copy_items i
