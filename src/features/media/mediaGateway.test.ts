@@ -87,4 +87,38 @@ describe('media gateway public/private boundary', () => {
     expect(database).not.toHaveBeenCalled()
     expect(userClient).toHaveBeenCalledTimes(1)
   })
+  it('blocks private photo operations before service access when step-up is required', async () => {
+    const from = vi.fn(),
+      serviceRpc = vi.fn(),
+      userRpc = vi.fn(async () => ({ data: false, error: null }))
+    const handler = createMediaHandler(
+      { from, rpc: serviceRpc } as unknown as SupabaseClient,
+      () =>
+        ({
+          rpc: userRpc,
+          auth: {
+            getUser: async () => ({
+              data: { user: { id: '82000000-0000-4000-8000-000000000001' } },
+              error: null,
+            }),
+          },
+        }) as unknown as SupabaseClient,
+      ['http://localhost:5173'],
+    )
+    const response = await handler(
+      new Request('http://local/functions/v1/media-gateway', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer valid',
+          Origin: 'http://localhost:5173',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ action: 'read', id: a }),
+      }),
+    )
+    expect(response.status).toBe(403)
+    expect(userRpc).toHaveBeenCalledWith('deardaily_mfa_gate_satisfied')
+    expect(from).not.toHaveBeenCalled()
+    expect(serviceRpc).not.toHaveBeenCalled()
+  })
 })

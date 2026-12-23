@@ -70,7 +70,7 @@ select throws_ok($$select public.submit_story_report('50000000-0000-0000-0000-00
 select throws_ok($$select public.submit_story_report('50000000-0000-0000-0000-000000000002','other',repeat('x',1001))$$,'23514',null,'report explanation bounded');
 select lives_ok($$select public.submit_story_report(('50000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid,'spam','Synthetic') from generate_series(2,5)n$$,'four more reports accepted');
 select throws_ok($$select public.submit_story_report('50000000-0000-0000-0000-000000000006','spam','Sixth')$$,'54000',null,'server enforces daily limit');
-select set_config('request.jwt.claims','{"sub":"40000000-0000-0000-0000-000000000003","role":"authenticated"}',true);
+select set_config('request.jwt.claims','{"sub":"40000000-0000-0000-0000-000000000003","role":"authenticated","aal":"aal2"}',true);
 select is(jsonb_array_length(public.moderation_queue()),5,'authorized moderator gets queue');
 select ok(not ((public.moderation_queue()->0) ? 'reporter_id'),'queue omits reporter identity');
 select throws_ok($$select public.moderate_report((public.moderation_queue()->0->>'id')::uuid,'invalid','note')$$,'22023',null,'invalid decision rejected');

@@ -1,6 +1,6 @@
 # Production backup and isolated restore
 
-## Latest verified recovery rehearsal — 2026-12-04
+## Latest independently documented recovery rehearsal — 2026-12-04
 
 The owner created encrypted local backups and ran the full restoration rehearsal
 using a network-disabled Supabase PostgreSQL 17.11 stack with its database on
@@ -28,6 +28,26 @@ hashes were not verified. This is an isolated recovery rehearsal, not a producti
 restore. The project has no managed backup retention on its verified Free plan.
 Keep an owner-controlled second encrypted copy outside this laptop before relying
 on these archives as disaster recovery.
+
+## Owner-reported December 20 recovery and current evidence
+
+The owner reported that the December 20 encrypted database and media archives
+were restored in isolation, with `CROSS_ARCHIVE_RESTORE=PASS`,
+`SNAPSHOT_OBJECT_SET=MATCH`, database/Auth restoration passing, and all 29 media
+objects across four buckets matching their SHA-256 checksums. This result was
+reported by the owner; it was not independently repeated as part of this
+repository security run.
+
+On December 22, read-only checks confirmed that the matching December 20
+database and media archives and both checksum files are present in the local
+backup directory and the owner's private Google Drive folder. Google Drive
+reported the files as not shared and retained the older December 15 and December
+4 backup pairs. The local archives are owner-readable only, identified as
+AES-256 encrypted OpenPGP data, and both local `sha256sum -c` checks passed. The
+Drive checksum file contents exactly match the local checksum files, and Drive
+archive sizes match the local archives. The encrypted Drive archive bytes were
+not downloaded and rehashed in this review, so the remote object digests were
+not independently recomputed. No backup was modified.
 
 ## Repeat the backup safely
 
@@ -63,8 +83,9 @@ guide](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-key
 - The two verified snapshots are not transactionally coordinated. A future
   recovery point should minimize the interval and compare the database object set
   with Storage again before it is treated as a recovery point.
-- No scheduled backup, off-device retention, or recurring restore drill has been
-  established. Do not claim those protections are active.
+- A private off-device copy is present in Google Drive, but no scheduled backup,
+  documented retention policy, or recurring restore drill has been established.
+  Do not claim those protections are active.
 - On December 5 the production migration ledger was reconciled and independently
   verified at 30 tracked migrations. Review the live ledger and migration diff
   before any further migration. Never reset production.

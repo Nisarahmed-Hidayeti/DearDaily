@@ -88,6 +88,9 @@ self.addEventListener('activate', (event) => {
               .map((name) => caches.delete(name)),
           )
       }
+      // Registration and activation can finish after a page is already open.
+      // Claim it now so its first offline navigation is handled consistently.
+      await self.clients.claim()
     })(),
   )
 })

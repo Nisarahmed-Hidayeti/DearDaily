@@ -1,12 +1,15 @@
 /* global process, console, window, document, requestAnimationFrame, Buffer, URL, setTimeout, clearTimeout, fetch, navigator, indexedDB, caches, localStorage, TextDecoder, Response, Event, MessageChannel, IDBObjectStore, DOMException */
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
 import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, firefox, webkit } from 'playwright'
+
+import { securityPreview } from './security-preview.mjs'
+import { assertDocumentPolicy, browserPolicy } from './browser-policy.mjs'
 
 const engine = process.env.DEARDAILY_TEST_BROWSER ?? 'chromium'
 const browserType = { chromium, firefox, webkit }[engine]
@@ -33,6 +36,17 @@ async function freePort() {
 const previewPort = await freePort()
 const origin = `http://127.0.0.1:${previewPort}`
 const backendOrigin = 'http://127.0.0.1:54321'
+async function enforceCsp(context) {
+  await context.addInitScript(() => {
+    window.__dearDailyCspEvents = []
+    window.addEventListener('securitypolicyviolation', (event) => {
+      window.__dearDailyCspEvents.push(event.violatedDirective)
+    })
+  })
+}
+async function setOffline(context, offline) {
+  await context.setOffline(offline)
+}
 const account = 'aa000000-0000-4000-8000-000000000001'
 const entryId = 'bb000000-0000-4000-8000-000000000001'
 const photoId = 'cc000000-0000-4000-8000-000000000001'
@@ -53,9 +67,14 @@ const photo = Buffer.from(
 const email = 'offline-fixture@example.test'
 const password = 'synthetic-password-only'
 const passphrase = 'synthetic trail aubergine window'
-const token = 'synthetic-fixture-access-token'
+// Supabase's MFA assurance helper decodes the access token to determine AAL.
+// Use a minimal synthetic AAL1 JWT so this no-MFA fixture exercises the real
+// account assurance gate instead of failing on a non-JWT placeholder token.
+const token =
+  'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhYWwiOiJhYWwxIiwiYW1yIjpbXX0.c3ludGhldGljLWZpeHR1cmUtc2lnbmF0dXJl'
 const otherEmail = 'other-fixture@example.test'
-const otherToken = 'other-fixture-access-token'
+const otherToken =
+  'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhYWwiOiJhYWwxIiwiYW1yIjpbXX0.b3RoZXItc3ludGhldGljLXNpZ25hdHVyZQ'
 const otherAccount = 'aa000000-0000-4000-8000-000000000002'
 const user = (id = account, address = email) => ({
   id,
@@ -224,7 +243,7 @@ const backend = createServer(async (request, response) => {
       json?.id,
     )
   ) {
-    return send(200, { url: `${backendOrigin}/synthetic-private-photo` })
+    return send(200, { url: `${origin}/synthetic-private-photo` })
   }
   if (!identity)
     return send(401, { message: 'Synthetic fixture authorization required' })
@@ -365,6 +384,7 @@ async function testJournalTitleResize() {
         viewport: { width: widths[0], height: 900 },
         reducedMotion: 'reduce',
       })
+      await enforceCsp(context)
       const page = await context.newPage()
       const failures = []
       page.on('pageerror', (error) => failures.push(`pageerror: ${error.message}`))
@@ -381,15 +401,16 @@ async function testJournalTitleResize() {
       })
       await page.route('**/*', (route) => {
         const requestOrigin = new URL(route.request().url()).origin
-        return requestOrigin === origin || requestOrigin === backendOrigin
-          ? route.continue()
-          : route.abort('blockedbyclient')
+        if (requestOrigin !== origin && requestOrigin !== backendOrigin)
+          return route.abort('blockedbyclient')
+        return route.fallback()
       })
       try {
-        await page.goto(
+        const documentResponse = await page.goto(
           `${origin}/app/write?title-resize=${engine}-${open}`,
           { waitUntil: 'domcontentloaded' },
         )
+        assertDocumentPolicy(documentResponse)
         const title = page.getByLabel('Entry title', { exact: true })
         const body = page.getByRole('textbox', {
           name: 'Journal body',
@@ -474,7 +495,8 @@ async function testJournalTitleResize() {
 }
 
 async function signIn(page, address) {
-  await page.goto(origin + '/auth/sign-in?next=/app/settings')
+  const response = await page.goto(origin + '/auth/sign-in?next=/app/settings')
+  assertDocumentPolicy(response)
   await page.getByLabel('Email address').fill(address)
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
@@ -492,7 +514,19 @@ async function signIn(page, address) {
       return false
     }
   }, address)
-  await page.getByRole('heading', { name: 'Make yourself at home.' }).waitFor()
+  try {
+    await page
+      .getByRole('heading', { name: 'Make yourself at home.' })
+      .waitFor()
+  } catch (error) {
+    console.error(
+      'Post-sign-in account gate diagnostic:',
+      await page.locator('body').innerText().then((text) => text.slice(-1200)),
+      'synthetic auth requests:',
+      backendRequests.filter((request) => request.includes('/auth/v1/')),
+    )
+    throw error
+  }
 }
 
 async function openSettings(page) {
@@ -615,6 +649,7 @@ async function testOfflineUpdate() {
   const updateBrowser = await browserType.launch(browserLaunchOptions())
   try {
     const context = await updateBrowser.newContext()
+    await enforceCsp(context)
     const page = await context.newPage()
     const browserDiagnostics = []
     page.on('pageerror', (error) => browserDiagnostics.push(error.message))
@@ -651,7 +686,7 @@ async function testOfflineUpdate() {
     await page.getByRole('link', { name: 'Open offline journal' }).click()
     await page.getByRole('link', { name: 'Write a page' }).click()
     await page.getByLabel('Entry title').waitFor()
-    await context.setOffline(true)
+    await setOffline(context, true)
     await page.getByLabel('Entry title').fill('App update recovery fixture')
     await page
       .getByRole('textbox', { name: 'Journal body' })
@@ -663,7 +698,7 @@ async function testOfflineUpdate() {
     assert.equal(rows.has(id), false)
 
     rejectJournalWrites = true
-    await context.setOffline(false)
+    await setOffline(context, false)
     await page
       .getByRole('alert')
       .getByText(/Cloud synchronization is paused/)
@@ -734,7 +769,7 @@ async function testOfflineUpdate() {
         }),
     )
     assert.equal(activeRelease, updatedVersion)
-    await context.setOffline(true)
+    await setOffline(context, true)
     rejectJournalWrites = false
     await page.goto(origin + '/')
     await page.getByLabel('Offline passphrase').fill(passphrase)
@@ -778,8 +813,38 @@ async function testCoverUpload(mobile) {
       hasTouch: mobile,
       ...(engine === 'firefox' ? {} : { isMobile: mobile }),
     })
+    await enforceCsp(context)
     const page = await context.newPage()
-    await signIn(page, email)
+    const failedRequests = []
+    page.on('requestfailed', (request) => {
+      failedRequests.push({
+        method: request.method(),
+        path: new URL(request.url()).pathname,
+        error: request.failure()?.errorText ?? '',
+      })
+    })
+    try {
+      await signIn(page, email)
+    } catch (error) {
+      const diagnostic = await page.evaluate(() => ({
+        csp: window.__dearDailyCspEvents ?? [],
+        authTokenPresent: Object.keys(localStorage).some((key) =>
+          key.endsWith('-auth-token'),
+        ),
+        path: window.location.pathname,
+      }))
+      throw new Error(
+        `Synthetic cover sign-in failed: ${JSON.stringify({
+          diagnostic,
+          failedRequests,
+          backendRequests: backendRequests.map((request) => {
+            const [method, path] = request.split(' ')
+            return { method, path: new URL(path, backendOrigin).pathname }
+          }),
+        })}`,
+        { cause: error },
+      )
+    }
     await page.goto(origin + '/app/write/' + coverFixtureEntryId)
     const writing = page.getByRole('textbox', { name: 'Journal body' })
     await writing.waitFor()
@@ -947,6 +1012,11 @@ async function testCoverUpload(mobile) {
       await page.getByRole('slider', { name: 'Cover position' }).inputValue(),
       '100',
     )
+    assert.deepEqual(
+      await page.evaluate(() => window.__dearDailyCspEvents),
+      [],
+      'Cover upload and editing run without enforced CSP violations',
+    )
     console.log(
       'PASS cover upload ' +
         engine +
@@ -968,6 +1038,7 @@ async function testGuestDraftRecovery() {
       ...browserLaunchOptions(),
       acceptDownloads: true,
     })
+    await enforceCsp(guestBrowser)
     const first = guestBrowser.pages()[0] ?? (await guestBrowser.newPage())
     await first.goto(origin + '/app/write')
     const firstBody = first.getByLabel('Journal body')
@@ -1182,7 +1253,7 @@ const build = spawnSync('npm', ['run', 'build'], {
     VITE_ENABLE_RICH_EDITOR: 'true',
     VITE_ENABLE_MEDIA: 'true',
     VITE_ALLOW_SIGNUP: 'false',
-    VITE_SUPABASE_URL: backendOrigin,
+    VITE_SUPABASE_URL: origin,
     VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_syntheticfixturekey',
     VITE_TURNSTILE_SITE_KEY: '',
   },
@@ -1201,26 +1272,12 @@ try {
     backend.once('error', reject)
     backend.listen(54321, '127.0.0.1', resolve)
   })
-  preview = spawn(
-    'node',
-    [
-      'node_modules/vite/bin/vite.js',
-      'preview',
-      '--host',
-      '127.0.0.1',
-      '--port',
-      String(previewPort),
-      '--strictPort',
-    ],
-    { stdio: 'inherit' },
-  )
-  await eventually(
-    async () =>
-      fetch(origin)
-        .then((res) => res.ok)
-        .catch(() => false),
-    'Fixture preview never started',
-  )
+  preview = await securityPreview(previewPort, browserPolicy, {
+    '/auth/v1': { target: backendOrigin },
+    '/rest/v1': { target: backendOrigin },
+    '/functions/v1': { target: backendOrigin },
+    '/synthetic-private-photo': { target: backendOrigin },
+  })
 
   await testJournalTitleResize()
   await testCoverUpload(true)
@@ -1231,6 +1288,7 @@ try {
     listProfile,
     browserLaunchOptions(),
   )
+  await enforceCsp(browser)
   try {
     await testGuestListConversions(browser)
   } finally {
@@ -1243,6 +1301,7 @@ try {
     profile,
     browserLaunchOptions(),
   )
+  await enforceCsp(browser)
   const first = browser.pages()[0] ?? (await browser.newPage())
   await first.addInitScript(() => {
     if (!navigator.storage)
@@ -1261,6 +1320,7 @@ try {
   })
   await signIn(first, email)
   await first.evaluate(() => navigator.serviceWorker.ready)
+  await first.waitForFunction(() => navigator.serviceWorker.controller !== null)
   try {
     await startOfflineSetup(first)
     await first
@@ -1294,7 +1354,7 @@ try {
       }),
     )
   })
-  await browser.setOffline(true)
+  await setOffline(browser, true)
   await first.goto(origin + '/')
   assert.equal(
     await first.evaluate(() =>
@@ -1409,7 +1469,8 @@ try {
     profile,
     browserLaunchOptions(),
   )
-  await browser.setOffline(true)
+  await enforceCsp(browser)
+  await setOffline(browser, true)
   const second = browser.pages()[0] ?? (await browser.newPage())
   await second.goto(createdUrl)
   await second
@@ -1446,7 +1507,7 @@ try {
     version: 2,
   })
   dropNextResponse = true
-  await browser.setOffline(false)
+  await setOffline(browser, false)
   await second.bringToFront()
   await second.evaluate(() => window.dispatchEvent(new Event('focus')))
   const signInLink = second.getByRole('link', {
@@ -1517,7 +1578,7 @@ try {
   )
   assert.equal(rows.size, 2)
 
-  await browser.setOffline(true)
+  await setOffline(browser, true)
   const otherTab = await browser.newPage()
   // Exercise the IndexedDB fallback even when cross-tab notifications are unavailable.
   await otherTab.addInitScript(() => {
@@ -1544,7 +1605,7 @@ try {
   assert.equal(await otherBody.innerText(), 'Second tab durable recovery')
   assert.equal(await reopened.innerText(), 'First tab durable edit')
   await otherTab.close()
-  await browser.setOffline(false)
+  await setOffline(browser, false)
   await signIn(second, otherEmail)
   assert.equal(
     await second
@@ -1993,6 +2054,7 @@ try {
   await second.getByRole('link', { name: 'Open offline journal' }).waitFor()
 
   const signOutContext = await browser.browser().newContext()
+  await enforceCsp(signOutContext)
   try {
     const signOutPage = await signOutContext.newPage()
     await signIn(signOutPage, email)
@@ -2010,9 +2072,19 @@ try {
       .getByRole('alert')
       .getByText(/Pending writing must sync or be resolved/)
       .waitFor()
+    const retainedSession = await signOutPage.evaluate(() => {
+      const key = Object.keys(localStorage).find((item) =>
+        item.endsWith('-auth-token'),
+      )
+      try {
+        return JSON.parse(localStorage.getItem(key ?? '') ?? '{}').user?.email
+      } catch {
+        return undefined
+      }
+    })
     assert.equal(
-      await signOutPage.getByRole('button', { name: 'Sign out' }).count(),
-      1,
+      retainedSession,
+      email,
       'Sign-out must leave the authenticated session intact while the vault exists',
     )
     const retained = await signOutPage.evaluate(
@@ -2041,6 +2113,18 @@ try {
       .getByRole('alert')
       .getByRole('link', { name: 'Offline settings' })
       .click()
+    try {
+      await signOutPage
+        .getByRole('button', { name: 'Remove offline data' })
+        .waitFor({ timeout: 5000 })
+    } catch (error) {
+      console.error(
+        'Offline settings after denied sign-out diagnostic:',
+        signOutPage.url(),
+        await signOutPage.locator('body').innerText().then((text) => text.slice(-1500)),
+      )
+      throw error
+    }
     signOutPage.once('dialog', (dialog) => dialog.accept())
     await signOutPage
       .getByRole('button', { name: 'Remove offline data' })
@@ -2065,6 +2149,7 @@ try {
   }
 
   const migrationContext = await browser.browser().newContext()
+  await enforceCsp(migrationContext)
   try {
     const migrationPage = await migrationContext.newPage()
     await migrationPage.route('**/assets/**', (route) => route.abort())
@@ -2151,7 +2236,7 @@ try {
 } finally {
   await browser?.close()
   if (originalWorker) await writeFile('dist/sw.js', originalWorker)
-  preview?.kill()
+  await preview?.close()
   backend.close()
   await rm(profile, { recursive: true, force: true })
 }

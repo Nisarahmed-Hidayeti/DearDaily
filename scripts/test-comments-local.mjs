@@ -90,6 +90,7 @@ async function enrollAndVerifyTotp(account, label) {
   const assurance = await account.client.auth.mfa.getAuthenticatorAssuranceLevel()
   assert.ifError(assurance.error)
   check(assurance.data.currentLevel === 'aal2' && assurance.data.nextLevel === 'aal2', `${label} completes a real local TOTP step-up to AAL2`)
+  account.totpSecret = enrolled.data.totp.secret
   return enrolled.data.id
 }
 
@@ -200,6 +201,17 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
       await page.getByRole('button', { name: 'Sign in', exact: true }).click()
       await page.waitForURL((url) => url.pathname === storyPath)
       await page.getByRole('heading', { name: story.title, exact: true }).waitFor()
+      if (account.totpSecret) {
+        await page.getByRole('heading', { name: 'Verify your sign-in', exact: true }).waitFor()
+        check(
+          await page.getByText('Comments on this story', { exact: true }).count() === 0,
+          `${label} cannot open private comment controls at AAL1`,
+        )
+        await page.getByLabel('Authenticator code', { exact: true }).fill(currentTotpCode(account.totpSecret))
+        await page.getByRole('button', { name: 'Verify and continue', exact: true }).click()
+        await page.getByText('Comments on this story', { exact: true }).waitFor()
+        check(true, `${label} completes the browser MFA step-up before opening comments`)
+      }
       check(pageErrors.length === 0, `${label} signed in through the UI without browser errors`)
       return { context, page, pageErrors }
     }

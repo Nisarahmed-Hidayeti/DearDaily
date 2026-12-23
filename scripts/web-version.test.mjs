@@ -155,6 +155,9 @@ describe('DearDaily web release boundary', () => {
     const first = join(root, 'first')
     const second = join(root, 'second')
     const git = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: 'ignore' })
+    // The fixture has no stdin. Only request a pipe for Git's output.
+    const gitOutput = (cwd, ...args) =>
+      execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
     const setIdentity = (cwd) => {
       git(cwd, 'config', 'user.name', 'Release test')
       git(cwd, 'config', 'user.email', 'release-test@example.test')
@@ -182,13 +185,13 @@ describe('DearDaily web release boundary', () => {
         git(cwd, 'commit', '-m', body)
         git(cwd, 'tag', 'web-v1.1.0', 'HEAD')
       }
-      const targets = [first, second].map((cwd) => execFileSync('git', ['rev-parse', 'refs/tags/web-v1.1.0'], { cwd, encoding: 'utf8' }).trim())
+      const targets = [first, second].map((cwd) => gitOutput(cwd, 'rev-parse', 'refs/tags/web-v1.1.0'))
       expect(targets[0]).not.toBe(targets[1])
       const results = await Promise.all([push(first), push(second)])
       expect(results.filter((code) => code === 0)).toHaveLength(1)
-      const remoteTag = execFileSync('git', [`--git-dir=${remote}`, 'rev-parse', 'refs/tags/web-v1.1.0'], { encoding: 'utf8' }).trim()
+      const remoteTag = gitOutput(remote, 'rev-parse', 'refs/tags/web-v1.1.0')
       expect(targets).toContain(remoteTag)
-      expect(execFileSync('git', [`--git-dir=${remote}`, 'show-ref', '--tags', '--heads'], { encoding: 'utf8' }).trim().split('\n'))
+      expect(gitOutput(remote, 'show-ref', '--tags', '--heads').split('\n'))
         .toHaveLength(2)
     } finally {
       rmSync(root, { recursive: true, force: true })

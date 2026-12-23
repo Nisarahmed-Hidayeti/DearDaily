@@ -16,6 +16,7 @@ function configuredClient() {
         autoRefreshToken: true,
         detectSessionInUrl: !isAndroidApp,
         storage: isAndroidApp ? nativeAuthStorage : persistentAuthStorage,
+        experimental: { recoveryCodes: true },
       },
     })
   } catch {

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { authConfig, supabase } from '../../lib/supabase/client'
@@ -6,11 +6,25 @@ import { PageHeading } from '../../components/Shared'
 import { useAuth } from './AuthProvider'
 import { useNavigate } from 'react-router-dom'
 import { hostedJournalChecks } from './hostedJournalChecks'
+import BotCheck from './BotCheck'
+import {
+  hostedTestSignInCredentials,
+  hostedTestSignInFailure,
+} from './hostedTestLogin'
+
+const testerLabels = ['A', 'B'] as const
+type TesterLabel = (typeof testerLabels)[number]
 
 export default function JournalSecurityCheck() {
   const clients = useRef<Record<string, SupabaseClient>>({})
   const ids = useRef<Record<string, string>>({})
   const [receipts, setReceipts] = useState<Record<string, string>>({})
+  const [captchaTokens, setCaptchaTokens] = useState<
+    Record<TesterLabel, string>
+  >({ A: '', B: '' })
+  const [captchaChallenges, setCaptchaChallenges] = useState<
+    Record<TesterLabel, number>
+  >({ A: 0, B: 0 })
   const [distinct, setDistinct] = useState(false)
   const [busy, setBusy] = useState(false),
     [passed, setPassed] = useState(false)
@@ -19,17 +33,31 @@ export default function JournalSecurityCheck() {
   )
   const { beginSignIn } = useAuth()
   const navigate = useNavigate()
+  const captchaTokenHandlers = useMemo(
+    () => ({
+      A: (token: string) =>
+        setCaptchaTokens((current) => ({ ...current, A: token })),
+      B: (token: string) =>
+        setCaptchaTokens((current) => ({ ...current, B: token })),
+    }),
+    [],
+  )
   async function login(
     event: React.SubmitEvent<HTMLFormElement>,
-    label: string,
+    label: TesterLabel,
   ) {
     event.preventDefault()
     if (!authConfig || busy) return
     const form = event.currentTarget,
       email = form.elements.namedItem('email') as HTMLInputElement,
       password = form.elements.namedItem('password') as HTMLInputElement
+    if (authConfig.captchaSiteKey && !captchaTokens[label]) {
+      setMessage(`Complete the CAPTCHA for User ${label} before signing in.`)
+      return
+    }
     const client = createClient(authConfig.url, authConfig.key, {
       auth: {
+        storageKey: `deardaily-dev-journal-check-${label}`,
         persistSession: false,
         autoRefreshToken: false,
         detectSessionInUrl: false,
@@ -37,12 +65,22 @@ export default function JournalSecurityCheck() {
     })
     setBusy(true)
     try {
-      const result = await client.auth.signInWithPassword({
-        email: email.value.trim(),
-        password: password.value,
-      })
+      const result = await client.auth.signInWithPassword(
+        hostedTestSignInCredentials(
+          email.value.trim(),
+          password.value,
+          captchaTokens[label],
+        ),
+      )
       password.value = ''
-      if (result.error || !result.data.user) throw Error()
+      if (result.error) {
+        setMessage(
+          `User ${label}: ${hostedTestSignInFailure(result.error.code)}`,
+        )
+        await client.auth.signOut({ scope: 'local' })
+        return
+      }
+      if (!result.data.user) throw Error()
       const verified = await client.auth.getUser()
       if (
         verified.error ||
@@ -68,9 +106,14 @@ export default function JournalSecurityCheck() {
       password.value = ''
       await client.auth.signOut({ scope: 'local' })
       setMessage(
-        'Login failed or duplicate user ID. Use the other tester for the second login.',
+        `User ${label}: verification failed or this is not a distinct account. Check the test account and retry.`,
       )
     } finally {
+      setCaptchaTokens((current) => ({ ...current, [label]: '' }))
+      setCaptchaChallenges((current) => ({
+        ...current,
+        [label]: current[label] + 1,
+      }))
       setBusy(false)
     }
   }
@@ -132,7 +175,7 @@ export default function JournalSecurityCheck() {
         Re-enter each password here only. Passwords are cleared after submission
         and never logged or persisted.
       </p>
-      {['A', 'B'].map((label) => (
+      {testerLabels.map((label) => (
         <form
           className="panel auth-card"
           key={label}
@@ -159,9 +202,20 @@ export default function JournalSecurityCheck() {
               disabled={busy || Boolean(receipts[label])}
             />
           </label>
+          {!receipts[label] && authConfig?.captchaSiteKey && (
+            <BotCheck
+              key={`${label}-${captchaChallenges[label]}`}
+              siteKey={authConfig.captchaSiteKey}
+              onToken={captchaTokenHandlers[label]}
+            />
+          )}
           <button
             className="button"
-            disabled={busy || Boolean(receipts[label])}
+            disabled={
+              busy ||
+              Boolean(receipts[label]) ||
+              Boolean(authConfig?.captchaSiteKey && !captchaTokens[label])
+            }
           >
             {receipts[label] ? 'Login verified' : `Sign in User ${label}`}
           </button>

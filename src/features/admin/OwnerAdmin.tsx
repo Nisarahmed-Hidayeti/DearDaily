@@ -55,7 +55,10 @@ export default function OwnerAdmin() {
         const factors = await client.auth.mfa.listFactors()
         if (factors.error) throw Error()
         if (active) {
-          setFactor(factors.data.totp[0]?.id ?? null)
+          setFactor(
+            factors.data.totp.find((factor) => factor.status === 'verified')
+              ?.id ?? null,
+          )
           setMessage('Verify your authenticator to use owner controls.')
         }
         return

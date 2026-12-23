@@ -71,7 +71,21 @@ function clientFor(
     return { data: null, error: null }
   })
   return {
-    client: { rpc },
+    client: {
+      rpc,
+      auth: {
+        mfa: {
+          getAuthenticatorAssuranceLevel: vi.fn().mockResolvedValue({
+            data: { currentLevel: 'aal1', nextLevel: 'aal1' },
+            error: null,
+          }),
+          listFactors: vi.fn().mockResolvedValue({
+            data: { totp: [], phone: [], webauthn: [], recovery_code: [] },
+            error: null,
+          }),
+        },
+      },
+    },
     rpc,
     session: account
       ? { user: { id: account.id, is_anonymous: account.is_anonymous } }

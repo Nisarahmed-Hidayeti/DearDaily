@@ -1,30 +1,59 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { authConfig } from '../../lib/supabase/client'
 import { PageHeading } from '../../components/Shared'
+import BotCheck from './BotCheck'
+import {
+  hostedFixturePreflightFailure,
+  hostedTestSignInCredentials,
+  hostedTestSignInFailure,
+} from './hostedTestLogin'
+
+const testerLabels = ['A', 'B'] as const
+type TesterLabel = (typeof testerLabels)[number]
 
 // Development-only, ordinary user clients. Never uses an admin key or persists credentials.
 export default function SecurityCheck() {
   const clients = useRef<Record<string, SupabaseClient>>({})
   const identities = useRef<Record<string, string>>({})
   const [ready, setReady] = useState<string[]>([])
+  const [captchaTokens, setCaptchaTokens] = useState<
+    Record<TesterLabel, string>
+  >({ A: '', B: '' })
+  const [captchaChallenges, setCaptchaChallenges] = useState<
+    Record<TesterLabel, number>
+  >({ A: 0, B: 0 })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(
     'Enter each tester login directly. No passwords or tokens are saved in this report.',
   )
   const [approved, setApproved] = useState(false)
+  const captchaTokenHandlers = useMemo(
+    () => ({
+      A: (token: string) =>
+        setCaptchaTokens((current) => ({ ...current, A: token })),
+      B: (token: string) =>
+        setCaptchaTokens((current) => ({ ...current, B: token })),
+    }),
+    [],
+  )
   async function login(
     event: React.SubmitEvent<HTMLFormElement>,
-    label: string,
+    label: TesterLabel,
   ) {
     event.preventDefault()
     if (!authConfig) return
     const form = event.currentTarget
     const email = form.elements.namedItem('email') as HTMLInputElement
     const password = form.elements.namedItem('password') as HTMLInputElement
+    if (authConfig.captchaSiteKey && !captchaTokens[label]) {
+      setMessage(`Complete the CAPTCHA for User ${label} before signing in.`)
+      return
+    }
     const client = createClient(authConfig.url, authConfig.key, {
       auth: {
+        storageKey: `deardaily-dev-security-check-${label}`,
         persistSession: false,
         autoRefreshToken: false,
         detectSessionInUrl: false,
@@ -32,13 +61,22 @@ export default function SecurityCheck() {
     })
     setBusy(true)
     try {
-      const result = await client.auth.signInWithPassword({
-        email: email.value.trim(),
-        password: password.value,
-      })
+      const result = await client.auth.signInWithPassword(
+        hostedTestSignInCredentials(
+          email.value.trim(),
+          password.value,
+          captchaTokens[label],
+        ),
+      )
       password.value = ''
-      if (result.error || !result.data.user || !result.data.session)
-        throw Error()
+      if (result.error) {
+        setMessage(
+          `User ${label}: ${hostedTestSignInFailure(result.error.code)}`,
+        )
+        await client.auth.signOut({ scope: 'local' })
+        return
+      }
+      if (!result.data.user || !result.data.session) throw Error()
       if (
         Object.entries(identities.current).some(
           ([key, id]) => key !== label && id === result.data.user.id,
@@ -54,10 +92,16 @@ export default function SecurityCheck() {
       setMessage(`User ${label} login verified.`)
     } catch {
       password.value = ''
+      await client.auth.signOut({ scope: 'local' })
       setMessage(
-        'Login failed or identities are not distinct. Check the account and try again.',
+        `User ${label}: verification failed or this is not a distinct account. Check the test account and retry.`,
       )
     } finally {
+      setCaptchaTokens((current) => ({ ...current, [label]: '' }))
+      setCaptchaChallenges((current) => ({
+        ...current,
+        [label]: current[label] + 1,
+      }))
       setBusy(false)
     }
   }
@@ -74,6 +118,7 @@ export default function SecurityCheck() {
       a = identities.current.A,
       b = identities.current.B
     const created: Array<[SupabaseClient, string, string]> = []
+    let preflightFailure: string | null = null
     const anon = createClient(authConfig!.url, authConfig!.key, {
       auth: {
         persistSession: false,
@@ -82,14 +127,30 @@ export default function SecurityCheck() {
       },
     })
     try {
-      for (const [client, id] of [
-        [A, a],
-        [B, b],
+      for (const [client, id, label] of [
+        [A, a, 'A'],
+        [B, b, 'B'],
       ] as const) {
-        for (const table of ['profiles', 'user_settings']) {
+        for (const table of ['profiles', 'user_settings'] as const) {
           const key = table === 'profiles' ? 'id' : 'user_id'
           const existing = await client.from(table).select(key).eq(key, id)
-          check(!existing.error && existing.data?.length === 0)
+          if (existing.error) {
+            preflightFailure = hostedFixturePreflightFailure(
+              label,
+              table,
+              'query-error',
+            )
+            throw Error()
+          }
+          if (existing.data?.length) {
+            preflightFailure = hostedFixturePreflightFailure(
+              label,
+              table,
+              'existing-row',
+            )
+            throw Error()
+          }
+          checks++
         }
       }
       for (const [client, id, label] of [
@@ -204,7 +265,7 @@ export default function SecurityCheck() {
       )
     } catch {
       setMessage(
-        `FAIL after ${checks} checks. Security gate remains blocked. Existing records were not intentionally overwritten.`,
+        `FAIL after ${checks} checks. ${preflightFailure ?? 'A hosted isolation check failed.'} Security gate remains blocked.`,
       )
     } finally {
       let cleanup = true
@@ -241,7 +302,7 @@ export default function SecurityCheck() {
         No admin key, stored passwords, email delivery or public registration is
         used.
       </p>
-      {['A', 'B'].map((label) => (
+      {testerLabels.map((label) => (
         <form
           className="panel auth-card"
           key={label}
@@ -268,7 +329,21 @@ export default function SecurityCheck() {
               disabled={busy || ready.includes(label)}
             />
           </label>
-          <button className="button" disabled={busy || ready.includes(label)}>
+          {!ready.includes(label) && authConfig?.captchaSiteKey && (
+            <BotCheck
+              key={`${label}-${captchaChallenges[label]}`}
+              siteKey={authConfig.captchaSiteKey}
+              onToken={captchaTokenHandlers[label]}
+            />
+          )}
+          <button
+            className="button"
+            disabled={
+              busy ||
+              ready.includes(label) ||
+              Boolean(authConfig?.captchaSiteKey && !captchaTokens[label])
+            }
+          >
             {ready.includes(label) ? 'Login verified' : `Sign in User ${label}`}
           </button>
         </form>
