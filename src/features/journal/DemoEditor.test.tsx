@@ -27,11 +27,13 @@ describe('device-only writing experience', () => {
     const moodGroup = screen.getByRole('group', {
       name: 'How are you feeling?',
     })
-    expect(
-      within(moodGroup)
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-pressed')),
-    ).toHaveLength(availableMoods.length)
+    expect(within(moodGroup).getByRole('button', { name: 'No mood' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(moodGroup).getAllByRole('button')).toHaveLength(
+      availableMoods.length + 1,
+    )
     expect(
       Array.from(
         (screen.getByLabelText('Journal category') as HTMLSelectElement)

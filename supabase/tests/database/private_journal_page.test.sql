@@ -58,6 +58,9 @@ select diag(pg_temp.measure_page(1000));
 insert into public.journal_entries(id,title,body,entry_date,status)
 select gen_random_uuid(), lpad(n::text,5,'0'), repeat('synthetic ', 40), current_date - n, 'draft'
 from generate_series(1001,10000) as n;
+-- The migration makes mood optional and removes the historical Calm default;
+-- this filtering assertion needs an explicitly categorized fixture.
+update public.journal_entries set mood='Calm' where title='10000';
 select is(jsonb_array_length(public.private_journal_page('',null,null,'newest',0)),25,'10000 entries returns bounded page');
 select diag(pg_temp.measure_page(10000));
 select is(public.private_journal_page('',null,null,'newest',1)->0->>'title','00025','second page skips only displayed rows');

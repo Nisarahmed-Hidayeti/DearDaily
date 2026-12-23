@@ -69,12 +69,12 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
             </p>
             <h2>Public story comments</h2>
             <p>
-              Anyone can read visible comments. When comments are
-              available, the editor preselects “Named or anonymous” for a
-              new public story. Writers can require a visible profile, pause
-              replies or turn comments off before or after publishing.
-              Posting a comment requires a signed-in account. Named comments
-              use the public profile shown when you post. Hiding or changing that profile
+              Anyone can read visible comments. When comments are available, the
+              editor preselects “Named or anonymous” for a new public story.
+              Writers can require a visible profile, pause replies or turn
+              comments off before or after publishing. Posting a comment
+              requires a signed-in account. Named comments use the public
+              profile shown when you post. Hiding or changing that profile
               removes the old public attribution. Choosing “Anonymous” hides
               your profile from readers, but the service privately retains the
               account association for abuse controls and your own export. Your
@@ -84,14 +84,14 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               already copied elsewhere.
             </p>
             <p>
-              Optional notifications are in-app only, contain no comment text
-              or commenter identity, and are controlled separately for each
-              story. Reports are private to authorized reviewers. Deleting a
-              comment erases its text and attribution from the live application
-              database; a neutral placeholder may remain when other replies
-              need their parent. Provider backups may retain prior database
-              copies until their retention process removes them. DearDaily has
-              not confirmed a current provider-backup retention period, so no
+              Optional notifications are in-app only, contain no comment text or
+              commenter identity, and are controlled separately for each story.
+              Reports are private to authorized reviewers. Deleting a comment
+              erases its text and attribution from the live application
+              database; a neutral placeholder may remain when other replies need
+              their parent. Provider backups may retain prior database copies
+              until their retention process removes them. DearDaily has not
+              confirmed a current provider-backup retention period, so no
               immediate backup-erasure time is promised.
             </p>
             <h2>Services that help DearDaily work</h2>
@@ -112,8 +112,24 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               limited local recovery copies for interrupted writing. Sign out
               and remove local recovery copies on shared devices. Private cloud
               entries are not deliberately stored as a complete offline browser
-              journal archive. Operational logs may include request, network and
-              error information.
+              journal archive. During first-time email account creation, you may
+              explicitly ask DearDaily to copy the current local journal after
+              that new account is verified. Signing in to an existing account,
+              recovering a password or restoring a session never starts this
+              copy. The original entries remain in the browser and become
+              independent from the account copies; later edits or deletions on
+              either side do not affect the other. Imported entries remain
+              private and are never published by the copy. The copy can resume
+              only for the account that reserved it. If browser data is cleared
+              before completion, unsent writing or the local resume marker may
+              be unavailable; no server copy can restore content that was never
+              uploaded. On a shared device, other people using the same browser
+              profile may be able to read local pages. Operational logs may
+              include request, network and error information. If an account
+              that reserved a local-journal copy is deleted, a minimal random
+              device receipt remains so a different account cannot claim the
+              same journal; it contains no journal text and the deleted
+              account ID is cleared.
             </p>
             <h2>Your choices and deletion</h2>
             <p>
@@ -180,9 +196,9 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               story, and authorized moderators may remove a reported comment.
               These actions have different effects: a hidden or deleted parent
               may remain as a neutral placeholder when visible replies still
-              depend on it. Blocking does not stop someone from reading a
-              public story. In-app notifications are optional and can be muted
-              for each story; no comment emails or push alerts are sent.
+              depend on it. Blocking does not stop someone from reading a public
+              story. In-app notifications are optional and can be muted for each
+              story; no comment emails or push alerts are sent.
             </p>
             <h2>Availability and your choices</h2>
             <p>

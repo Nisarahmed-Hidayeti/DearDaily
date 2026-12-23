@@ -38,7 +38,7 @@ export interface Draft {
   cover_preset?: CoverPreset | null
   title: string
   body: string
-  mood: Mood
+  mood: Mood | null
   tags: string[]
   category: string
   entry_date: string
@@ -85,7 +85,7 @@ export function newDraft(): Draft {
       : {}),
     title: '',
     body: '',
-    mood: 'Calm',
+    mood: null,
     tags: [],
     category: 'Personal',
     entry_date,
@@ -150,10 +150,14 @@ export async function saveEntry(
   id: string,
   draft: Draft,
   version: number | null,
+  options: { preserveEmptyTitle?: boolean } = {},
 ) {
   const savedDraft = {
     ...draft,
-    title: entryTitle(draft.title, draft.entry_date),
+    title:
+      options.preserveEmptyTitle && !draft.title.trim()
+        ? draft.title
+        : entryTitle(draft.title, draft.entry_date),
   }
   if (draft.voice_notes) validateVoiceNotes(draft.voice_notes)
   if (draft.music) validateMusic(draft.music, true)
@@ -255,7 +259,7 @@ export type EntrySummary = Pick<
   | 'writing_document'
   | 'page_icon'
   | 'cover_preset'
-> & { pinned_at?: string | null }
+> & { pinned_at?: string | null; sort_updated_at?: string }
 
 export type RecentJournalEntry = Pick<
   JournalEntry,
@@ -264,7 +268,7 @@ export type RecentJournalEntry = Pick<
 
 export type JournalCursor = Pick<
   EntrySummary,
-  'id' | 'title' | 'entry_date' | 'pinned_at'
+  'id' | 'title' | 'entry_date' | 'pinned_at' | 'sort_updated_at'
 >
 
 export async function readJournalPage(
@@ -278,7 +282,7 @@ export async function readJournalPage(
   },
 ) {
   const { after } = filters
-  const { data, error } = await client.rpc('private_journal_page_after', {
+  const { data, error } = await client.rpc('private_journal_page_after_v2', {
     search_text: filters.search,
     mood_filter: filters.mood,
     date_filter: filters.date,
@@ -287,6 +291,7 @@ export async function readJournalPage(
     after_title: after?.title ?? null,
     after_date: after?.entry_date ?? null,
     after_pin: after?.pinned_at ?? null,
+    after_updated_at: after?.sort_updated_at ?? null,
   })
   if (error || !Array.isArray(data)) throw new Error('Entries unavailable')
   const summaries = data as (Omit<EntrySummary, 'writing_document' | 'tags'> & {
@@ -316,6 +321,7 @@ export async function readJournalPage(
           title: last.title,
           entry_date: last.entry_date,
           pinned_at: last.pinned_at,
+          sort_updated_at: last.sort_updated_at,
         }
       : null
   return { rows, next }
@@ -451,7 +457,7 @@ export function exportMarkdown(draft: Draft, publicOnly = false) {
     `# ${entryTitle(draft.title, draft.entry_date)}\n\n${draft.body}\n` +
     (publicOnly
       ? ''
-      : `\n---\nDate: ${draft.entry_date}\nMood: ${draft.mood}\nCategory: ${draft.category}\nTags: ${draft.tags.join(', ')}\n`)
+      : `\n---\nDate: ${draft.entry_date}\nMood: ${draft.mood ?? 'Not set'}\nCategory: ${draft.category}\nTags: ${draft.tags.join(', ')}\n`)
   const url = URL.createObjectURL(
     new Blob([text], { type: 'text/markdown;charset=utf-8' }),
   )

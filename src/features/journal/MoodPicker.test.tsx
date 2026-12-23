@@ -10,3 +10,10 @@ it('shows all moods immediately in a uniform scrollable grid', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Grateful' }))
   expect(change).toHaveBeenCalledWith('Grateful')
 })
+
+it('allows a new journal entry to stay without a mood', async () => {
+  const change = vi.fn()
+  render(<MoodPicker preview value="Calm" onChange={change} />)
+  await userEvent.click(screen.getByRole('button', { name: 'No mood' }))
+  expect(change).toHaveBeenCalledWith(null)
+})

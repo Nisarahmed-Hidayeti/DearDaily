@@ -56,7 +56,7 @@ it('keeps cloud publication controls hidden for device-only drafts', async () =>
   expect(screen.queryByRole('menuitem', { name: 'Unpublish' })).toBeNull()
   expect(screen.getByRole('menuitem', { name: 'Edit entry' })).toHaveAttribute(
     'href',
-    '/app/write?deviceDraft=22000000-0000-4000-8000-000000000001',
+    '/app/write/22000000-0000-4000-8000-000000000001',
   )
 })
 

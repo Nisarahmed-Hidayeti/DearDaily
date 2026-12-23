@@ -8,6 +8,7 @@ it('uses the last displayed row as the cursor and keeps the lookahead for the ne
     title: `Entry ${index}`,
     entry_date: '2026-11-30',
     pinned_at: null,
+    sort_updated_at: '2026-11-30T12:00:00.000Z',
   }))
   const rpc = vi
     .fn()
@@ -25,7 +26,10 @@ it('uses the last displayed row as the cursor and keeps the lookahead for the ne
   expect(second.rows.map(({ id }) => id)).toEqual(['entry-24'])
   expect(second.next).toBeNull()
   expect(rpc).toHaveBeenLastCalledWith(
-    'private_journal_page_after',
-    expect.objectContaining({ after_id: 'entry-23' }),
+    'private_journal_page_after_v2',
+    expect.objectContaining({
+      after_id: 'entry-23',
+      after_updated_at: '2026-11-30T12:00:00.000Z',
+    }),
   )
 })
