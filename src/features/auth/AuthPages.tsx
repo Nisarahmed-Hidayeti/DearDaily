@@ -11,6 +11,12 @@ import { authConfig } from '../../lib/supabase/client'
 import { authRedirect, safeNext } from '../../lib/supabase/config'
 import './auth.css'
 import BotCheck from './BotCheck'
+import {
+  guestSignupSnapshot,
+  savePendingGuestSignup,
+  type GuestSignupDecision,
+  type GuestSignupSnapshotResult,
+} from '../journal/guestJournalCopy'
 
 type Mode = 'sign-in' | 'sign-up' | 'forgot-password' | 'reset-password'
 type RecoveryFactor = {
@@ -71,6 +77,13 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const [error, setError] = useState('')
   const [captchaToken, setCaptchaToken] = useState('')
   const [challenge, setChallenge] = useState(0)
+  const [guestSnapshot, setGuestSnapshot] =
+    useState<GuestSignupSnapshotResult>({ kind: 'empty' })
+  const [guestSnapshotReady, setGuestSnapshotReady] = useState(
+    mode !== 'sign-up',
+  )
+  const [signupDecision, setSignupDecision] =
+    useState<GuestSignupDecision>('copy')
   const googleAvailable =
     authConfig?.googleEnabled && (!isAndroidApp || androidAuthEnabled)
   const callback = (recovery = false) =>
@@ -86,6 +99,19 @@ export function AuthPage({ mode }: { mode: Mode }) {
     if (mode === 'reset-password' && !loading)
       window.history.replaceState(null, '', location.pathname)
   }, [mode, loading, location.pathname])
+  useEffect(() => {
+    if (mode !== 'sign-up') return
+    let active = true
+    void guestSignupSnapshot().then((snapshot) => {
+      if (active) {
+        setGuestSnapshot(snapshot)
+        setGuestSnapshotReady(true)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [mode])
   const signupAvailable = authConfig?.allowSignup === true && !!captchaSiteKey
   const signupClosed = mode === 'sign-up' && !signupAvailable
   const resetUnavailable = mode === 'reset-password' && (!session || !recovery)
@@ -121,6 +147,44 @@ export function AuthPage({ mode }: { mode: Mode }) {
           replace: true,
         })
       } else if (mode === 'sign-up') {
+        const freshSnapshot = await guestSignupSnapshot()
+        setGuestSnapshot(freshSnapshot)
+        if (
+          signupDecision === 'copy' &&
+          freshSnapshot.kind !== 'ready' &&
+          freshSnapshot.kind !== 'empty'
+        ) {
+          setError(
+            'Your local journal could not be checked for a safe copy. It is still on this browser. Choose “Keep only on this browser” to create the account without copying.',
+          )
+          return
+        }
+        const approvedSnapshot =
+          freshSnapshot.kind === 'ready'
+            ? freshSnapshot.snapshot
+            : freshSnapshot.kind === 'blocked' &&
+                freshSnapshot.sourceId &&
+                signupDecision === 'keep-local'
+              ? {
+                  sourceId: freshSnapshot.sourceId,
+                  manifest: [],
+                  count: freshSnapshot.count,
+                }
+              : null
+        if (approvedSnapshot) {
+          const queued = savePendingGuestSignup(
+            approvedSnapshot,
+            null,
+            signupDecision,
+            false,
+          )
+          if (signupDecision === 'copy' && !queued) {
+            setError(
+              'This browser cannot save the safe copy request right now. Your local originals are unchanged. Try again when browser storage is available.',
+            )
+            return
+          }
+        }
         beginSignIn()
         const result = await client.auth.signUp({
           email: email.trim(),
@@ -128,14 +192,30 @@ export function AuthPage({ mode }: { mode: Mode }) {
           options: {
             emailRedirectTo: callback(),
             captchaToken,
+            ...(approvedSnapshot
+              ? {
+                  data: {
+                    deardaily_guest_journal: {
+                      source_id: approvedSnapshot.sourceId,
+                      decision: signupDecision,
+                    },
+                  },
+                }
+              : {}),
           },
         })
         if (result.error) throw result.error
+        if (approvedSnapshot && result.data.user?.id)
+          savePendingGuestSignup(
+            approvedSnapshot,
+            result.data.user.id,
+            signupDecision,
+          )
         // Same response for new, duplicate and obfuscated accounts.
         setPassword('')
         setConfirmation('')
         setMessage(
-          'If registration is available for this address, check your inbox to confirm your email. Already registered? Sign in or reset your password.',
+          'If registration is available for this address, check your inbox to confirm your email. A requested private copy starts only after the new account is verified and you return to this browser. Your local originals remain here.',
         )
       } else if (mode === 'forgot-password') {
         const result = await client.auth.resetPasswordForEmail(email.trim(), {
@@ -347,6 +427,73 @@ export function AuthPage({ mode }: { mode: Mode }) {
             <Link to="/terms">beta terms</Link> before creating an account.
           </p>
         )}
+        {mode === 'sign-up' && !guestSnapshotReady && (
+          <p role="status" className="tiny muted">
+            Checking this browser for a local journal…
+          </p>
+        )}
+        {mode === 'sign-up' && guestSnapshot.kind === 'ready' && (
+          <fieldset className="guest-copy-choice">
+            <legend>Keep your journal with you</legend>
+            <p>
+              Copy {guestSnapshot.snapshot.count}{' '}
+              {guestSnapshot.snapshot.count === 1 ? 'entry' : 'entries'} privately
+              to the new account. The originals stay in this browser.
+            </p>
+            <label>
+              <input
+                type="radio"
+                name="guest-journal-choice"
+                value="copy"
+                checked={signupDecision === 'copy'}
+                onChange={() => setSignupDecision('copy')}
+                disabled={disabled}
+              />
+              Copy my journal to the new account
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="guest-journal-choice"
+                value="keep-local"
+                checked={signupDecision === 'keep-local'}
+                onChange={() => setSignupDecision('keep-local')}
+                disabled={disabled}
+              />
+              Keep it only on this browser
+            </label>
+            <small>
+              Anyone who can use this browser profile may be able to read the
+              local originals.
+            </small>
+          </fieldset>
+        )}
+        {mode === 'sign-up' && guestSnapshot.kind === 'blocked' && (
+          <fieldset className="guest-copy-choice">
+            <legend>Local journal stays on this browser</legend>
+            <p>
+              DearDaily found {guestSnapshot.count}{' '}
+              {guestSnapshot.count === 1 ? 'entry' : 'entries'}, but it cannot
+              verify every item for a safe copy. Your originals will not be
+              changed.
+            </p>
+            <label>
+              <input
+                type="radio"
+                name="guest-journal-choice"
+                value="keep-local"
+                checked={signupDecision === 'keep-local'}
+                onChange={() => setSignupDecision('keep-local')}
+                disabled={disabled}
+              />
+              Create account without copying
+            </label>
+            <small>
+              Anyone who can use this browser profile may be able to read the
+              local originals.
+            </small>
+          </fieldset>
+        )}
         {!client && (
           <p role="status" className="auth-notice">
             Account services are not configured yet. You can still explore the
@@ -488,11 +635,24 @@ export function AuthPage({ mode }: { mode: Mode }) {
           )}
           <button
             className="button"
-            disabled={disabled || (needsBotCheck && !captchaToken)}
+            disabled={
+              disabled ||
+              !guestSnapshotReady ||
+              (mode === 'sign-up' &&
+                guestSnapshot.kind === 'blocked' &&
+                signupDecision !== 'keep-local') ||
+              (needsBotCheck && !captchaToken)
+            }
           >
             {busy
               ? 'Please wait…'
-              : {
+              : mode === 'sign-up' && guestSnapshot.kind === 'ready'
+                ? signupDecision === 'copy'
+                  ? `Create account & copy ${guestSnapshot.snapshot.count} ${guestSnapshot.snapshot.count === 1 ? 'entry' : 'entries'}`
+                  : 'Create account without copying'
+                : mode === 'sign-up' && guestSnapshot.kind === 'blocked'
+                  ? 'Create account without copying'
+                  : {
                   'sign-in': 'Sign in',
                   'sign-up': 'Create account',
                   'forgot-password': 'Send recovery link',
@@ -516,6 +676,12 @@ export function AuthPage({ mode }: { mode: Mode }) {
           >
             Continue with Google
           </button>
+        )}
+        {mode === 'sign-up' && guestSnapshot.kind === 'ready' && googleAvailable && (
+          <p className="tiny muted">
+            Google signup keeps this local journal on this browser. Use email
+            signup to copy it into the new account.
+          </p>
         )}
         {(mode === 'sign-in' || mode === 'sign-up') && !googleAvailable && (
           <p id="google-availability" className="tiny muted">

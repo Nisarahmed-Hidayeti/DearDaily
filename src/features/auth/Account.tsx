@@ -173,6 +173,9 @@ export default function Account({
       )}
       {communityEnabled && !embedded && (
         <div className="account-actions">
+          <Link className="button secondary" to="/account/public-profile">
+            Optional public profile
+          </Link>
           <Link className="button secondary" to="/app/published">
             My published stories
           </Link>

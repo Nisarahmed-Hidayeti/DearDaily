@@ -175,6 +175,16 @@ describe('guest draft transfer', () => {
     localStorage.setItem(storageKey, '{"unfinished":')
     expect(getDeviceDraftStorageSnapshot().status).toBe('corrupt')
   })
+  it('keeps an unset mood readable and writable in the local journal', async () => {
+    const draft = { ...newDraft(), mood: null, title: 'No assumed mood' }
+    expect(await saveDeviceDraft(draft, id)).toBe(true)
+    expect(getDeviceDraftStorageSnapshot().status).toBe('valid')
+    expect(getDeviceDraft(id)?.mood).toBeNull()
+    expect(
+      await saveDeviceDraft({ ...draft, body: 'Still editable' }, id),
+    ).toBe(true)
+    expect(getDeviceDraft(id)?.body).toBe('Still editable')
+  })
 
   it('preserves the entire collection when a nested rich document is invalid', async () => {
     const secondId = '22000000-0000-4000-8000-000000000004'

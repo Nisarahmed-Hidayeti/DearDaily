@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
+import { webcrypto } from 'node:crypto'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +11,8 @@ import type {
 import { AuthProvider, AuthStatus, useAuth } from './AuthProvider'
 import { AuthPage, RequireAccount } from './AuthPages'
 import { recoveryStorageKey } from '../journal/recoveryStorage'
+import { newDraft } from '../journal/journalApi'
+import { getDeviceDraftStorageSnapshot, saveDeviceDraft } from '../journal/localDrafts'
 const flags = vi.hoisted(() => ({
   allowSignup: false,
   googleEnabled: false,
@@ -39,6 +42,15 @@ vi.mock('./BotCheck', async () => {
   }
 })
 beforeEach(() => {
+  localStorage.clear()
+  vi.stubGlobal('crypto', webcrypto)
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: {
+      request: (_name: string, _options: unknown, callback: () => unknown) =>
+        Promise.resolve().then(callback),
+    },
+  })
   flags.allowSignup = false
   flags.googleEnabled = false
   flags.captchaSiteKey = null
@@ -498,6 +510,57 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
       flags.allowSignup = false
       flags.captchaSiteKey = null
     }
+  })
+  it('offers a private guest copy during signup and preserves the browser original', async () => {
+    flags.allowSignup = true
+    flags.captchaSiteKey = 'synthetic-site-key'
+    const localId = 'b7000000-0000-4000-8000-000000000001'
+    expect(
+      await saveDeviceDraft(
+        { ...newDraft(), title: 'Local story', body: 'Still local' },
+        localId,
+      ),
+    ).toBe(true)
+    const mock = mockClient()
+    mock.auth.signUp.mockResolvedValue({
+      data: {
+        user: { id: 'new-account-a' },
+        session: null,
+      },
+      error: null,
+    } as never)
+    form('sign-up', mock)
+    await waitFor(() =>
+      expect(
+        screen.getByRole('radio', { name: 'Copy my journal to the new account' }),
+      ).toBeEnabled(),
+    )
+    await userEvent.type(
+      screen.getByLabelText('Email address'),
+      'new@example.test',
+    )
+    await userEvent.type(screen.getByLabelText('Password'), 'new-example-password')
+    await userEvent.type(
+      screen.getByLabelText('Confirm password'),
+      'new-example-password',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Create account & copy 1 entry' }),
+    )
+    await waitFor(() => expect(mock.auth.signUp).toHaveBeenCalled())
+    const options = mock.auth.signUp.mock.calls[0][0].options
+    expect(options.data?.deardaily_guest_journal).toMatchObject({
+      decision: 'copy',
+    })
+    expect(typeof options.data?.deardaily_guest_journal.source_id).toBe('string')
+    expect(getDeviceDraftStorageSnapshot().drafts[0]).toMatchObject({
+      id: localId,
+      title: 'Local story',
+      body: 'Still local',
+    })
+    expect(localStorage.getItem('deardaily.guest-journal-copy.pending.v1')).toContain(
+      'new-account-a',
+    )
   })
   it('restores a session, switches identities and unsubscribes on unmount', async () => {
     const mock = mockClient(sessionA)

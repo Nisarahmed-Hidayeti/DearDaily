@@ -171,6 +171,7 @@ describe('theme preferences', () => {
       screen.getByRole('button', { name: 'Details & share' }),
     )
     await userEvent.type(screen.getByLabelText('Tags'), 'private-tag{enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Add mood' }))
     await userEvent.click(screen.getByRole('button', { name: /Happy/ }))
     await screen.findByText('Saved in this browser only.')
     view.unmount()

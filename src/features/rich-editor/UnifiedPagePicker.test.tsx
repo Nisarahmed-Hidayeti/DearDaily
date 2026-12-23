@@ -28,6 +28,12 @@ it('switches between icons and all cover collections without losing writing', ()
   const last = photographicCovers.at(-1)!
   expect(cat).toHaveAttribute('aria-pressed', 'true')
   fireEvent.click(screen.getByRole('button', { name: 'Cover' }))
+  const gallery = screen.getByRole('region', { name: 'Cover collections' })
+  expect(gallery.querySelectorAll('.cover-gallery button')).toHaveLength(12)
+  fireEvent.click(screen.getByRole('button', { name: 'Browse all covers' }))
+  expect(gallery.querySelectorAll('.cover-gallery button')).toHaveLength(
+    photographicCovers.length,
+  )
   fireEvent.click(screen.getByRole('button', { name: last.name }))
   expect(apply.mock.calls.at(-1)![0].document).toMatchObject({
     content: original.content,

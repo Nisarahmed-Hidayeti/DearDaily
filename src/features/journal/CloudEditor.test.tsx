@@ -70,6 +70,9 @@ describe('real editor presentation', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Details & share' }),
     )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Share & publish' }),
+    )
     expect(screen.getByRole('button', { name: 'Publish story' })).toBeDisabled()
     await userEvent.type(screen.getByLabelText('Entry title'), 'My first page')
     await userEvent.type(screen.getByLabelText('Journal body'), 'Private words')
@@ -91,9 +94,8 @@ describe('real editor presentation', () => {
       'Publish this snapshot with only',
     )
     await userEvent.click(screen.getByRole('button', { name: 'Publish now' }))
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Details & share' }),
-    )
+    await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Share & publish' }))
     await screen.findByRole('button', { name: 'Unpublish story' })
     expect(publishStory).toHaveBeenCalledWith(
       {},
@@ -136,7 +138,7 @@ describe('real editor presentation', () => {
     expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
   })
 
-  it('keeps and identifies the guest copy when transfer cleanup cannot write', async () => {
+  it('keeps local writing untouched when an old transfer link is opened', async () => {
     const id = '33000000-0000-4000-8000-000000000001'
     expect(
       await saveDeviceDraft(
@@ -148,74 +150,17 @@ describe('real editor presentation', () => {
         id,
       ),
     ).toBe(true)
-    const original = localStorage.getItem('deardaily.device-drafts.v1')
-    const setItem = Storage.prototype.setItem
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
-      this: Storage,
-      key: string,
-      value: string,
-    ) {
-      if (key === 'deardaily.device-drafts.v1')
-        throw new DOMException('Synthetic local write failure', 'SecurityError')
-      return setItem.call(this, key, value)
+    editor(`/app/write?deviceDraft=${id}`)
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Your local journal is still here.',
+      }),
+    ).toBeInTheDocument()
+    expect(saveEntry).not.toHaveBeenCalled()
+    expect(getDeviceDraft(id)).toMatchObject({
+      title: 'Synthetic transfer',
+      body: 'Synthetic transfer writing',
     })
-
-    editor(`/app/write?deviceDraft=${id}`)
-    await waitFor(() => {
-      expect(saveEntry).toHaveBeenCalledWith(
-        {},
-        'writer-a',
-        id,
-        expect.objectContaining({ body: 'Synthetic transfer writing' }),
-        null,
-      )
-    }, { timeout: 4000 })
-    expect(
-      await screen.findByText(/The cloud copy is saved\./),
-    ).toBeInTheDocument()
-    expect(localStorage.getItem('deardaily.device-drafts.v1')).toBe(original)
   })
 
-  it('retains a guest draft revised in another tab during cloud transfer', async () => {
-    const id = '33000000-0000-4000-8000-000000000002'
-    const originalDraft = {
-      ...newDraft(),
-      title: 'Transfer snapshot',
-      body: 'Original writing',
-    }
-    expect(await saveDeviceDraft(originalDraft, id)).toBe(true)
-    vi.mocked(saveEntry).mockImplementation(
-      async (_client, user, entryId, draft) => {
-        await saveDeviceDraft(
-          { ...draft, body: 'Newer writing from another tab' },
-          entryId,
-        )
-        return {
-          ...draft,
-          id: entryId,
-          user_id: user,
-          version: 1,
-          created_at: '2026-10-28T12:00:00Z',
-          updated_at: '2026-10-28T12:00:00Z',
-        }
-      },
-    )
-
-    editor(`/app/write?deviceDraft=${id}`)
-    await waitFor(
-      () =>
-        expect(saveEntry).toHaveBeenCalledWith(
-          {},
-          'writer-a',
-          id,
-          expect.objectContaining({ body: 'Original writing' }),
-          null,
-        ),
-      { timeout: 4000 },
-    )
-    expect(
-      await screen.findByText(/guest copy remains in this browser/),
-    ).toBeInTheDocument()
-    expect(getDeviceDraft(id)?.body).toBe('Newer writing from another tab')
-  })
 })

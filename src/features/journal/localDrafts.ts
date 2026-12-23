@@ -13,6 +13,7 @@ function notifyDraftsChanged() {
 export interface DeviceDraft extends Draft {
   id: string
   updated_at: string
+  created_at?: string
   pinnedAt?: string | null
 }
 
@@ -50,7 +51,7 @@ function isDraftRecord(value: unknown): value is DeviceDraft {
     typeof item.title === 'string' &&
     typeof item.body === 'string' &&
     typeof item.entry_date === 'string' &&
-    typeof item.mood === 'string' &&
+    (item.mood === null || typeof item.mood === 'string') &&
     typeof item.category === 'string' &&
     Array.isArray(item.tags) &&
     item.tags.every((tag) => typeof tag === 'string')

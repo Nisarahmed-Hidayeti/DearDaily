@@ -36,6 +36,11 @@ export const allJournalCategories = [
 export const journalCategories: readonly string[] = studioMetadataEnabled
   ? allJournalCategories
   : allJournalCategories.slice(0, 4)
-export const availableMoods = studioMetadataEnabled
-  ? moodOptions
-  : moodOptions.slice(0, 4)
+export const availableMoods = [
+  moodOptions[1],
+  moodOptions[2],
+  moodOptions[4],
+  moodOptions[5],
+  moodOptions[6],
+  moodOptions[7],
+] as const

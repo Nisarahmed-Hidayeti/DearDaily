@@ -11,7 +11,7 @@ type SearchablePage = {
   body: string
   entry_date: string
   tags?: string[]
-  mood?: string
+  mood?: string | null
   pinnedAt?: string | null
 }
 

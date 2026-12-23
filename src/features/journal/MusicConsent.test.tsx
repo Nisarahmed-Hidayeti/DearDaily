@@ -55,6 +55,7 @@ it('exposes music consent in Details & share without publishing automatically', 
     </MemoryRouter>,
   )
   await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Share & publish' }))
   const choice = screen.getByRole('checkbox', { name: 'Include this music' })
   expect(choice).not.toBeChecked()
   await userEvent.click(choice)

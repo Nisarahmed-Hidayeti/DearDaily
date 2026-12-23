@@ -49,6 +49,7 @@ const RegistrationSecurityCheck = import.meta.env.DEV
 const LegalPage = lazy(() => import('./features/legal/LegalPage'))
 import Dashboard from './features/dashboard/Dashboard'
 const Editor = lazy(() => import('./features/journal/Editor'))
+import GuestJournalCopyStatus from './features/journal/GuestJournalCopyStatus'
 const Explore = lazy(() => import('./features/explore/Explore'))
 const StoryDetail = lazy(() =>
   import('./features/explore/Explore').then((module) => ({
@@ -102,6 +103,7 @@ function ThemedRoutes() {
           Skip to content
         </a>
         <AuthStatus />
+        <GuestJournalCopyStatus />
         <Suspense fallback={<LoadingState>Opening your space…</LoadingState>}>
           <Routes>
             <Route path="/privacy" element={<LegalPage kind="privacy" />} />
@@ -295,11 +297,7 @@ function ThemedRoutes() {
                 path="/account"
                 element={
                   <RequireAccount>
-                    {communityEnabled ? (
-                      <ProfileSettings key={session?.user.id} />
-                    ) : (
-                      <Account key={session?.user.id} />
-                    )}
+                    <Account key={session?.user.id} />
                   </RequireAccount>
                 }
               />

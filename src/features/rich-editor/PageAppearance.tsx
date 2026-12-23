@@ -45,6 +45,7 @@ export function PageAppearance({
     [error, setError] = useState(''),
     [success, setSuccess] = useState(false)
   const [panel, setPanel] = useState<'cover' | 'emoji'>('cover')
+  const [showAllCovers, setShowAllCovers] = useState(false)
   const { style: sheetStyle } = useSheetViewport(open)
   const uploadHelpId = useId()
   const inFlight = useRef(false)
@@ -95,6 +96,7 @@ export function PageAppearance({
   }
   const openAppearance = (section: 'cover' | 'emoji') => {
     setPanel(section)
+    setShowAllCovers(false)
     setDraft(document ?? documentFromText(''))
     setCover(preset ?? null)
     setEmoji(entryIcon(document, icon) ?? '')
@@ -297,6 +299,14 @@ export function PageAppearance({
                   )}
                   <fieldset className="cover-browser">
                     <legend className="sr-only">Cover gallery</legend>
+                    <button
+                      type="button"
+                      className="quiet"
+                      aria-expanded={showAllCovers}
+                      onClick={() => setShowAllCovers((current) => !current)}
+                    >
+                      {showAllCovers ? 'Show selected covers' : 'Browse all covers'}
+                    </button>
                     <div
                       className="cover-collections"
                       role="region"
@@ -313,7 +323,25 @@ export function PageAppearance({
                         >
                           <h4>{group}</h4>
                           <div className="cover-gallery">
-                            {photographicCovers
+                            {(showAllCovers
+                              ? photographicCovers
+                              : photographicCovers.filter((c) =>
+                                  [
+                                    'met-oxbow',
+                                    'met-lake-george',
+                                    'met-landers-peak',
+                                    'met-beeches',
+                                    'forest-light',
+                                    'pacific-dusk',
+                                    'cafe-memory',
+                                    'quiet-lake',
+                                    'golden-hour',
+                                    'soft-blossoms',
+                                    'city-after-dark',
+                                    'star-road',
+                                  ].includes(c.id),
+                                )
+                            )
                               .filter((c) => c.collection === group)
                               .map((c) => (
                                 <button
