@@ -74,7 +74,7 @@ function hasMeaningfulDraft(draft: Draft) {
     draft.body.trim() ||
     draft.tags.length ||
     draft.music ||
-    draft.mood !== 'Calm' ||
+    draft.mood !== null ||
     draft.category !== 'Personal' ||
     draft.page_icon ||
     (draft.cover_preset && draft.cover_preset !== 'none') ||

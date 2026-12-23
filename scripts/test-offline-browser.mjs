@@ -13,7 +13,7 @@ const browserType = { chromium, firefox, webkit }[engine]
 assert.ok(browserType, 'Choose chromium, firefox or webkit')
 const browserLaunchOptions = () => ({
   headless: true,
-  ...(engine === 'webkit' && process.env.DEARDAILY_TEST_BROWSER_EXECUTABLE
+  ...(process.env.DEARDAILY_TEST_BROWSER_EXECUTABLE
     ? { executablePath: process.env.DEARDAILY_TEST_BROWSER_EXECUTABLE }
     : {}),
 })

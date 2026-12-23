@@ -33,8 +33,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { AtSign, Music, Mic, Smile, X } from 'lucide-react'
 import { Modal } from '../../components/Shared'
 import { useJournalEntry } from './useJournalEntry'
-import { draftFingerprint, draftOf, entryTitle } from './journalApi'
-import type { DeviceDraft } from './localDrafts'
+import { entryTitle } from './journalApi'
 import { JournalTitle } from './JournalTitle'
 import { JournalPrompt } from './JournalPrompt'
 import '../rich-editor/write-experience.css'
@@ -49,96 +48,36 @@ import {
   documentText,
   type WritingDocument,
 } from '../rich-editor/document'
-import {
-  deleteDeviceDraftIfUnchanged,
-  deviceTransferId,
-  getDeviceDraft,
-} from './localDrafts'
 
 export default function CloudEditor() {
   const { id } = useParams()
   const location = useLocation()
   // Adopt the saved URL without replacing the live editor or upload dialog.
   // A different existing entry still receives an independent component lifetime.
-  const [entry, setNewPage] = useState(() => {
-    const transfer = id ? undefined : deviceTransferId(location.search)
-    return {
-      newId: transfer ?? crypto.randomUUID(),
-      routeKey: location.key,
-      transfer,
-    }
-  })
+  const [entry, setNewPage] = useState(() => ({
+    newId: crypto.randomUUID(),
+    routeKey: location.key,
+  }))
   if (!id && entry.routeKey !== location.key) {
-    const transfer = deviceTransferId(location.search)
     setNewPage({
-      newId: transfer ?? crypto.randomUUID(),
+      newId: crypto.randomUUID(),
       routeKey: location.key,
-      transfer,
     })
   }
   return (
-    <EntryForm
-      key={id ?? entry.newId}
-      existingId={id}
-      newId={entry.newId}
-      deviceDraftId={entry.transfer}
-    />
+    <EntryForm key={id ?? entry.newId} existingId={id} newId={entry.newId} />
   )
 }
 function EntryForm({
   existingId,
   newId,
-  deviceDraftId,
 }: {
   existingId?: string
   newId: string
-  deviceDraftId?: string
 }) {
   const location = useLocation()
-  const state = useJournalEntry(existingId, newId, deviceDraftId !== undefined)
+  const state = useJournalEntry(existingId, newId)
   const { draft, setDraft, ready, error, dirty, row, published } = state
-  const importedDeviceDraft = useRef<DeviceDraft | null>(null)
-  const [retainedDeviceCopy, setRetainedDeviceCopy] = useState(false)
-  useEffect(() => {
-    if (
-      !ready ||
-      existingId ||
-      !deviceDraftId ||
-      importedDeviceDraft.current?.id === deviceDraftId
-    )
-      return
-    const localDraft = getDeviceDraft(deviceDraftId)
-    if (!localDraft) return
-    setDraft(draftOf(localDraft))
-    importedDeviceDraft.current = localDraft
-  }, [ready, existingId, deviceDraftId, setDraft])
-  useEffect(() => {
-    const imported = importedDeviceDraft.current
-    if (!row || !imported || row.id !== imported.id) return
-    const expectedCloudCopy = {
-      ...draftOf(imported),
-      title: entryTitle(imported.title, imported.entry_date),
-    }
-    if (
-      draftFingerprint(draftOf(row)) !== draftFingerprint(expectedCloudCopy)
-    ) {
-      setRetainedDeviceCopy(true)
-      return
-    }
-    let active = true
-    void deleteDeviceDraftIfUnchanged(imported.id, imported).then((deleted) => {
-      if (!active) return
-      if (deleted) {
-        importedDeviceDraft.current = null
-        setRetainedDeviceCopy(false)
-      } else {
-        setRetainedDeviceCopy(true)
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [row])
   useSuppressSavePage()
   const { appearance } = useAppearance()
   const font = appearance.font
@@ -474,13 +413,6 @@ function EntryForm({
       {comments.message && !detailsOpen && (
         <p className="auth-notice" role="status">
           {comments.message}
-        </p>
-      )}
-      {retainedDeviceCopy && (
-        <p className="draft-notice" role="status">
-          The cloud copy is saved. The guest copy remains in this browser’s
-          device journal because it changed during transfer or could not be
-          safely removed. Review both copies before deleting either one.
         </p>
       )}
       <div className="editor-layout">
@@ -854,7 +786,7 @@ function EntryForm({
                 const value = tag.trim().replace(/^#/, '')
                 if (
                   value &&
-                  draft.tags.length < 10 &&
+                  draft.tags.length < 100 &&
                   !draft.tags.includes(value)
                 )
                   patch({ tags: [...draft.tags, value] })
@@ -945,7 +877,7 @@ function EntryForm({
                 </button>
                 {shareMood && (
                   <p>
-                    Public mood: <strong>{draft.mood}</strong>
+                    Public mood: <strong>{draft.mood ?? 'Not set'}</strong>
                   </p>
                 )}
               </div>

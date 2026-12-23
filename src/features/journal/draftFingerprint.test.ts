@@ -1,5 +1,8 @@
 import { it, expect } from 'vitest'
 import { draftFingerprint, newDraft } from './journalApi'
+it('starts a new journal entry with no assigned mood', () => {
+  expect(newDraft().mood).toBeNull()
+})
 it('ignores JSONB key ordering but detects changed rich text', () => {
   const draft = {
     ...newDraft(),

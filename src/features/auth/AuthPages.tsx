@@ -2,11 +2,23 @@ import { Browser } from '@capacitor/browser'
 import { androidAuthEnabled, androidAuthRedirect } from './AndroidAuthLinks'
 import { isAndroidApp } from '../../lib/supabase/nativeStorage'
 import { journalEnabled } from '../journal/journalApi'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, LockKeyhole } from 'lucide-react'
 import { Logo } from '../../components/Shared'
 import { useAuth } from './AuthProvider'
+import {
+  ensureDeviceJournalIdentity,
+  getDeviceDraftStorageSnapshot,
+} from '../journal/localDrafts'
+import {
+  copyDeviceJournalToAccount,
+  confirmDeclinedDeviceJournalSignup,
+  deviceJournalMigrationChoiceClosed,
+  pendingDeviceJournalMigration,
+  rememberDeviceJournalSignup,
+} from '../journal/deviceJournalMigration'
+import type { DeviceJournalMigrationProgress } from '../journal/deviceJournalMigration'
 import { authConfig } from '../../lib/supabase/client'
 import { authRedirect, safeNext } from '../../lib/supabase/config'
 import './auth.css'
@@ -70,6 +82,28 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [captchaToken, setCaptchaToken] = useState('')
+  const [pendingMigration] = useState(pendingDeviceJournalMigration)
+  const pendingSignup =
+    pendingMigration?.state === 'signup-pending' ? pendingMigration : null
+  const [copyLocalJournal, setCopyLocalJournal] = useState(
+    () => pendingSignup?.copyRequested ?? false,
+  )
+  const [signupChoiceSaved, setSignupChoiceSaved] = useState(!!pendingSignup)
+  const [copyProgress, setCopyProgress] =
+    useState<DeviceJournalMigrationProgress | null>(null)
+  const [copyBusy, setCopyBusy] = useState(false)
+  const [localDraftCount] = useState(() => {
+    if (mode !== 'sign-up' || deviceJournalMigrationChoiceClosed()) return 0
+    if (pendingSignup)
+      return (
+        pendingSignup.expectedCount ??
+        (Object.keys(pendingSignup.snapshot ?? {}).length ||
+          getDeviceDraftStorageSnapshot().drafts.length)
+      )
+    if (pendingMigration) return 0
+    const snapshot = getDeviceDraftStorageSnapshot()
+    return snapshot.status === 'valid' ? snapshot.drafts.length : 0
+  })
   const [challenge, setChallenge] = useState(0)
   const googleAvailable =
     authConfig?.googleEnabled && (!isAndroidApp || androidAuthEnabled)
@@ -107,6 +141,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
       return
     }
     setBusy(true)
+    let optedJournalId: string | undefined
     try {
       if (mode === 'sign-in') {
         beginSignIn()
@@ -122,21 +157,90 @@ export function AuthPage({ mode }: { mode: Mode }) {
         })
       } else if (mode === 'sign-up') {
         beginSignIn()
+        if (localDraftCount > 0 || pendingSignup) {
+          const identity = await ensureDeviceJournalIdentity()
+          if (!identity.ok || (copyLocalJournal && !identity.drafts.length)) {
+            setError(
+              'Your local journal could not be prepared safely. Nothing was copied; review it on this device and try again.',
+            )
+            return
+          }
+          optedJournalId = identity.id
+          const savedChoice = await rememberDeviceJournalSignup(
+            identity.id,
+            copyLocalJournal,
+            localDraftCount,
+          )
+          if (!savedChoice.ok) {
+            setError(
+              savedChoice.message,
+            )
+            return
+          }
+          setSignupChoiceSaved(true)
+        }
         const result = await client.auth.signUp({
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: callback(),
+            emailRedirectTo: optedJournalId
+              ? `${callback()}?journal_signup=1${copyLocalJournal ? '&copy_local=1' : ''}`
+              : callback(),
             captchaToken,
+            ...(optedJournalId
+              ? {
+                  data: {
+                    deardaily_device_journal_id: optedJournalId,
+                    deardaily_copy_local_journal: copyLocalJournal,
+                  },
+                }
+              : {}),
           },
         })
         if (result.error) throw result.error
         // Same response for new, duplicate and obfuscated accounts.
         setPassword('')
         setConfirmation('')
-        setMessage(
-          'If registration is available for this address, check your inbox to confirm your email. Already registered? Sign in or reset your password.',
-        )
+        if (
+          optedJournalId &&
+          copyLocalJournal &&
+          result.data.session &&
+          result.data.user?.email_confirmed_at
+        ) {
+          setCopyBusy(true)
+          setCopyProgress({ completed: 0, total: localDraftCount })
+          const copied = await copyDeviceJournalToAccount(
+            client,
+            result.data.user.id,
+            optedJournalId,
+            setCopyProgress,
+          )
+          setMessage(
+            copied.ok
+              ? `${copied.copied} entries copied to your account. Your original journal remains in this browser.`
+              : copied.message,
+          )
+          setCopyBusy(false)
+        } else {
+          if (
+            optedJournalId &&
+            !copyLocalJournal &&
+            result.data.session &&
+            result.data.user?.email_confirmed_at
+          )
+            await confirmDeclinedDeviceJournalSignup(
+              client,
+              result.data.user.id,
+              optedJournalId,
+            )
+          setMessage(
+            optedJournalId && copyLocalJournal
+              ? 'If registration is available for this address, check your inbox to confirm your email. The approved copy will start only after verification on this device. Your local journal stays here.'
+              : optedJournalId
+                ? 'If registration is available for this address, check your inbox to confirm your email. Your first verified account will keep this journal only in this browser; later accounts cannot import it.'
+              : 'If registration is available for this address, check your inbox to confirm your email. Already registered? Sign in or reset your password.',
+          )
+        }
       } else if (mode === 'forgot-password') {
         const result = await client.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: callback(true),
@@ -450,6 +554,45 @@ export function AuthPage({ mode }: { mode: Mode }) {
               </label>
             </>
           )}
+          {mode === 'sign-up' && localDraftCount > 0 && (
+            <div className="auth-local-copy">
+              {pendingSignup || signupChoiceSaved ? (
+                <p className="auth-local-copy-choice" role="status">
+                  {(pendingSignup?.copyRequested ?? copyLocalJournal)
+                    ? `Your earlier choice to copy ${localDraftCount} local ${localDraftCount === 1 ? 'entry' : 'entries'} is saved. Retry email registration with the same choice; the copy starts only after verification.`
+                    : 'Your earlier choice to keep this journal on this device is saved. Continue email registration with that same choice.'}
+                </p>
+              ) : (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={copyLocalJournal}
+                    onChange={(event) =>
+                      setCopyLocalJournal(event.target.checked)
+                    }
+                    disabled={disabled || copyBusy}
+                  />
+                  <span>
+                    Copy my {localDraftCount} local journal{' '}
+                    {localDraftCount === 1 ? 'entry' : 'entries'} to this new
+                    account after email verification
+                  </span>
+                </label>
+              )}
+              <p>
+                This is an optional one-time copy for the first verified account
+                created from this journal. Your originals stay in this browser
+                and remain independent. Do not choose this on a shared device
+                unless you are comfortable leaving the local originals there.{' '}
+                Leave this unchecked to keep the journal only in this browser.
+                Existing-account sign-in never starts a copy.{' '}
+                Entries with uploaded photo or voice attachments pause safely
+                because guest media files cannot be copied yet.
+                {googleAvailable &&
+                  ' This copy currently works with email registration; Google sign-in does not start a copy.'}
+              </p>
+            </div>
+          )}
           {mode === 'reset-password' && recoveryFactor && (
             <label>
               {recoveryFactor.type === 'phone'
@@ -477,6 +620,13 @@ export function AuthPage({ mode }: { mode: Mode }) {
           {message && (
             <p role="status" className="auth-notice">
               {message}
+            </p>
+          )}
+          {copyBusy && copyProgress && (
+            <p role="status" className="auth-notice">
+              Verifying local entries{' '}
+              {Math.min(copyProgress.completed, copyProgress.total)} of{' '}
+              {copyProgress.total}…
             </p>
           )}
           {needsBotCheck && !signupClosed && (
@@ -554,6 +704,36 @@ export function AuthPage({ mode }: { mode: Mode }) {
 export function AuthCallback() {
   const { session, loading, recovery, client } = useAuth()
   const location = useLocation()
+  const [journalSignupCallback] = useState(() => {
+    const params = new URLSearchParams(location.search)
+    const hash = new URLSearchParams(location.hash.slice(1))
+    return (
+      params.get('journal_signup') === '1' &&
+      (params.has('code') || hash.has('access_token'))
+    )
+  })
+  const [migrationRequested] = useState(() => {
+    const params = new URLSearchParams(location.search)
+    const hash = new URLSearchParams(location.hash.slice(1))
+    return (
+      params.get('copy_local') === '1' &&
+      (params.has('code') || hash.has('access_token'))
+    )
+  })
+  const [migrationMessage, setMigrationMessage] = useState('')
+  const [migrationProgress, setMigrationProgress] =
+    useState<DeviceJournalMigrationProgress | null>(null)
+  const migrationStarted = useRef(false)
+  // Only the browser holding the explicit local signup receipt can auto-resume
+  // the callback. A different device must return to the original journal.
+  const callbackJournalId = migrationRequested
+    ? pendingDeviceJournalMigration()?.journalId
+    : undefined
+  const migrationNeedsOriginalBrowser =
+    migrationRequested &&
+    !loading &&
+    !!session &&
+    (!client || !callbackJournalId)
   // Capture only the presence of an error. Never render callback token/error values.
   const [invalid] = useState(
     () =>
@@ -565,7 +745,66 @@ export function AuthCallback() {
     // only after it finishes so refresh/back cannot replay or expose a code.
     if (!loading) window.history.replaceState(null, '', location.pathname)
   }, [loading, location.pathname])
-  if (!loading && session && !invalid)
+  useEffect(() => {
+    if (
+      !migrationRequested ||
+      loading ||
+      !session ||
+      recovery ||
+      migrationStarted.current
+    )
+      return
+    migrationStarted.current = true
+    if (!client || !callbackJournalId) return
+    void copyDeviceJournalToAccount(
+      client,
+      session.user.id,
+      callbackJournalId,
+      setMigrationProgress,
+    ).then((result) => {
+      setMigrationMessage(
+        result.ok
+          ? `${result.copied} entries copied to your account. Your original journal remains in this browser.${
+              result.additionalLocal
+                ? ` ${result.additionalLocal} newer local entries were left on this device.`
+                : ''
+            }${
+              result.localEditsAfterSnapshot
+                ? ` ${result.localEditsAfterSnapshot} entries edited during copying also remain local.`
+                : ''
+            }`
+          : result.message,
+      )
+    })
+  }, [
+    callbackJournalId,
+    client,
+    loading,
+    migrationRequested,
+    recovery,
+    session,
+  ])
+  useEffect(() => {
+    if (
+      !journalSignupCallback ||
+      migrationRequested ||
+      loading ||
+      !session ||
+      recovery ||
+      !client
+    )
+      return
+    const pending = pendingDeviceJournalMigration()
+    if (!pending || pending.copyRequested !== false) return
+    void confirmDeclinedDeviceJournalSignup(client, session.user.id, pending.journalId)
+  }, [client, journalSignupCallback, loading, migrationRequested, recovery, session])
+  if (
+    !loading &&
+    session &&
+    !invalid &&
+    !migrationRequested &&
+    !journalSignupCallback
+  )
     return (
       <Navigate replace to={recovery ? '/auth/reset-password' : '/account'} />
     )
@@ -573,15 +812,51 @@ export function AuthCallback() {
     <main id="main" tabIndex={-1} className="auth-layout">
       <Logo />
       <section className="panel auth-card">
-        <h1>{loading ? 'Opening your space…' : 'Let’s try that again.'}</h1>
+        <h1>
+          {migrationRequested
+            ? migrationNeedsOriginalBrowser
+              ? 'Continue on your writing device'
+              : migrationMessage
+                ? 'Your local journal copy'
+                : 'Verifying your local journal copy…'
+            : journalSignupCallback && session
+              ? 'Your local journal stays here'
+            : loading
+              ? 'Opening your space…'
+              : 'Let’s try that again.'}
+        </h1>
+        {migrationRequested && migrationProgress && !migrationMessage && (
+          <p role="status">
+            Verifying entries{' '}
+            {Math.min(migrationProgress.completed, migrationProgress.total)} of{' '}
+            {migrationProgress.total}…
+          </p>
+        )}
+        {migrationRequested && migrationMessage && (
+          <p role="status" className="auth-notice">
+            {migrationMessage}
+          </p>
+        )}
         <p role="status">
-          {loading
-            ? 'Verifying your sign-in link.'
-            : !client
-              ? 'Account services are not configured.'
-              : 'This link may be expired, already used, or opened in a different browser. Request a new link and open it where you started.'}
+          {migrationRequested
+            ? migrationNeedsOriginalBrowser
+              ? 'Nothing was copied. Return to the browser where you wrote, sign in to this verified account, then choose Continue approved copy. Your local originals remain there.'
+              : migrationMessage
+                ? 'Your account is verified. The original local journal is still available in this browser.'
+                : 'Copying begins only for the account that created and verified this signup request.'
+            : journalSignupCallback && session
+              ? 'The keep-local choice is recorded for this first verified account. No entries were copied, and the local journal remains independent.'
+            : loading
+              ? 'Verifying your sign-in link.'
+              : !client
+                ? 'Account services are not configured.'
+                : 'This link may be expired, already used, or opened in a different browser. Request a new link and open it where you started.'}
         </p>
-        <Link to="/auth/sign-in">Back to sign in</Link>
+        {(migrationRequested || journalSignupCallback) && session && !recovery ? (
+          <Link to="/account">Continue to your account</Link>
+        ) : (
+          <Link to="/auth/sign-in">Back to sign in</Link>
+        )}
       </section>
     </main>
   )

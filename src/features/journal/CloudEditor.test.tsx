@@ -136,7 +136,7 @@ describe('real editor presentation', () => {
     expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
   })
 
-  it('keeps and identifies the guest copy when transfer cleanup cannot write', async () => {
+  it('does not import or delete a local journal from a legacy deviceDraft query', async () => {
     const id = '33000000-0000-4000-8000-000000000001'
     expect(
       await saveDeviceDraft(
@@ -149,34 +149,21 @@ describe('real editor presentation', () => {
       ),
     ).toBe(true)
     const original = localStorage.getItem('deardaily.device-drafts.v1')
-    const setItem = Storage.prototype.setItem
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
-      this: Storage,
-      key: string,
-      value: string,
-    ) {
-      if (key === 'deardaily.device-drafts.v1')
-        throw new DOMException('Synthetic local write failure', 'SecurityError')
-      return setItem.call(this, key, value)
-    })
-
     editor(`/app/write?deviceDraft=${id}`)
-    await waitFor(() => {
-      expect(saveEntry).toHaveBeenCalledWith(
-        {},
-        'writer-a',
-        id,
-        expect.objectContaining({ body: 'Synthetic transfer writing' }),
-        null,
-      )
-    }, { timeout: 4000 })
-    expect(
-      await screen.findByText(/The cloud copy is saved\./),
-    ).toBeInTheDocument()
+    expect(await screen.findByLabelText('Journal body')).toHaveValue('')
+    expect(screen.queryByText('Synthetic transfer writing')).toBeNull()
+    expect(saveEntry).not.toHaveBeenCalledWith(
+      {},
+      'writer-a',
+      id,
+      expect.anything(),
+      null,
+    )
     expect(localStorage.getItem('deardaily.device-drafts.v1')).toBe(original)
+    expect(getDeviceDraft(id)?.body).toBe('Synthetic transfer writing')
   })
 
-  it('retains a guest draft revised in another tab during cloud transfer', async () => {
+  it('does not let authenticated cloud navigation expose local entry previews', async () => {
     const id = '33000000-0000-4000-8000-000000000002'
     const originalDraft = {
       ...newDraft(),
@@ -184,38 +171,10 @@ describe('real editor presentation', () => {
       body: 'Original writing',
     }
     expect(await saveDeviceDraft(originalDraft, id)).toBe(true)
-    vi.mocked(saveEntry).mockImplementation(
-      async (_client, user, entryId, draft) => {
-        await saveDeviceDraft(
-          { ...draft, body: 'Newer writing from another tab' },
-          entryId,
-        )
-        return {
-          ...draft,
-          id: entryId,
-          user_id: user,
-          version: 1,
-          created_at: '2026-10-28T12:00:00Z',
-          updated_at: '2026-10-28T12:00:00Z',
-        }
-      },
-    )
-
     editor(`/app/write?deviceDraft=${id}`)
-    await waitFor(
-      () =>
-        expect(saveEntry).toHaveBeenCalledWith(
-          {},
-          'writer-a',
-          id,
-          expect.objectContaining({ body: 'Original writing' }),
-          null,
-        ),
-      { timeout: 4000 },
-    )
-    expect(
-      await screen.findByText(/guest copy remains in this browser/),
-    ).toBeInTheDocument()
-    expect(getDeviceDraft(id)?.body).toBe('Newer writing from another tab')
+    expect(await screen.findByLabelText('Journal body')).toHaveValue('')
+    expect(screen.queryByText('Original writing')).toBeNull()
+    expect(saveEntry).not.toHaveBeenCalled()
+    expect(getDeviceDraft(id)?.body).toBe('Original writing')
   })
 })

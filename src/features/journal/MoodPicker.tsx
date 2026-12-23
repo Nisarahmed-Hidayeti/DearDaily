@@ -5,8 +5,8 @@ export function MoodPicker({
   disabled = false,
   preview = false,
 }: {
-  value: Mood
-  onChange: (mood: Mood) => void
+  value: Mood | null
+  onChange: (mood: Mood | null) => void
   disabled?: boolean
   preview?: boolean
 }) {
@@ -15,6 +15,15 @@ export function MoodPicker({
     <fieldset disabled={disabled} className="mood-picker">
       <legend>How are you feeling?</legend>
       <div className="moods">
+        <button
+          type="button"
+          aria-pressed={value === null}
+          className={value === null ? 'selected' : ''}
+          onClick={() => onChange(null)}
+        >
+          <span className="mood-symbol" aria-hidden="true">—</span>
+          <span className="mood-label">No mood</span>
+        </button>
         {options.map(([mood, icon]) => (
           <button
             type="button"

@@ -499,6 +499,94 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
       flags.captchaSiteKey = null
     }
   })
+  it('keeps the explicit local-copy choice recoverable after a signup request fails', async () => {
+    flags.allowSignup = true
+    flags.captchaSiteKey = 'synthetic-site-key'
+    const originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks')
+    let queue = Promise.resolve()
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (_name: string, _options: unknown, callback: () => unknown) => {
+          const pending = queue.then(callback)
+          queue = pending.then(
+            () => undefined,
+            () => undefined,
+          )
+          return pending
+        },
+      },
+    })
+    localStorage.setItem(
+      'deardaily.device-drafts.v1',
+      JSON.stringify([
+        {
+          id: '33000000-0000-4000-8000-000000000001',
+          updated_at: '2026-12-22T12:00:00.000Z',
+          title: 'Synthetic local entry',
+          body: 'Synthetic body only',
+          mood: 'Calm',
+          tags: ['synthetic'],
+          category: 'Personal',
+          entry_date: '2026-12-22',
+          status: 'saved',
+        },
+      ]),
+    )
+    try {
+      const mock = mockClient()
+      mock.auth.signUp.mockResolvedValueOnce({
+        data: { user: null, session: null },
+        error: new Error('synthetic network failure'),
+      } as never)
+      form('sign-up', mock)
+      await waitFor(() =>
+        expect(screen.getByLabelText('Email address')).toBeEnabled(),
+      )
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: /Copy my 1 local journal entry/ }),
+      )
+      await userEvent.type(
+        screen.getByLabelText('Email address'),
+        'guest@example.test',
+      )
+      await userEvent.type(screen.getByLabelText('Password'), 'synthetic-password-1')
+      await userEvent.type(
+        screen.getByLabelText('Confirm password'),
+        'synthetic-password-1',
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Create account' }),
+      )
+      expect(
+        await screen.findByText(/Your earlier choice to copy 1 local entry is saved/),
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('checkbox', { name: /Copy my 1 local journal entry/ }),
+      ).toBeNull()
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Create account' }),
+      )
+      await waitFor(() => expect(mock.auth.signUp).toHaveBeenCalledTimes(2))
+      const first = mock.auth.signUp.mock.calls[0][0]
+      const retry = mock.auth.signUp.mock.calls[1][0]
+      expect(first.options.data).toEqual(retry.options.data)
+      expect(first.options.data).toMatchObject({
+        deardaily_copy_local_journal: true,
+      })
+      expect(localStorage.getItem('deardaily.device-drafts.v1')).toContain(
+        'Synthetic body only',
+      )
+    } finally {
+      if (originalLocks)
+        Object.defineProperty(navigator, 'locks', originalLocks)
+      else Reflect.deleteProperty(navigator, 'locks')
+      localStorage.clear()
+      flags.allowSignup = false
+      flags.captchaSiteKey = null
+    }
+  })
   it('restores a session, switches identities and unsubscribes on unmount', async () => {
     const mock = mockClient(sessionA)
     const view = render(
