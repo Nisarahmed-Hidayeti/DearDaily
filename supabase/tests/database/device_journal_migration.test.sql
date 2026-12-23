@@ -73,8 +73,8 @@ select lives_ok($$select public.reserve_device_journal_migration_items(
     'target_entry_id','66000000-0000-4000-8000-000000000001',
     'source_hash',repeat('a',64),
     'source_updated_at','2026-12-10T12:00:00Z',
-    'source_pinned_at',null,
-    'pinned',false)))$$,
+    'source_pinned_at','2026-12-10T11:00:00Z',
+    'pinned',true)))$$,
   'complete stable source-to-target mapping is reserved before entry upload');
 select throws_ok($$select public.reserve_device_journal_migration_items(
   '88000000-0000-4000-8000-000000000001',
@@ -83,8 +83,8 @@ select throws_ok($$select public.reserve_device_journal_migration_items(
     'target_entry_id','66000000-0000-4000-8000-000000000002',
     'source_hash',repeat('a',64),
     'source_updated_at','2026-12-10T12:00:00Z',
-    'source_pinned_at',null,
-    'pinned',false)))$$,'23505',null,
+    'source_pinned_at','2026-12-10T11:00:00Z',
+    'pinned',true)))$$,'23505',null,
   'retry cannot replace the account-bound target mapping');
 select lives_ok($$insert into public.journal_entries(
   id,title,body,mood,tags,category,entry_date,status)

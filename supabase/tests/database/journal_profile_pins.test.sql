@@ -18,7 +18,7 @@ select is((public.private_journal_page('Entry 1',null,null,'title',0)->0->>'titl
 select ok((select pinned_at is null from public.public_stories where id='22000000-0000-0000-0000-000000000002'),'private pin never affects public pin');
 select lives_ok($$select public.set_profile_story_pin('22000000-0000-0000-0000-000000000004',true)$$,'owner pins attributed publication separately');
 select public.set_journal_pin(id,true) from public.journal_entries order by id limit 6;
-select throws_ok($$select public.set_journal_pin('22000000-0000-0000-0000-000000000007',true)$$,'54000',null,'private pin count capped at six');
+select lives_ok($$select public.set_journal_pin('22000000-0000-0000-0000-000000000007',true)$$,'private journal can preserve a seventh pin during local-journal copy');
 select public.set_profile_story_pin(id,true) from public.journal_entries order by id limit 6;
 select throws_ok($$select public.set_profile_story_pin('22000000-0000-0000-0000-000000000007',true)$$,'54000',null,'public pin count independently capped');
 select set_config('request.jwt.claims','{"sub":"12000000-0000-0000-0000-000000000002","role":"authenticated"}',true);
