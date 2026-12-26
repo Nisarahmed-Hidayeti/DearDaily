@@ -2121,3 +2121,55 @@
     grid-column: 1;
   }
 }
+
+/* Compact profile sharing without hiding or changing consent controls. */
+.profile-settings .profile-sharing-settings {
+  padding-block: 10px 14px;
+}
+.profile-settings .profile-sharing-settings > h2 {
+  margin-bottom: 8px;
+  font-size: clamp(20px, 1.7vw, 22px);
+  line-height: 1.25;
+}
+.profile-settings .profile-sharing-settings .profile-visibility-options .row,
+.profile-settings .profile-sharing-settings .profile-photo-consent label,
+.profile-settings .profile-sharing-settings .writing-visibility > label {
+  min-height: 44px;
+  padding-block: 8px;
+}
+.profile-settings .profile-sharing-settings .profile-sharing-group {
+  margin-top: 8px;
+}
+.profile-settings .profile-sharing-settings .profile-sharing-group > h3 {
+  margin-bottom: 4px;
+  font-size: 17px;
+  line-height: 1.25;
+}
+.profile-settings .profile-sharing-settings .profile-sharing-group > .panel {
+  padding-block: 8px;
+}
+.profile-settings .profile-sharing-settings .writing-visibility > .tiny {
+  margin-block: 0 2px;
+  line-height: 1.4;
+}
+.profile-settings .profile-sharing-settings .writing-visibility small {
+  margin-top: 2px;
+  line-height: 1.4;
+}
+.profile-settings .profile-sharing-settings .profile-photo-consent {
+  gap: 2px;
+}
+.profile-settings .profile-sharing-settings .profile-form-actions {
+  padding-block: 8px;
+}
+@media (max-width: 600px) {
+  .profile-settings .profile-sharing-settings .profile-sharing-group > h3 {
+    font-size: 16px;
+  }
+  .profile-settings .profile-sharing-settings .profile-photo-consent label,
+  .profile-settings .profile-sharing-settings .writing-visibility > label {
+    gap: 12px;
+    padding-block: 7px;
+  }
+}
+
