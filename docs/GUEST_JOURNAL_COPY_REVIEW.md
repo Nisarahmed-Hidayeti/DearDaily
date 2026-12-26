@@ -87,10 +87,14 @@ before the web merge. Do not merge until the owner supplies sanitized
 `CROSS_ARCHIVE_RESTORE=PASS` evidence for a newer pair.
 
 Public privacy, terms, sign-in and security.txt pages rendered during a
-read-only browser check. That browser already had a signed-in session, so no
-journal or account route was opened. Direct response-header retrieval was
-unavailable in this environment because public DNS resolution failed; the live
-CSP and other headers therefore remain unverified here.
+read-only browser check. The browser already had a signed-in session. Its first
+homepage accessibility snapshot included journal-card summaries; I stopped
+there, did not open an entry or continue through signed-in account routes, and
+did not include the displayed content in this report. I could not confirm
+whether those entries were synthetic, so I treated them as private. Direct
+response-header retrieval was unavailable in this environment because public
+DNS resolution failed; the live CSP and other headers therefore remain
+unverified here.
 
 No PR merge, production web deployment, release tag, production SQL, or
 private-row inspection is part of this review.
