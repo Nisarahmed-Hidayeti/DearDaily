@@ -81,11 +81,11 @@ grant select on guest_manifest to authenticated;
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"a5000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}', true);
-select throws_ok($select public.bind_guest_journal_signup(
-  'a6000000-0000-4000-8000-000000000001','copy')$,'42501',null,
+select throws_ok($$select public.bind_guest_journal_signup(
+  'a6000000-0000-4000-8000-000000000001','copy')$$,'42501',null,
   'signup binding RPC requires step-up for a verified MFA account');
-select throws_ok($select * from public.begin_guest_journal_copy(
-  'a6000000-0000-4000-8000-000000000001',(select entries from guest_manifest))$,
+select throws_ok($$select * from public.begin_guest_journal_copy(
+  'a6000000-0000-4000-8000-000000000001',(select entries from guest_manifest))$$,
   '42501',null,'copy reservation RPC requires step-up for a verified MFA account');
 select set_config('request.jwt.claims',
   '{"sub":"a5000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}', true);
@@ -102,15 +102,15 @@ select is(public.copy_guest_journal_entry(
   'written','first private copy write is durable before step-up denial checks');
 select set_config('request.jwt.claims',
   '{"sub":"a5000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}', true);
-select throws_ok($select public.copy_guest_journal_entry(
+select throws_ok($$select public.copy_guest_journal_entry(
   'a6000000-0000-4000-8000-000000000001','guest-entry-1',
-  (select payload from guest_source_payloads where source_entry_id='guest-entry-1'))$,
+  (select payload from guest_source_payloads where source_entry_id='guest-entry-1'))$$,
   '42501',null,'entry-copy RPC requires step-up for a verified MFA account');
-select throws_ok($select public.confirm_guest_journal_entry_copy(
-  'a6000000-0000-4000-8000-000000000001','guest-entry-1')$,
+select throws_ok($$select public.confirm_guest_journal_entry_copy(
+  'a6000000-0000-4000-8000-000000000001','guest-entry-1')$$,
   '42501',null,'entry-verification RPC requires step-up for a verified MFA account');
-select throws_ok($select public.finish_guest_journal_copy(
-  'a6000000-0000-4000-8000-000000000001')$,
+select throws_ok($$select public.finish_guest_journal_copy(
+  'a6000000-0000-4000-8000-000000000001')$$,
   '42501',null,'copy-completion RPC requires step-up for a verified MFA account');
 select set_config('request.jwt.claims',
   '{"sub":"a5000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}', true);
@@ -194,8 +194,8 @@ select is((select count(*)::int from public.journal_entries),0,'Account B receiv
 -- A confirmed opt-out consumes the source; an abandoned unverified signup does not.
 select set_config('request.jwt.claims',
   '{"sub":"a5000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}', true);
-select throws_ok($select public.finish_guest_journal_signup_without_copy(
-  'a6000000-0000-4000-8000-000000000004')$,'42501',null,
+select throws_ok($$select public.finish_guest_journal_signup_without_copy(
+  'a6000000-0000-4000-8000-000000000004')$$,'42501',null,
   'opt-out finalization RPC requires step-up for a verified MFA account');
 select set_config('request.jwt.claims',
   '{"sub":"a5000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal2"}', true);
