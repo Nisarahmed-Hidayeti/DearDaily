@@ -289,7 +289,7 @@ export async function readJournalPage(
   },
 ) {
   const { after } = filters
-  const { data, error } = await client.rpc('private_journal_page_after_v2', {
+  const { data, error } = await client.rpc('private_journal_page_after_v3', {
     search_text: filters.search,
     mood_filter: filters.mood,
     date_filter: filters.date,

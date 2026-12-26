@@ -20,7 +20,7 @@ set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"a7000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 create temporary table cursor_first as
-select public.private_journal_page_after_v2('',null,null,'newest',null,null,null,null,null) as rows;
+select public.private_journal_page_after_v3('',null,null,'newest',null,null,null,null,null) as rows;
 select is((select rows->0->>'id' from cursor_first),
   'a7000000-0000-4000-8000-000000000007','newest pin remains first');
 select is((select rows->6->>'id' from cursor_first),
@@ -28,7 +28,7 @@ select is((select rows->6->>'id' from cursor_first),
 select is((select rows->7->>'id' from cursor_first),
   'a7000000-0000-4000-8000-000000000030','same-date unpinned order uses updated_at');
 create temporary table cursor_second as
-select public.private_journal_page_after_v2(
+select public.private_journal_page_after_v3(
   '',null,null,'newest',
   (rows->23->>'id')::uuid, rows->23->>'title',
   (rows->23->>'entry_date')::date, (rows->23->>'updated_at')::timestamptz,
@@ -46,7 +46,7 @@ select is((select count(distinct page.item->>'id')::int from (
     lateral jsonb_array_elements(rows) as row(item)
 ) page),30,'two pages contain each row once');
 select ok(not has_function_privilege('anon',
-  'public.private_journal_page_after_v2(text,text,date,text,uuid,text,date,timestamptz,timestamptz)',
+  'public.private_journal_page_after_v3(text,text,date,text,uuid,text,date,timestamptz,timestamptz)',
   'execute'),'anonymous cursor access is denied');
 select * from finish();
 rollback;

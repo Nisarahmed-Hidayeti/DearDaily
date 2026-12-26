@@ -753,11 +753,8 @@ export function AuthCallback() {
   )
 }
 export function RequireAccount({ children }: { children: React.ReactNode }) {
-  const { client, session, loading, error, recovery } = useAuth()
+  const { client, session, loading, error, recovery, signedOut } = useAuth()
   const location = useLocation()
-  const [wasSignedIn, setWasSignedIn] = useState(!!session)
-
-  if (session && !wasSignedIn) setWasSignedIn(true)
 
   if (loading)
     return (
@@ -767,7 +764,7 @@ export function RequireAccount({ children }: { children: React.ReactNode }) {
     )
   if (recovery) return <Navigate replace to="/auth/reset-password" />
   if (!session || error) {
-    if (wasSignedIn) return <Navigate replace to="/" />
+    if (signedOut) return <Navigate replace to="/" />
     const next = `${location.pathname}${location.search}`
     return (
       <Navigate

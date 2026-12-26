@@ -3,7 +3,7 @@
 create index journal_entries_owner_date_updated_id
   on public.journal_entries(user_id, entry_date desc, updated_at desc, id desc);
 
-create function public.private_journal_page_after_v2(
+create function public.private_journal_page_after_v3(
   search_text text,
   mood_filter text,
   date_filter date,
@@ -74,9 +74,9 @@ as $$
     id desc
   ), '[]'::jsonb) from page;
 $$;
-revoke all on function public.private_journal_page_after_v2(
+revoke all on function public.private_journal_page_after_v3(
   text, text, date, text, uuid, text, date, timestamptz, timestamptz
 ) from public, anon;
-grant execute on function public.private_journal_page_after_v2(
+grant execute on function public.private_journal_page_after_v3(
   text, text, date, text, uuid, text, date, timestamptz, timestamptz
 ) to authenticated;
