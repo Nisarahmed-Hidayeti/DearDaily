@@ -16,6 +16,7 @@ begin
   if caller is null or pinned is null then
     raise exception 'Sign in required' using errcode = '42501';
   end if;
+  perform deardaily_private.require_device_journal_mfa();
   perform pg_advisory_xact_lock(1752621, hashtext(caller::text));
   perform 1 from public.journal_entries
     where id = target and user_id = caller for key share;
