@@ -747,7 +747,7 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
       </MemoryRouter>,
     )
     await screen.findByText('Private account destination')
-    act(() => mock.emit('SIGNED_OUT', null))
+    mock.emit('SIGNED_OUT', null)
     await screen.findByText('Local guest workspace')
     expect(screen.queryByText('Private account destination')).not.toBeInTheDocument()
   })
@@ -759,11 +759,11 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
     }
     const mock = mockClient()
     render(
-      <MemoryRouter initialEntries={['/account/privacy?tab=exports']}>
+      <MemoryRouter initialEntries={['/account?tab=exports']}>
         <AuthProvider client={mock.client}>
           <Routes>
             <Route
-              path="/account/privacy"
+              path="/account"
               element={
                 <RequireAccount>
                   <p>Private account destination</p>
@@ -777,7 +777,7 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
     )
     expect(
       await screen.findByText(
-        '?next=%2Faccount%2Fprivacy%3Ftab%3Dexports',
+        '?next=%2Faccount%3Ftab%3Dexports',
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText('Private account destination')).not.toBeInTheDocument()
