@@ -114,6 +114,7 @@ describe('DearDaily prototype', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Details & share' }),
     )
+    await userEvent.click(screen.getByRole('button', { name: 'Add mood' }))
     await userEvent.click(screen.getByRole('button', { name: /Happy/ }))
     expect(screen.getByRole('button', { name: /Happy/ })).toHaveAttribute(
       'aria-pressed',
@@ -160,11 +161,9 @@ describe('DearDaily prototype', () => {
       'A private thought to keep',
     )
     await userEvent.click(primaryLink('My Journal'))
-    const savedPage = await screen.findByRole(
-      'link',
-      { name: /A private thought to keep/ },
-      { timeout: 5000 },
-    )
+    const savedPage = await screen.findByRole('link', {
+      name: /A private thought to keep/,
+    })
     expect(savedPage).toBeInTheDocument()
     await userEvent.click(savedPage)
     expect(await screen.findByLabelText('Journal body')).toHaveValue(

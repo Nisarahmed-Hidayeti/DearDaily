@@ -25,7 +25,6 @@ import type { EntrySummary, JournalCursor } from '../journal/journalApi'
 import type { HomeMemory } from './HomeSanctuary'
 import { journalStats } from '../journal/journalStats'
 import { HomeSanctuary } from './HomeSanctuary'
-import { DeviceJournalMigrationNotice } from '../journal/DeviceJournalMigrationNotice'
 import {
   EntryQuickActions,
   EntryQuickActionsProvider,
@@ -66,7 +65,8 @@ export default function CloudDashboard({
   const scrollRestored = useRef(false)
   useLayoutEffect(() => {
     const locationState = window.history.state?.usr as
-      { restoreJournalScroll?: number } | undefined
+      | { restoreJournalScroll?: number }
+      | undefined
     if (
       library &&
       status === 'ready' &&
@@ -124,10 +124,7 @@ export default function CloudDashboard({
     void client
       .from('public_stories')
       .select('id')
-      .in(
-        'id',
-        rows.map((row) => row.id),
-      )
+      .in('id', rows.map((row) => row.id))
       .then(({ data, error }) => {
         if (!active) return
         setPublishedSnapshot({
@@ -243,7 +240,6 @@ export default function CloudDashboard({
       )}
       {
         <>
-          <DeviceJournalMigrationNotice />
           {!library && (
             <HomeSanctuary
               memories={homeRows}

@@ -1,6 +1,21 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { expect, it, vi } from 'vitest'
-import { newDraft, saveEntry } from './journalApi'
+import { entryTitle, newDraft, saveEntry } from './journalApi'
+
+it('keeps an intentionally empty title empty in cloud storage', async () => {
+  const query = {
+    insert: vi.fn().mockReturnThis(),
+    select: vi.fn().mockReturnThis(),
+    single: vi.fn().mockResolvedValue({ data: { id: 'synthetic-entry' }, error: null }),
+  }
+  const draft = newDraft()
+  const client = { from: () => query } as unknown as SupabaseClient
+  await saveEntry(client, 'synthetic-owner', 'synthetic-entry', draft, null)
+  expect(query.insert).toHaveBeenCalledWith(
+    expect.objectContaining({ title: '', entry_date: draft.entry_date }),
+  )
+  expect(entryTitle('', draft.entry_date)).not.toBe('')
+})
 
 it.each([
   [0, null, 'retryable'],

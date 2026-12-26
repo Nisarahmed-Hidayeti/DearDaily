@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { newDraft } from './journalApi'
 import {
   deleteDeviceDraft,
-  ensureDeviceJournalIdentity,
-  readDeviceJournalIdentity,
+  deviceTransferId,
   saveDeviceDraft,
   saveDeviceDraftIfUnchanged,
   setDeviceDraftPin,
@@ -31,29 +30,18 @@ beforeEach(() => {
   })
 })
 
-describe('independent local journal identity', () => {
+describe('guest draft transfer', () => {
   const id = '22000000-0000-4000-8000-000000000001'
-  it('creates one durable identity without deleting or rewriting journal content', async () => {
+  const query = `?deviceDraft=${id}`
+  it('reuses the locally saved draft ID until a confirmed transfer removes the device copy', async () => {
+    expect(deviceTransferId(query)).toBeUndefined()
     expect(
       await saveDeviceDraft({ ...newDraft(), body: 'Disposable writing' }, id),
     ).toBe(true)
-    const before = getDeviceDraft(id)!
-    const identity = await ensureDeviceJournalIdentity()
-    expect(identity.ok).toBe(true)
-    if (!identity.ok) return
-    expect(identity.drafts).toHaveLength(1)
-    expect(identity.drafts[0]).toMatchObject({
-      id,
-      title: before.title,
-      body: before.body,
-      mood: before.mood,
-      tags: before.tags,
-      entry_date: before.entry_date,
-      device_journal_id: identity.id,
-    })
-    expect(identity.drafts[0].device_journal_key).toMatch(/^[\da-f]{64}$/)
-    expect(readDeviceJournalIdentity()).toBe(identity.id)
-    expect(getDeviceDraft(id)?.body).toBe('Disposable writing')
+    expect(deviceTransferId(query)).toBe(id)
+    expect(deviceTransferId(query)).toBe(id)
+    await deleteDeviceDraft(id)
+    expect(deviceTransferId(query)).toBeUndefined()
   })
 
   it('cannot claim a transfer is available when storage is full', async () => {
@@ -61,7 +49,7 @@ describe('independent local journal identity', () => {
       throw new DOMException('Test storage limit', 'QuotaExceededError')
     })
     expect(await saveDeviceDraft(newDraft(), id)).toBe(false)
-    expect((await ensureDeviceJournalIdentity()).ok).toBe(false)
+    expect(deviceTransferId(query)).toBeUndefined()
   })
 
   it('keeps a device pin when the entry is edited and can clear it', async () => {
@@ -93,23 +81,20 @@ describe('independent local journal identity', () => {
         { id: 'incomplete', body: 'Keep this record too' },
       ]),
     ],
-  ])(
-    'preserves %s bytes when a mutation cannot safely read the collection',
-    async (_label, bytes) => {
-      localStorage.setItem(storageKey, bytes)
+  ])('preserves %s bytes when a mutation cannot safely read the collection', async (_label, bytes) => {
+    localStorage.setItem(storageKey, bytes)
 
-      expect(
-        await saveDeviceDraft({ ...newDraft(), body: 'New words' }, id),
-      ).toBe(false)
-      expect(localStorage.getItem(storageKey)).toBe(bytes)
+    expect(
+      await saveDeviceDraft({ ...newDraft(), body: 'New words' }, id),
+    ).toBe(false)
+    expect(localStorage.getItem(storageKey)).toBe(bytes)
 
-      expect(await setDeviceDraftPin(id, true)).toBe(false)
-      expect(localStorage.getItem(storageKey)).toBe(bytes)
+    expect(await setDeviceDraftPin(id, true)).toBe(false)
+    expect(localStorage.getItem(storageKey)).toBe(bytes)
 
-      expect(await deleteDeviceDraft(id)).toBe(false)
-      expect(localStorage.getItem(storageKey)).toBe(bytes)
-    },
-  )
+    expect(await deleteDeviceDraft(id)).toBe(false)
+    expect(localStorage.getItem(storageKey)).toBe(bytes)
+  })
 
   it('does not rewrite a valid collection when deleting an unknown ID', async () => {
     const bytes = JSON.stringify([
@@ -143,13 +128,13 @@ describe('independent local journal identity', () => {
     expect(
       await saveDeviceDraft({ ...newDraft(), body: 'Updated words' }, id),
     ).toBe(true)
-    expect(
-      JSON.parse(localStorage.getItem(storageKey)!)[0].futureField,
-    ).toEqual({ keep: true })
+    expect(JSON.parse(localStorage.getItem(storageKey)!)[0].futureField).toEqual(
+      { keep: true },
+    )
     expect(await setDeviceDraftPin(id, true)).toBe(true)
-    expect(
-      JSON.parse(localStorage.getItem(storageKey)!)[0].futureField,
-    ).toEqual({ keep: true })
+    expect(JSON.parse(localStorage.getItem(storageKey)!)[0].futureField).toEqual(
+      { keep: true },
+    )
   })
 
   it('does not write when reading local storage is unavailable', async () => {
@@ -189,6 +174,16 @@ describe('independent local journal identity', () => {
 
     localStorage.setItem(storageKey, '{"unfinished":')
     expect(getDeviceDraftStorageSnapshot().status).toBe('corrupt')
+  })
+  it('keeps an unset mood readable and writable in the local journal', async () => {
+    const draft = { ...newDraft(), mood: null, title: 'No assumed mood' }
+    expect(await saveDeviceDraft(draft, id)).toBe(true)
+    expect(getDeviceDraftStorageSnapshot().status).toBe('valid')
+    expect(getDeviceDraft(id)?.mood).toBeNull()
+    expect(
+      await saveDeviceDraft({ ...draft, body: 'Still editable' }, id),
+    ).toBe(true)
+    expect(getDeviceDraft(id)?.body).toBe('Still editable')
   })
 
   it('preserves the entire collection when a nested rich document is invalid', async () => {
@@ -247,9 +242,7 @@ describe('independent local journal identity', () => {
 
   it('keeps independent edits and rejects a stale same-entry save or deleted entry resurrection', async () => {
     const secondId = '22000000-0000-4000-8000-000000000003'
-    expect(
-      await saveDeviceDraft({ ...newDraft(), body: 'Entry one' }, id),
-    ).toBe(true)
+    expect(await saveDeviceDraft({ ...newDraft(), body: 'Entry one' }, id)).toBe(true)
     expect(
       await saveDeviceDraft({ ...newDraft(), body: 'Entry two' }, secondId),
     ).toBe(true)
@@ -258,22 +251,18 @@ describe('independent local journal identity', () => {
     const staleTab = getDeviceDraft(id)!
     const otherEntryTab = getDeviceDraft(secondId)!
     expect(
-      (
-        await saveDeviceDraftIfUnchanged(
-          { ...otherEntryTab, body: 'Entry two updated' },
-          secondId,
-          otherEntryTab,
-        )
-      ).ok,
+      (await saveDeviceDraftIfUnchanged(
+        { ...otherEntryTab, body: 'Entry two updated' },
+        secondId,
+        otherEntryTab,
+      )).ok,
     ).toBe(true)
     expect(
-      (
-        await saveDeviceDraftIfUnchanged(
-          { ...firstTab, body: 'First tab update' },
-          id,
-          firstTab,
-        )
-      ).ok,
+      (await saveDeviceDraftIfUnchanged(
+        { ...firstTab, body: 'First tab update' },
+        id,
+        firstTab,
+      )).ok,
     ).toBe(true)
     const afterFirstSave = getDeviceDraft(id)!
     const staleResult = await saveDeviceDraftIfUnchanged(

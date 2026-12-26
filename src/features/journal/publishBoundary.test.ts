@@ -1,6 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { expect, it, vi } from 'vitest'
-import { publishStory, type JournalEntry } from './journalApi'
+import {
+  publishStory,
+  publicStoryTitle,
+  type JournalEntry,
+} from './journalApi'
 import { documentFromText } from '../rich-editor/document'
 vi.mock('../rich-editor/config', () => ({
   richEditorEnabled: true,
@@ -27,6 +31,7 @@ it('the real publishing API strips saved private preferences and never copies pr
     id: 'synthetic',
     title: 'Approved title',
     body: 'Approved writing',
+    entry_date: '2026-10-29',
     mood: 'Low',
     tags: ['PRIVATE'],
     category: 'Personal',
@@ -43,4 +48,8 @@ it('the real publishing API strips saved private preferences and never copies pr
   expect(snapshot.writing_document).not.toHaveProperty('publication')
   expect(snapshot.body).toBe('Approved writing')
   expect(entry.writing_document?.publication?.tags).toBe('only-public')
+})
+it('uses a neutral public title for a date-generated private title', () => {
+  expect(publicStoryTitle('December 22, 2026', '2026-12-22')).toBe('Untitled story')
+  expect(publicStoryTitle('Private title', '2026-12-22', 'Existing public title')).toBe('Existing public title')
 })

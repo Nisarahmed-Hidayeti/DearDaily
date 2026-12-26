@@ -49,6 +49,7 @@ const RegistrationSecurityCheck = import.meta.env.DEV
 const LegalPage = lazy(() => import('./features/legal/LegalPage'))
 import Dashboard from './features/dashboard/Dashboard'
 const Editor = lazy(() => import('./features/journal/Editor'))
+import GuestJournalCopyStatus from './features/journal/GuestJournalCopyStatus'
 const Explore = lazy(() => import('./features/explore/Explore'))
 const StoryDetail = lazy(() =>
   import('./features/explore/Explore').then((module) => ({
@@ -70,7 +71,6 @@ import {
   AuthPage,
   AuthCallback,
   RequireAccount,
-  RequirePrivateAssurance,
 } from './features/auth/AuthPages'
 const Account = lazy(() => import('./features/auth/Account'))
 const OwnerAdmin = lazy(() => import('./features/admin/OwnerAdmin'))
@@ -103,9 +103,9 @@ function ThemedRoutes() {
           Skip to content
         </a>
         <AuthStatus />
+        <GuestJournalCopyStatus />
         <Suspense fallback={<LoadingState>Opening your space…</LoadingState>}>
           <Routes>
-            <Route path="/app" element={<LegacyHome />} />
             <Route path="/privacy" element={<LegalPage kind="privacy" />} />
             <Route path="/terms" element={<LegalPage kind="terms" />} />
             {(
@@ -247,41 +247,33 @@ function ThemedRoutes() {
                   <Route
                     path="/account/public-profile"
                     element={
-                      <RequirePrivateAssurance>
-                        <RequireAccount>
-                          <ProfileSettings />
-                        </RequireAccount>
-                      </RequirePrivateAssurance>
+                      <RequireAccount>
+                        <ProfileSettings />
+                      </RequireAccount>
                     }
                   />
                   <Route
                     path="/app/published"
                     element={
-                      <RequirePrivateAssurance>
-                        <RequireAccount>
-                          <PublishedManager />
-                        </RequireAccount>
-                      </RequirePrivateAssurance>
+                      <RequireAccount>
+                        <PublishedManager />
+                      </RequireAccount>
                     }
                   />
                   <Route
                     path="/moderation"
                     element={
-                      <RequirePrivateAssurance>
-                        <RequireAccount>
-                          <Moderation />
-                        </RequireAccount>
-                      </RequirePrivateAssurance>
+                      <RequireAccount>
+                        <Moderation />
+                      </RequireAccount>
                     }
                   />
                   <Route
                     path="/account/privacy"
                     element={
-                      <RequirePrivateAssurance>
-                        <RequireAccount>
-                          <AccountPrivacy />
-                        </RequireAccount>
-                      </RequirePrivateAssurance>
+                      <RequireAccount>
+                        <AccountPrivacy />
+                      </RequireAccount>
                     }
                   />
                 </>
@@ -298,67 +290,23 @@ function ThemedRoutes() {
                   />
                 </>
               )}
-              <Route
-                index
-                element={
-                  <RequirePrivateAssurance>
-                    <Dashboard />
-                  </RequirePrivateAssurance>
-                }
-              />
-              <Route
-                path="/app/journal"
-                element={
-                  <RequirePrivateAssurance>
-                    <Dashboard library />
-                  </RequirePrivateAssurance>
-                }
-              />
+              <Route index element={<Dashboard />} />
+              <Route path="/app" element={<LegacyHome />} />
+              <Route path="/app/journal" element={<Dashboard library />} />
               <Route
                 path="/account"
                 element={
-                  <RequirePrivateAssurance>
-                    <RequireAccount>
-                      {communityEnabled ? (
-                        <ProfileSettings key={session?.user.id} />
-                      ) : (
-                        <Account key={session?.user.id} />
-                      )}
-                    </RequireAccount>
-                  </RequirePrivateAssurance>
+                  <RequireAccount>
+                    <Account key={session?.user.id} />
+                  </RequireAccount>
                 }
               />
-              <Route
-                path="/app/write"
-                element={
-                  <RequirePrivateAssurance>
-                    <Editor />
-                  </RequirePrivateAssurance>
-                }
-              />
-              <Route
-                path="/app/write/:id"
-                element={
-                  <RequirePrivateAssurance>
-                    <Editor />
-                  </RequirePrivateAssurance>
-                }
-              />
-              <Route
-                path="/app/settings"
-                element={
-                  <RequirePrivateAssurance>
-                    <Settings />
-                  </RequirePrivateAssurance>
-                }
-              />
+              <Route path="/app/write" element={<Editor />} />
+              <Route path="/app/write/:id" element={<Editor />} />
+              <Route path="/app/settings" element={<Settings />} />
               <Route
                 path="/app/entries/:id"
-                element={
-                  <RequirePrivateAssurance>
-                    <StoryDetail personal />
-                  </RequirePrivateAssurance>
-                }
+                element={<StoryDetail personal />}
               />
               <Route path="/explore" element={<Explore />} />
               <Route path="/explore/samples" element={<DemoExplore />} />
