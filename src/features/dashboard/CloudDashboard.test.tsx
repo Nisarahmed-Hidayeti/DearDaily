@@ -35,6 +35,7 @@ it.each([false, true])(
           title: 'Synthetic entry',
           body: 'A test page.',
           entry_date: '2026-12-01',
+          updated_at: '2026-12-01T12:00:00.000Z',
           status: 'saved',
           tags: [],
           mood: 'Calm',

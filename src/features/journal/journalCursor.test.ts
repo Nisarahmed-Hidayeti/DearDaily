@@ -7,8 +7,8 @@ it('uses the last displayed row as the cursor and keeps the lookahead for the ne
     id: `entry-${index}`,
     title: `Entry ${index}`,
     entry_date: '2026-11-30',
+    updated_at: `2026-11-30T10:${String(index).padStart(2, '0')}:00.000Z`,
     pinned_at: null,
-    sort_updated_at: '2026-11-30T12:00:00.000Z',
   }))
   const rpc = vi
     .fn()
@@ -29,7 +29,7 @@ it('uses the last displayed row as the cursor and keeps the lookahead for the ne
     'private_journal_page_after_v2',
     expect.objectContaining({
       after_id: 'entry-23',
-      after_updated_at: '2026-11-30T12:00:00.000Z',
+      after_updated_at: '2026-11-30T10:23:00.000Z',
     }),
   )
 })

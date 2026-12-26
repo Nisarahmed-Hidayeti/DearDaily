@@ -70,6 +70,9 @@ describe('real editor presentation', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Details & share' }),
     )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Share & publish' }),
+    )
     expect(screen.getByRole('button', { name: 'Publish story' })).toBeDisabled()
     await userEvent.type(screen.getByLabelText('Entry title'), 'My first page')
     await userEvent.type(screen.getByLabelText('Journal body'), 'Private words')
@@ -91,9 +94,8 @@ describe('real editor presentation', () => {
       'Publish this snapshot with only',
     )
     await userEvent.click(screen.getByRole('button', { name: 'Publish now' }))
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Details & share' }),
-    )
+    await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Share & publish' }))
     await screen.findByRole('button', { name: 'Unpublish story' })
     expect(publishStory).toHaveBeenCalledWith(
       {},
@@ -136,7 +138,7 @@ describe('real editor presentation', () => {
     expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
   })
 
-  it('does not import or delete a local journal from a legacy deviceDraft query', async () => {
+  it('keeps local writing untouched when an old transfer link is opened', async () => {
     const id = '33000000-0000-4000-8000-000000000001'
     expect(
       await saveDeviceDraft(
@@ -148,33 +150,17 @@ describe('real editor presentation', () => {
         id,
       ),
     ).toBe(true)
-    const original = localStorage.getItem('deardaily.device-drafts.v1')
     editor(`/app/write?deviceDraft=${id}`)
-    expect(await screen.findByLabelText('Journal body')).toHaveValue('')
-    expect(screen.queryByText('Synthetic transfer writing')).toBeNull()
-    expect(saveEntry).not.toHaveBeenCalledWith(
-      {},
-      'writer-a',
-      id,
-      expect.anything(),
-      null,
-    )
-    expect(localStorage.getItem('deardaily.device-drafts.v1')).toBe(original)
-    expect(getDeviceDraft(id)?.body).toBe('Synthetic transfer writing')
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Your local journal is still here.',
+      }),
+    ).toBeInTheDocument()
+    expect(saveEntry).not.toHaveBeenCalled()
+    expect(getDeviceDraft(id)).toMatchObject({
+      title: 'Synthetic transfer',
+      body: 'Synthetic transfer writing',
+    })
   })
 
-  it('does not let authenticated cloud navigation expose local entry previews', async () => {
-    const id = '33000000-0000-4000-8000-000000000002'
-    const originalDraft = {
-      ...newDraft(),
-      title: 'Transfer snapshot',
-      body: 'Original writing',
-    }
-    expect(await saveDeviceDraft(originalDraft, id)).toBe(true)
-    editor(`/app/write?deviceDraft=${id}`)
-    expect(await screen.findByLabelText('Journal body')).toHaveValue('')
-    expect(screen.queryByText('Original writing')).toBeNull()
-    expect(saveEntry).not.toHaveBeenCalled()
-    expect(getDeviceDraft(id)?.body).toBe('Original writing')
-  })
 })

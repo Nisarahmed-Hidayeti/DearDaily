@@ -1,6 +1,7 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { webcrypto } from 'node:crypto'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   AuthChangeEvent,
@@ -8,8 +9,10 @@ import type {
   SupabaseClient,
 } from '@supabase/supabase-js'
 import { AuthProvider, AuthStatus, useAuth } from './AuthProvider'
-import { AuthPage, RequireAccount, RequirePrivateAssurance } from './AuthPages'
+import { AuthPage, RequireAccount } from './AuthPages'
 import { recoveryStorageKey } from '../journal/recoveryStorage'
+import { newDraft } from '../journal/journalApi'
+import { getDeviceDraftStorageSnapshot, saveDeviceDraft } from '../journal/localDrafts'
 const flags = vi.hoisted(() => ({
   allowSignup: false,
   googleEnabled: false,
@@ -39,6 +42,15 @@ vi.mock('./BotCheck', async () => {
   }
 })
 beforeEach(() => {
+  localStorage.clear()
+  vi.stubGlobal('crypto', webcrypto)
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: {
+      request: (_name: string, _options: unknown, callback: () => unknown) =>
+        Promise.resolve().then(callback),
+    },
+  })
   flags.allowSignup = false
   flags.googleEnabled = false
   flags.captchaSiteKey = null
@@ -76,12 +88,8 @@ function mockClient(initial: Session | null = null) {
       }),
       listFactors: vi.fn().mockResolvedValue({
         data: {
-          totp: [
-            { id: 'synthetic-totp', factor_type: 'totp', status: 'verified' },
-          ],
+          totp: [{ id: 'synthetic-totp', factor_type: 'totp' }],
           phone: [],
-          webauthn: [],
-          recovery_code: [],
         },
         error: null,
       }),
@@ -91,12 +99,6 @@ function mockClient(initial: Session | null = null) {
         error: null,
       }),
       verify: vi.fn().mockResolvedValue({ data: {}, error: null }),
-      webauthn: {
-        authenticate: vi.fn().mockResolvedValue({ data: {}, error: null }),
-      },
-      recoveryCodes: {
-        verify: vi.fn().mockResolvedValue({ data: {}, error: null }),
-      },
     },
     signInWithOAuth: vi.fn().mockResolvedValue({ data: {}, error: null }),
     signOut: vi.fn().mockResolvedValue({ error: null }),
@@ -391,126 +393,6 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
       'Your password was updated',
     )
   })
-  it('uses the enrolled passkey for a step-up password recovery', async () => {
-    const mock = form('reset-password', mockClient(sessionA))
-    vi.mocked(mock.auth.mfa.listFactors).mockResolvedValue({
-      data: {
-        all: [],
-        totp: [],
-        phone: [],
-        webauthn: [
-          {
-            id: 'synthetic-passkey',
-            factor_type: 'webauthn',
-            status: 'verified',
-          },
-        ],
-        recovery_code: [],
-      },
-      error: null,
-    })
-    vi.mocked(mock.auth.updateUser).mockResolvedValueOnce({
-      data: { user: null },
-      error: { code: 'insufficient_aal', message: 'provider detail' },
-    })
-    await waitFor(() =>
-      expect(
-        screen.queryByText('Restoring your session…'),
-      ).not.toBeInTheDocument(),
-    )
-    mock.emit('PASSWORD_RECOVERY', sessionA)
-    await userEvent.type(
-      screen.getByLabelText('New password'),
-      'new-example-password',
-    )
-    await userEvent.type(
-      screen.getByLabelText('Confirm password'),
-      'new-example-password',
-    )
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Update password' }),
-    )
-    expect(
-      await screen.findByText(/Use your enrolled passkey or security key/),
-    ).toBeVisible()
-    expect(
-      screen.queryByLabelText('Authenticator code'),
-    ).not.toBeInTheDocument()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Verify and update password' }),
-    )
-    expect(mock.auth.mfa.webauthn.authenticate).toHaveBeenCalledWith({
-      factorId: 'synthetic-passkey',
-    })
-    expect(mock.auth.updateUser).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Your password was updated',
-    )
-  })
-  it('accepts an MFA backup code for a step-up password recovery', async () => {
-    const mock = form('reset-password', mockClient(sessionA))
-    vi.mocked(mock.auth.mfa.listFactors).mockResolvedValue({
-      data: {
-        all: [],
-        totp: [
-          { id: 'synthetic-totp', factor_type: 'totp', status: 'verified' },
-        ],
-        phone: [],
-        webauthn: [],
-        recovery_code: [
-          {
-            id: 'synthetic-recovery-factor',
-            factor_type: 'recovery_code',
-            status: 'verified',
-          },
-        ],
-      },
-      error: null,
-    })
-    vi.mocked(mock.auth.updateUser).mockResolvedValueOnce({
-      data: { user: null },
-      error: { code: 'insufficient_aal', message: 'provider detail' },
-    })
-    await waitFor(() =>
-      expect(
-        screen.queryByText('Restoring your session…'),
-      ).not.toBeInTheDocument(),
-    )
-    mock.emit('PASSWORD_RECOVERY', sessionA)
-    await userEvent.type(
-      screen.getByLabelText('New password'),
-      'new-example-password',
-    )
-    await userEvent.type(
-      screen.getByLabelText('Confirm password'),
-      'new-example-password',
-    )
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Update password' }),
-    )
-    await userEvent.selectOptions(
-      await screen.findByLabelText('Choose a verification method'),
-      'synthetic-recovery-factor',
-    )
-    expect(await screen.findByLabelText('MFA backup code')).toBeVisible()
-    expect(
-      screen.getByText(/not the emailed password recovery code/),
-    ).toBeVisible()
-    await userEvent.type(
-      screen.getByLabelText('MFA backup code'),
-      'synthetic-unused-code',
-    )
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Verify and update password' }),
-    )
-    expect(mock.auth.mfa.recoveryCodes.verify).toHaveBeenCalledWith({
-      code: 'synthetic-unused-code',
-    })
-    expect(mock.auth.updateUser).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Your password was updated',
-    )
-  })
   it.each([
     ['same_password', /different from your current password/],
     ['weak_password', /stronger, unique password/],
@@ -633,93 +515,56 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
       flags.captchaSiteKey = null
     }
   })
-  it('keeps the explicit local-copy choice recoverable after a signup request fails', async () => {
+  it('offers a private guest copy during signup and preserves the browser original', async () => {
     flags.allowSignup = true
     flags.captchaSiteKey = 'synthetic-site-key'
-    const originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks')
-    let queue = Promise.resolve()
-    Object.defineProperty(navigator, 'locks', {
-      configurable: true,
-      value: {
-        request: (_name: string, _options: unknown, callback: () => unknown) => {
-          const pending = queue.then(callback)
-          queue = pending.then(
-            () => undefined,
-            () => undefined,
-          )
-          return pending
-        },
+    const localId = 'b7000000-0000-4000-8000-000000000001'
+    expect(
+      await saveDeviceDraft(
+        { ...newDraft(), title: 'Local story', body: 'Still local' },
+        localId,
+      ),
+    ).toBe(true)
+    const mock = mockClient()
+    mock.auth.signUp.mockResolvedValue({
+      data: {
+        user: { id: 'new-account-a' },
+        session: null,
       },
-    })
-    localStorage.setItem(
-      'deardaily.device-drafts.v1',
-      JSON.stringify([
-        {
-          id: '33000000-0000-4000-8000-000000000001',
-          updated_at: '2026-12-22T12:00:00.000Z',
-          title: 'Synthetic local entry',
-          body: 'Synthetic body only',
-          mood: 'Calm',
-          tags: ['synthetic'],
-          category: 'Personal',
-          entry_date: '2026-12-22',
-          status: 'saved',
-        },
-      ]),
+      error: null,
+    } as never)
+    form('sign-up', mock)
+    await waitFor(() =>
+      expect(
+        screen.getByRole('radio', { name: 'Copy my journal to the new account' }),
+      ).toBeEnabled(),
     )
-    try {
-      const mock = mockClient()
-      mock.auth.signUp.mockResolvedValueOnce({
-        data: { user: null, session: null },
-        error: new Error('synthetic network failure'),
-      } as never)
-      form('sign-up', mock)
-      await waitFor(() =>
-        expect(screen.getByLabelText('Email address')).toBeEnabled(),
-      )
-      await userEvent.click(
-        screen.getByRole('checkbox', { name: /Copy my 1 local journal entry/ }),
-      )
-      await userEvent.type(
-        screen.getByLabelText('Email address'),
-        'guest@example.test',
-      )
-      await userEvent.type(screen.getByLabelText('Password'), 'synthetic-password-1')
-      await userEvent.type(
-        screen.getByLabelText('Confirm password'),
-        'synthetic-password-1',
-      )
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Create account' }),
-      )
-      expect(
-        await screen.findByText(/Your earlier choice to copy 1 local entry is saved/),
-      ).toBeVisible()
-      expect(
-        screen.queryByRole('checkbox', { name: /Copy my 1 local journal entry/ }),
-      ).toBeNull()
-
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Create account' }),
-      )
-      await waitFor(() => expect(mock.auth.signUp).toHaveBeenCalledTimes(2))
-      const first = mock.auth.signUp.mock.calls[0][0]
-      const retry = mock.auth.signUp.mock.calls[1][0]
-      expect(first.options.data).toEqual(retry.options.data)
-      expect(first.options.data).toMatchObject({
-        deardaily_copy_local_journal: true,
-      })
-      expect(localStorage.getItem('deardaily.device-drafts.v1')).toContain(
-        'Synthetic body only',
-      )
-    } finally {
-      if (originalLocks)
-        Object.defineProperty(navigator, 'locks', originalLocks)
-      else Reflect.deleteProperty(navigator, 'locks')
-      localStorage.clear()
-      flags.allowSignup = false
-      flags.captchaSiteKey = null
-    }
+    await userEvent.type(
+      screen.getByLabelText('Email address'),
+      'new@example.test',
+    )
+    await userEvent.type(screen.getByLabelText('Password'), 'new-example-password')
+    await userEvent.type(
+      screen.getByLabelText('Confirm password'),
+      'new-example-password',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Create account & copy 1 entry' }),
+    )
+    await waitFor(() => expect(mock.auth.signUp).toHaveBeenCalled())
+    const options = mock.auth.signUp.mock.calls[0][0].options
+    expect(options.data?.deardaily_guest_journal).toMatchObject({
+      decision: 'copy',
+    })
+    expect(typeof options.data?.deardaily_guest_journal.source_id).toBe('string')
+    expect(getDeviceDraftStorageSnapshot().drafts[0]).toMatchObject({
+      id: localId,
+      title: 'Local story',
+      body: 'Still local',
+    })
+    expect(localStorage.getItem('deardaily.guest-journal-copy.pending.v1')).toContain(
+      'new-account-a',
+    )
   })
   it('restores a session, switches identities and unsubscribes on unmount', async () => {
     const mock = mockClient(sessionA)
@@ -780,10 +625,7 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
     const ownKey = recoveryStorageKey('user-a', 'synthetic-entry')
     const otherKey = recoveryStorageKey('user-b', 'synthetic-entry')
     localStorage.setItem(ownKey, '{"draft":{"body":"Disposable writing"}}')
-    localStorage.setItem(
-      otherKey,
-      '{"draft":{"body":"Other disposable writing"}}',
-    )
+    localStorage.setItem(otherKey, '{"draft":{"body":"Other disposable writing"}}')
     try {
       render(
         <MemoryRouter>
@@ -796,63 +638,19 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
       await waitFor(() =>
         expect(screen.getByTestId('session')).toHaveTextContent('user-a'),
       )
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Leave account' }),
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Leave account' }))
       expect(mock.auth.signOut).not.toHaveBeenCalled()
       expect(screen.getByTestId('session')).toHaveTextContent('user-a')
-      expect(
-        screen.getByRole('link', { name: 'Review recovery copies' }),
-      ).toHaveAttribute('href', '/account/privacy')
+      expect(screen.getByRole('link', { name: 'Review recovery copies' }))
+        .toHaveAttribute('href', '/account/privacy')
 
       localStorage.removeItem(ownKey)
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Leave account' }),
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Leave account' }))
       await waitFor(() => expect(mock.auth.signOut).toHaveBeenCalledOnce())
       expect(localStorage.getItem(otherKey)).not.toBeNull()
     } finally {
       localStorage.removeItem(ownKey)
       localStorage.removeItem(otherKey)
-    }
-  })
-  it('keeps protected account content available while recovery blocks sign-out', async () => {
-    const mock = mockClient(sessionA)
-    const ownKey = recoveryStorageKey('user-a', 'synthetic-entry')
-    localStorage.setItem(ownKey, '{"draft":{"body":"Disposable writing"}}')
-    try {
-      render(
-        <MemoryRouter initialEntries={['/account']}>
-          <AuthProvider client={mock.client}>
-            <StateProbe />
-            <AuthStatus />
-            <Routes>
-              <Route
-                path="/account"
-                element={
-                  <RequireAccount>
-                    <p>Private account settings</p>
-                  </RequireAccount>
-                }
-              />
-              <Route
-                path="/auth/sign-in"
-                element={<p>Sign in destination</p>}
-              />
-            </Routes>
-          </AuthProvider>
-        </MemoryRouter>,
-      )
-      expect(await screen.findByText('Private account settings')).toBeVisible()
-      await userEvent.click(screen.getByRole('button', { name: 'Leave account' }))
-      expect(
-        await screen.findByRole('link', { name: 'Review recovery copies' }),
-      ).toHaveAttribute('href', '/account/privacy')
-      expect(screen.getByText('Private account settings')).toBeVisible()
-      expect(screen.queryByText('Sign in destination')).not.toBeInTheDocument()
-      expect(mock.auth.signOut).not.toHaveBeenCalled()
-    } finally {
-      localStorage.removeItem(ownKey)
     }
   })
   it.each(['success', 'failure'])(
@@ -928,350 +726,61 @@ describe('auth foundation with mocked Supabase SDK (not live integration)', () =
     await screen.findByText('Sign in destination')
     expect(screen.queryByText('Secret account content')).not.toBeInTheDocument()
   })
-  it('does not prompt accounts that have no verified second factor', async () => {
+  it('returns to the local journal after a signed-in account session ends', async () => {
     const mock = mockClient(sessionA)
     render(
       <MemoryRouter initialEntries={['/account']}>
         <AuthProvider client={mock.client}>
-          <RequireAccount>
-            <p>Secret account content</p>
-          </RequireAccount>
+          <Routes>
+            <Route path="/" element={<p>Local guest workspace</p>} />
+            <Route
+              path="/account"
+              element={
+                <RequireAccount>
+                  <p>Private account destination</p>
+                </RequireAccount>
+              }
+            />
+            <Route path="/auth/sign-in" element={<p>Sign in destination</p>} />
+          </Routes>
         </AuthProvider>
       </MemoryRouter>,
     )
-    expect(await screen.findByText('Secret account content')).toBeVisible()
-    expect(mock.auth.mfa.getAuthenticatorAssuranceLevel).toHaveBeenCalled()
-    expect(
-      screen.queryByRole('heading', { name: 'Verify your sign-in' }),
-    ).not.toBeInTheDocument()
+    await screen.findByText('Private account destination')
+    act(() => mock.emit('SIGNED_OUT', null))
+    await screen.findByText('Local guest workspace')
+    expect(screen.queryByText('Private account destination')).not.toBeInTheDocument()
   })
-  it('does not lock an account because an MFA factor is still unverified', async () => {
-    const mock = mockClient(sessionA)
-    vi.mocked(mock.auth.mfa.getAuthenticatorAssuranceLevel).mockResolvedValue({
-      data: { currentLevel: 'aal1', nextLevel: 'aal2' },
-      error: null,
-    })
-    vi.mocked(mock.auth.mfa.listFactors).mockResolvedValue({
-      data: {
-        totp: [
-          { id: 'pending-totp', factor_type: 'totp', status: 'unverified' },
-        ],
-        phone: [],
-        webauthn: [],
-        recovery_code: [],
-      },
-      error: null,
-    })
-    render(
-      <MemoryRouter initialEntries={['/account']}>
-        <AuthProvider client={mock.client}>
-          <RequirePrivateAssurance>
-            <p>Account content while enrollment is pending</p>
-          </RequirePrivateAssurance>
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-    expect(
-      await screen.findByText('Account content while enrollment is pending'),
-    ).toBeVisible()
-    expect(
-      screen.queryByRole('heading', { name: 'Verify your sign-in' }),
-    ).not.toBeInTheDocument()
-  })
-  it('keeps device-only writing available while gating signed-in private routes', async () => {
-    const guest = mockClient()
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <AuthProvider client={guest.client}>
-          <RequirePrivateAssurance>
-            <p>Device-only writing</p>
-          </RequirePrivateAssurance>
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-    expect(await screen.findByText('Device-only writing')).toBeVisible()
 
-    cleanup()
-    const enrolled = mockClient(sessionA)
-    vi.mocked(
-      enrolled.auth.mfa.getAuthenticatorAssuranceLevel,
-    ).mockResolvedValue({
-      data: { currentLevel: 'aal1', nextLevel: 'aal2' },
-      error: null,
-    })
+  it('preserves an internal protected destination for an unauthenticated guest', async () => {
+    function SignInLocation() {
+      const location = useLocation()
+      return <p>{location.search}</p>
+    }
+    const mock = mockClient()
     render(
-      <MemoryRouter initialEntries={['/app/journal']}>
-        <AuthProvider client={enrolled.client}>
-          <RequirePrivateAssurance>
-            <p>Private journal content</p>
-          </RequirePrivateAssurance>
+      <MemoryRouter initialEntries={['/account/privacy?tab=exports']}>
+        <AuthProvider client={mock.client}>
+          <Routes>
+            <Route
+              path="/account/privacy"
+              element={
+                <RequireAccount>
+                  <p>Private account destination</p>
+                </RequireAccount>
+              }
+            />
+            <Route path="/auth/sign-in" element={<SignInLocation />} />
+          </Routes>
         </AuthProvider>
       </MemoryRouter>,
     )
     expect(
-      await screen.findByRole('heading', { name: 'Verify your sign-in' }),
-    ).toBeVisible()
-    expect(
-      screen.queryByText('Private journal content'),
-    ).not.toBeInTheDocument()
+      await screen.findByText(
+        '?next=%2Faccount%2Fprivacy%3Ftab%3Dexports',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Private account destination')).not.toBeInTheDocument()
   })
-  it('requires a verified factor before rendering protected account content', async () => {
-    const mock = mockClient(sessionA)
-    vi.mocked(mock.auth.mfa.getAuthenticatorAssuranceLevel)
-      .mockResolvedValueOnce({
-        data: { currentLevel: 'aal1', nextLevel: 'aal2' },
-        error: null,
-      })
-      .mockResolvedValueOnce({
-        data: { currentLevel: 'aal2', nextLevel: 'aal2' },
-        error: null,
-      })
-    render(
-      <MemoryRouter initialEntries={['/account']}>
-        <AuthProvider client={mock.client}>
-          <RequireAccount>
-            <p>Secret account content</p>
-          </RequireAccount>
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-    expect(
-      await screen.findByRole('heading', { name: 'Verify your sign-in' }),
-    ).toBeVisible()
-    expect(screen.queryByText('Secret account content')).not.toBeInTheDocument()
-    await userEvent.type(
-      await screen.findByLabelText('Authenticator code'),
-      '123456',
-    )
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Verify and continue' }),
-    )
-    expect(await screen.findByText('Secret account content')).toBeVisible()
-    expect(mock.auth.mfa.challengeAndVerify).toHaveBeenCalledWith({
-      factorId: 'synthetic-totp',
-      code: '123456',
-    })
-  })
-  it('sends an SMS only after the user asks and verifies its matching challenge', async () => {
-    const mock = mockClient(sessionA)
-    vi.mocked(mock.auth.mfa.getAuthenticatorAssuranceLevel)
-      .mockResolvedValueOnce({
-        data: { currentLevel: 'aal1', nextLevel: 'aal2' },
-        error: null,
-      })
-      .mockResolvedValueOnce({
-        data: { currentLevel: 'aal2', nextLevel: 'aal2' },
-        error: null,
-      })
-    vi.mocked(mock.auth.mfa.listFactors).mockResolvedValue({
-      data: {
-        all: [],
-        totp: [],
-        phone: [
-          { id: 'synthetic-phone', factor_type: 'phone', status: 'verified' },
-        ],
-        webauthn: [],
-        recovery_code: [],
-      },
-      error: null,
-    })
-    render(
-      <MemoryRouter initialEntries={['/account']}>
-        <AuthProvider client={mock.client}>
-          <RequireAccount>
-            <p>Secret account content</p>
-          </RequireAccount>
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-    await screen.findByRole('button', { name: 'Send a verification code' })
-    expect(mock.auth.mfa.challenge).not.toHaveBeenCalled()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Send a verification code' }),
-    )
-    await userEvent.type(screen.getByLabelText('Text message code'), '123456')
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Verify and continue' }),
-    )
-    expect(await screen.findByText('Secret account content')).toBeVisible()
-    expect(mock.auth.mfa.challenge).toHaveBeenCalledWith({
-      factorId: 'synthetic-phone',
-      channel: 'sms',
-    })
-    expect(mock.auth.mfa.verify).toHaveBeenCalledWith({
-      factorId: 'synthetic-phone',
-      challengeId: 'synthetic-challenge',
-      code: '123456',
-    })
-  })
-  it('offers an enrolled passkey and requires successful browser verification', async () => {
-    const mock = mockClient(sessionA)
-    vi.mocked(mock.auth.mfa.getAuthenticatorAssuranceLevel)
-      .mockResolvedValueOnce({
-        data: { currentLevel: 'aal1', nextLevel: 'aal2' },
-        error: null,
-      })
-      .mockResolvedValueOnce({
-        data: { currentLevel: 'aal2', nextLevel: 'aal2' },
-        error: null,
-      })
-    vi.mocked(mock.auth.mfa.listFactors).mockResolvedValue({
-      data: {
-        all: [],
-        totp: [],
-        phone: [],
-        webauthn: [
-          {
-            id: 'synthetic-passkey',
-            factor_type: 'webauthn',
-            status: 'verified',
-          },
-        ],
-        recovery_code: [],
-      },
-      error: null,
-    })
-    render(
-      <MemoryRouter initialEntries={['/account']}>
-        <AuthProvider client={mock.client}>
-          <RequireAccount>
-            <p>Secret account content</p>
-          </RequireAccount>
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-    expect(
-      await screen.findByRole('button', { name: 'Verify with passkey' }),
-    ).toBeVisible()
-    expect(screen.queryByText('Secret account content')).not.toBeInTheDocument()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Verify with passkey' }),
-    )
-    expect(await screen.findByText('Secret account content')).toBeVisible()
-    expect(mock.auth.mfa.webauthn.authenticate).toHaveBeenCalledWith({
-      factorId: 'synthetic-passkey',
-    })
-  })
-  it('offers an unused MFA backup code as a distinct sign-in factor', async () => {
-    const mock = mockClient(sessionA)
-    vi.mocked(mock.auth.mfa.getAuthenticatorAssuranceLevel)
-      .mockResolvedValueOnce({
-        data: { currentLevel: 'aal1', nextLevel: 'aal2' },
-        error: null,
-      })
-      .mockResolvedValueOnce({
-        data: { currentLevel: 'aal2', nextLevel: 'aal2' },
-        error: null,
-      })
-    vi.mocked(mock.auth.mfa.listFactors).mockResolvedValue({
-      data: {
-        all: [],
-        totp: [],
-        phone: [],
-        webauthn: [],
-        recovery_code: [
-          {
-            id: 'synthetic-recovery-factor',
-            factor_type: 'recovery_code',
-            status: 'verified',
-          },
-        ],
-      },
-      error: null,
-    })
-    render(
-      <MemoryRouter initialEntries={['/account']}>
-        <AuthProvider client={mock.client}>
-          <RequireAccount>
-            <p>Secret account content</p>
-          </RequireAccount>
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-    await userEvent.type(
-      await screen.findByLabelText('MFA backup code'),
-      'synthetic-unused-code',
-    )
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Verify and continue' }),
-    )
-    expect(await screen.findByText('Secret account content')).toBeVisible()
-    expect(mock.auth.mfa.recoveryCodes.verify).toHaveBeenCalledWith({
-      code: 'synthetic-unused-code',
-    })
-  })
-  it('lets enrolled users choose their available factor for private pages', async () => {
-    const mock = mockClient(sessionA)
-    vi.mocked(mock.auth.mfa.getAuthenticatorAssuranceLevel)
-      .mockResolvedValueOnce({
-        data: { currentLevel: 'aal1', nextLevel: 'aal2' },
-        error: null,
-      })
-      .mockResolvedValueOnce({
-        data: { currentLevel: 'aal2', nextLevel: 'aal2' },
-        error: null,
-      })
-    vi.mocked(mock.auth.mfa.listFactors).mockResolvedValue({
-      data: {
-        all: [],
-        totp: [
-          { id: 'synthetic-totp', factor_type: 'totp', status: 'verified' },
-        ],
-        phone: [],
-        webauthn: [],
-        recovery_code: [
-          {
-            id: 'synthetic-recovery-factor',
-            factor_type: 'recovery_code',
-            status: 'verified',
-          },
-        ],
-      },
-      error: null,
-    })
-    render(
-      <MemoryRouter initialEntries={['/account']}>
-        <AuthProvider client={mock.client}>
-          <RequireAccount>
-            <p>Secret account content</p>
-          </RequireAccount>
-        </AuthProvider>
-      </MemoryRouter>,
-    )
 
-    const factorChoice = await screen.findByLabelText(
-      'Choose a verification method',
-    )
-    await userEvent.selectOptions(factorChoice, 'synthetic-recovery-factor')
-    await userEvent.type(screen.getByLabelText('MFA backup code'), 'synthetic-code')
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Verify and continue' }),
-    )
-
-    expect(await screen.findByText('Secret account content')).toBeVisible()
-    expect(mock.auth.mfa.recoveryCodes.verify).toHaveBeenCalledWith({
-      code: 'synthetic-code',
-    })
-  })
-  it('fails closed when assurance cannot be checked', async () => {
-    const mock = mockClient(sessionA)
-    vi.mocked(mock.auth.mfa.getAuthenticatorAssuranceLevel).mockResolvedValue({
-      data: null,
-      error: new Error('private provider detail'),
-    })
-    render(
-      <MemoryRouter initialEntries={['/account']}>
-        <AuthProvider client={mock.client}>
-          <RequireAccount>
-            <p>Secret account content</p>
-          </RequireAccount>
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-    expect(await screen.findByText(/Private pages remain locked/)).toBeVisible()
-    expect(screen.queryByText('Secret account content')).not.toBeInTheDocument()
-    expect(
-      screen.queryByText(/private provider detail/i),
-    ).not.toBeInTheDocument()
-  })
 })

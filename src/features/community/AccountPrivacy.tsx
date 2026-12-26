@@ -329,9 +329,9 @@ export default function AccountPrivacy() {
         </Modal>
       )}
       {session && (
-        <DeviceRecovery key={session.user.id} userId={session.user.id} />
+        <DeviceRecovery key={`device-recovery-${session.user.id}`} userId={session.user.id} />
       )}
-      <DeletionRequest key={session?.user.id} />
+      <DeletionRequest key={`deletion-request-${session?.user.id ?? 'guest'}`} />
       <p role="status">{message}</p>
     </div>
   )

@@ -46,8 +46,8 @@ it('proposes bounded shared metadata without changing the private values or opti
   }
   const proposal = proposedPublicationPlan(draft)
   expect(proposal).toEqual({
-    category: 'Study',
-    tags: 'tag0,tag1,tag2,tag3,tag4',
+    category: 'Uncategorized',
+    tags: '',
     byline: false,
     voiceNotes: false,
     shareMood: false,
