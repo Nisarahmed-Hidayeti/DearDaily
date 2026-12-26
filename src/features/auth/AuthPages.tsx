@@ -757,9 +757,7 @@ export function RequireAccount({ children }: { children: React.ReactNode }) {
   const location = useLocation()
   const [wasSignedIn, setWasSignedIn] = useState(!!session)
 
-  useEffect(() => {
-    if (session) setWasSignedIn(true)
-  }, [session])
+  if (session && !wasSignedIn) setWasSignedIn(true)
 
   if (loading)
     return (
