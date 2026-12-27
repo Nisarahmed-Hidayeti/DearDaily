@@ -210,11 +210,14 @@ function CommentsNotificationsForAccount({
           role="region"
           aria-label="Activity"
         >
-          {status && <p role="status">{status}</p>}
+          {loading ? (
+            <p role="status">Checking notifications…</p>
+          ) : status ? (
+            <p role="status">{status}</p>
+          ) : null}
           {stepUpRequired && (
             <Link to="/">Verify your sign-in</Link>
           )}
-          {loading && <p role="status">Checking notifications…</p>}
           {!loading && !status && notices.length === 0 && (
             <p>You're all caught up.</p>
           )}
