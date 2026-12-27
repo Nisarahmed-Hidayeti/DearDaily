@@ -45,6 +45,10 @@ export function ExploreFilters({
     window.history.pushState(state, '')
     const onPop = () => requestClose()
     const onKey = (event: KeyboardEvent) => {
+      if (closingRef.current) {
+        event.preventDefault()
+        return
+      }
       if (event.key === 'Escape') {
         event.preventDefault()
         requestClose()
@@ -108,7 +112,6 @@ export function ExploreFilters({
       <section
         ref={panel}
         className={`explore-filter-panel${closing ? ' is-closing' : ''}`}
-        aria-hidden={closing || undefined}
         role="dialog"
         aria-modal="true"
         aria-labelledby="explore-filter-title"
