@@ -72,7 +72,7 @@ describe('theme preferences', () => {
     )
     await userEvent.click(primaryLink('Home'))
     expect(
-      screen.getByRole('region', { name: 'This week in your journal' }),
+      screen.getByRole('region', { name: 'This week' }),
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Explore'))
     await userEvent.click(
