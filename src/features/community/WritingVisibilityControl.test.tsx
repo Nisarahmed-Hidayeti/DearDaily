@@ -114,6 +114,30 @@ it('lets a new account turn off both writing defaults without publishing either'
     { show_streak: false, show_calendar: false },
   )
 })
+it('lets a new account adjust private writing defaults before its first profile review', async () => {
+  const user = userEvent.setup()
+  rpc.mockResolvedValue({ data: true, error: null })
+  render(
+    <WritingVisibilityControl
+      saved={false}
+      initial={profile}
+      defaultOn
+      defaultValues={{ streak: true, calendar: true }}
+    />,
+  )
+  const streak = screen.getByRole('checkbox', { name: /Writing streak/ })
+  expect(streak).toBeEnabled()
+  await user.click(streak)
+  expect(streak).not.toBeChecked()
+  expect(rpc).toHaveBeenCalledWith('set_my_new_account_writing_defaults', {
+    show_streak: false,
+    show_calendar: true,
+  })
+  expect(rpc).not.toHaveBeenCalledWith(
+    'set_public_writing_visibility',
+    expect.anything(),
+  )
+})
 it('retains hidden choices and does not claim failure succeeded', async () => {
   rpc.mockResolvedValue({ data: null, error: new Error('denied') })
   render(
