@@ -22,9 +22,20 @@ const pages = [
   ['public/guides/gratitude-journaling.html', 'https://deardaily.blog/guides/gratitude-journaling', 'Gratitude Journaling'],
   ['public/guides/travel-journal.html', 'https://deardaily.blog/guides/travel-journal', 'Travel Journal'],
 ]
+const faviconVersion = 'dd-logo-20261227-1'
+const favicon = await read('public/favicon.svg')
+assert.ok(favicon.includes('href="data:image/png;base64,iVBORw0KGgo'), 'favicon SVG must embed its PNG so browsers do not need an external image')
+assert.ok(
+  !favicon.includes('href="/') && !favicon.includes('href="http://') && !favicon.includes('href="https://'),
+  'favicon SVG must not reference external image files',
+)
+
 const titles = new Set()
 for (const [file, canonical, expectedTitle] of pages) {
   const html = await read(file)
+  if (html.includes('/favicon.svg')) {
+    assert.ok(html.includes(`/favicon.svg?v=${faviconVersion}`), `${file} must refresh the cached favicon`)
+  }
   const title = html.match(/<title>([^<]+)<\/title>/)?.[1]
   assert.ok(title, `${file} needs a title`)
   assert.ok(!titles.has(title), `duplicate title: ${title}`)
@@ -68,7 +79,8 @@ const html = await read('index.html')
 assert.match(html, /<!-- homepage-preview -->[\s\S]*<h1>DearDaily — Your personal journal<\/h1>[\s\S]*<!-- \/homepage-preview -->/, 'homepage needs a crawlable visible HTML preview')
 assert.match(html, /href="\/online-journal"/, 'homepage should link to the online journal page')
 assert.match(html, /property="og:image"\s+content="https:\/\/deardaily\.blog\/social\/deardaily-social-1200x630\.png"/s)
-assert.match(html, /sizes="96x96" href="\/brand\/deardaily-96\.png"/)
+assert.ok(html.includes(`href="/favicon.svg?v=${faviconVersion}"`), 'homepage must refresh the cached SVG favicon')
+assert.ok(html.includes(`sizes="96x96" href="/brand/deardaily-96.png?v=${faviconVersion}"`))
 const graph = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1]
 assert.ok(graph, 'homepage structured data missing')
 assert.deepEqual(JSON.parse(graph)['@graph'].map((item) => item['@type']), ['Organization', 'WebSite', 'WebApplication'])

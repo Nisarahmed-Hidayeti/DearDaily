@@ -43,8 +43,13 @@ const jsonLd = homepage.match(/<script type="application\/ld\+json">([\s\S]*?)<\
 assert(jsonLd, 'Homepage contains structured data')
 const schemaTypes = JSON.parse(jsonLd)['@graph'].map((entity) => entity['@type'])
 assert.deepEqual(schemaTypes, ['Organization', 'WebSite', 'WebApplication'])
-assert.match(homepage, /rel="icon" href="\/favicon\.ico"/)
-await readFile('dist/favicon.svg')
+assert.ok(homepage.includes('rel="icon" href="/favicon.ico?v=dd-logo-20261227-1"'), 'Homepage uses the refreshed favicon URL')
+const favicon = await readFile('dist/favicon.svg', 'utf8')
+assert.ok(favicon.includes('data:image/png;base64,iVBORw0KGgo'), 'SVG favicon embeds its PNG')
+assert.ok(
+  !favicon.includes('href="/') && !favicon.includes('href="http://') && !favicon.includes('href="https://'),
+  'SVG favicon has no external image dependency',
+)
 const social = await readFile('dist/social/deardaily-social-1200x630.png')
 assert.equal(social.readUInt32BE(16), 1200)
 assert.equal(social.readUInt32BE(20), 630)
