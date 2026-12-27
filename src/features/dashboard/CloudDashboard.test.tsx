@@ -9,6 +9,8 @@ import {
   readRecentHomeEntries,
 } from '../journal/journalApi'
 
+const authState = vi.hoisted(() => ({ userId: 'fixture' }))
+
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({
     client: {
@@ -18,7 +20,7 @@ vi.mock('../auth/AuthProvider', () => ({
         }),
       }),
     },
-    session: { user: { id: 'fixture' } },
+    session: { user: { id: authState.userId } },
   }),
 }))
 vi.mock('../community/CommentsNotifications', () => ({
@@ -140,3 +142,44 @@ it('preserves an explicitly saved Random preference in My Journal', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Filters and sorting' }))
   expect(await screen.findByLabelText('Sort by')).toHaveValue('random')
 })
+it('shows no more than three recent Home titles', async () => {
+  vi.mocked(readRecentHomeEntries).mockResolvedValue([
+    { id: 'one', title: 'One', entry_date: '2026-12-04', updated_at: '2026-12-04' },
+    { id: 'two', title: 'Two', entry_date: '2026-12-03', updated_at: '2026-12-03' },
+    { id: 'three', title: 'Three', entry_date: '2026-12-02', updated_at: '2026-12-02' },
+    { id: 'four', title: 'Four', entry_date: '2026-12-01', updated_at: '2026-12-01' },
+  ])
+  render(
+    <MemoryRouter>
+      <CloudDashboard />
+    </MemoryRouter>,
+  )
+  expect(await screen.findByRole('link', { name: /One/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Three/ })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Four/ })).not.toBeInTheDocument()
+})
+
+it('drops an old account memory immediately when the active account changes', async () => {
+  vi.mocked(readHomeOnThisDayEntry).mockImplementation((_client, userId) =>
+    Promise.resolve(
+      userId === 'fixture'
+        ? { id: 'private-old-account', title: 'Old account memory', entry_date: '2025-12-01' }
+        : null,
+    ),
+  )
+  const view = render(
+    <MemoryRouter>
+      <CloudDashboard />
+    </MemoryRouter>,
+  )
+  expect(await screen.findByRole('link', { name: 'Revisit Old account memory, 2025' })).toBeInTheDocument()
+  authState.userId = 'second-account'
+  view.rerender(
+    <MemoryRouter>
+      <CloudDashboard />
+    </MemoryRouter>,
+  )
+  expect(screen.queryByText('Old account memory')).not.toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: /Write from today's prompt/ })).toBeInTheDocument()
+})
+
