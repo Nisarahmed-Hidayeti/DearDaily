@@ -125,7 +125,9 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={`modal ${className}${isHome ? '' : ` modal-responsive${closing ? ' is-closing' : ''}`}`}
+      className={`modal ${className}${
+        isHome ? '' : ` modal-responsive${closing ? ' is-closing' : ''}`
+      }`}
       style={modalStyle}
       aria-labelledby={titleId}
       onCancel={(event) => {
