@@ -124,6 +124,7 @@ export default function Shell() {
   return (
     <div
       className="app-shell studio-shell"
+      data-sidebar-state="collapsed"
       data-writing={writing}
       data-theme={
         import.meta.env.DEV && pathname === '/dev/editor-workshop'
