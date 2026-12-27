@@ -15,7 +15,7 @@ it('keeps Home modal presentation and dismissal unchanged', () => {
   const dialog = screen.getByRole('dialog', { name: 'Home dialog' })
   expect(dialog).not.toHaveClass('modal-responsive')
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
-  expect(onClose).toHaveBeenCalledOnce()
+  expect(onClose).toHaveBeenCalledTimes(1)
 })
 
 it('uses a responsive non-Home modal and lets its close animation finish', async () => {
@@ -33,5 +33,5 @@ it('uses a responsive non-Home modal and lets its close animation finish', async
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
   expect(dialog).toHaveClass('is-closing')
   expect(onClose).not.toHaveBeenCalled()
-  await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
 })
