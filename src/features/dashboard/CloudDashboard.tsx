@@ -37,6 +37,7 @@ export default function CloudDashboard({
   library?: boolean
 }) {
   const { client, session } = useAuth()
+  const userId = session?.user.id
   const [rows, setRows] = useState<EntrySummary[]>([])
   const [publishedSnapshot, setPublishedSnapshot] = useState<{
     key: string
@@ -55,15 +56,23 @@ export default function CloudDashboard({
     ),
   )
   const [shuffleSeed] = useState(() => crypto.randomUUID())
-  const [homeRows, setHomeRows] = useState<HomeMemory[]>([])
-  const [onThisDay, setOnThisDay] = useState<HomeMemory | null>(null)
+  const [homeData, setHomeData] = useState<{
+    userId: string
+    recent: HomeMemory[]
+    memory: HomeMemory | null
+  } | null>(null)
+  const homeRows = homeData?.userId === userId ? homeData.recent : []
+  const onThisDay = homeData?.userId === userId ? homeData.memory : null
   const [cursors, setCursors] = useState<(JournalCursor | null)[]>([null])
   const [nextCursor, setNextCursor] = useState<JournalCursor | null>(null)
   const page = cursors.length - 1
   const after = cursors[page] ?? null
-  const [overview, setOverview] = useState<Awaited<
-    ReturnType<typeof readJournalOverview>
-  > | null>(null)
+  const [overviewState, setOverviewState] = useState<{
+    userId: string
+    value: Awaited<ReturnType<typeof readJournalOverview>>
+  } | null>(null)
+  const overview =
+    overviewState?.userId === userId ? overviewState.value : null
   const [activityWindow] = useState(() => journalStats([]).activity)
   const scrollRestored = useRef(false)
   useLayoutEffect(() => {
@@ -81,7 +90,7 @@ export default function CloudDashboard({
     }
   }, [library, status])
   useEffect(() => {
-    if (!library || !client || !session) return
+    if (!library || !client || !userId) return
     let active = true
     let sequence = 0
     const load = async () => {
@@ -110,7 +119,7 @@ export default function CloudDashboard({
       window.clearTimeout(delay)
       window.removeEventListener('focus', load)
     }
-  }, [client, session, refresh, search, mood, date, order, after, shuffleSeed])
+  }, [client, userId, refresh, search, mood, date, order, after, shuffleSeed])
   useEffect(() => {
     if (!library || !client || status !== 'ready') return
     const key = rows.map((row) => row.id).join('|')
@@ -142,7 +151,7 @@ export default function CloudDashboard({
     }
   }, [client, library, rows, status])
   useEffect(() => {
-    if (library || !client || !session) return
+    if (library || !client || !userId) return
     let active = true
     const load = () =>
       void readJournalOverview(
@@ -151,10 +160,10 @@ export default function CloudDashboard({
         activityWindow.at(-1)!.date,
       )
         .then((result) => {
-          if (active) setOverview(result)
+          if (active) setOverviewState({ userId, value: result })
         })
         .catch(() => {
-          if (active) setOverview(null)
+          if (active) setOverviewState(null)
         })
     load()
     window.addEventListener('focus', load)
@@ -162,28 +171,26 @@ export default function CloudDashboard({
       active = false
       window.removeEventListener('focus', load)
     }
-  }, [client, session, library, refresh, activityWindow])
+  }, [client, userId, library, refresh, activityWindow])
   useEffect(() => {
-    if (!client || !session || library) return
+    if (!client || !userId || library) return
     let active = true
     void Promise.all([
-      readRecentHomeEntries(client, session.user.id),
-      readHomeOnThisDayEntry(client, session.user.id),
+      readRecentHomeEntries(client, userId),
+      readHomeOnThisDayEntry(client, userId),
     ])
       .then(([recent, memory]) => {
         if (!active) return
-        setHomeRows(recent)
-        setOnThisDay(memory)
+        setHomeData({ userId, recent, memory })
       })
       .catch(() => {
         if (!active) return
-        setHomeRows([])
-        setOnThisDay(null)
+        setHomeData({ userId, recent: [], memory: null })
       })
     return () => {
       active = false
     }
-  }, [client, session, library, refresh])
+  }, [client, userId, library, refresh])
   function resetPage() {
     setCursors([null])
     setNextCursor(null)
