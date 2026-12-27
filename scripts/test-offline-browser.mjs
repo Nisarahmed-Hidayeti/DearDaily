@@ -1048,7 +1048,7 @@ async function testGuestDraftRecovery() {
     const entryUrl = first.url()
     const entryId = entryUrl.split('/').at(-1)
     await first
-      .getByText('Saved in this browser only.', { exact: true })
+      .getByText('Saved in this browser', { exact: true })
       .waitFor()
     await placeCaretAtTextOffset(first, firstBody, initialText, initialText.length)
     await first.getByRole('button', { name: 'Insert block' }).click()
@@ -1077,7 +1077,7 @@ async function testGuestDraftRecovery() {
       'redo restores the list text without changing the block schema',
     )
     await first
-      .getByText('Saved in this browser only.', { exact: true })
+      .getByText('Saved in this browser', { exact: true })
       .waitFor()
 
     const second = await guestBrowser.newPage()
@@ -1091,7 +1091,7 @@ async function testGuestDraftRecovery() {
     )
     await secondBody.fill('Committed tab B version')
     await second
-      .getByText('Saved in this browser only.', { exact: true })
+      .getByText('Saved in this browser', { exact: true })
       .waitFor()
     await first.bringToFront()
     await firstBody.fill('Unsaved tab A recovery version')
@@ -1119,7 +1119,7 @@ async function testGuestDraftRecovery() {
     const secondEntryUrl = second.url()
     const secondEntryId = secondEntryUrl.split('/').at(-1)
     await second
-      .getByText('Saved in this browser only.', { exact: true })
+      .getByText('Saved in this browser', { exact: true })
       .waitFor()
     await first.reload()
     assert.equal(
@@ -1213,7 +1213,7 @@ async function testGuestListConversions(context) {
       await body.pressSequentially(' after focus')
       const afterFocus = `${source.slice(0, insertion)} inserted now after focus${source.slice(insertion)}`
       assert.equal(await firstItem.innerText(), afterFocus)
-      await page.getByText('Saved in this browser only.', { exact: true }).waitFor()
+      await page.getByText('Saved in this browser', { exact: true }).waitFor()
 
       await body.press('Control+z')
       assert.equal(await body.innerText(), source, `${item.name} undo did not restore the paragraph`)
@@ -1228,7 +1228,7 @@ async function testGuestListConversions(context) {
         `${source.slice(0, insertion)} inserted now after focus`,
         `next item${source.slice(insertion)}`,
       ])
-      await page.getByText('Saved in this browser only.', { exact: true }).waitFor()
+      await page.getByText('Saved in this browser', { exact: true }).waitFor()
 
       await page.reload()
       const reloaded = page.getByRole('textbox', {
