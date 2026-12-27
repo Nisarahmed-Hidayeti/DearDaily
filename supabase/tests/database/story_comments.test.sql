@@ -18,6 +18,9 @@ select ok(not has_table_privilege('anon','deardaily_private.story_comments','sel
 select ok(not has_table_privilege('authenticated','deardaily_private.story_comments','select'),'authenticated role cannot read raw comments');
 select ok(not has_column_privilege('anon','public.public_profiles','comment_identity_epoch','select'),'identity epoch is not a public profile column');
 select ok(not has_function_privilege('anon','public.dd_post_comment(uuid,uuid,uuid,text,text,uuid,uuid)','execute'),'anonymous HTTP role cannot submit comments');
+select ok(not has_function_privilege('anon','public.dd_my_comment_notification_page(timestamptz,uuid,integer)','execute'),'anonymous HTTP role cannot read the private activity inbox');
+select ok(not has_function_privilege('anon','public.dd_comment_notifications_unread_count()','execute'),'anonymous HTTP role cannot read private activity counts');
+select ok(not has_function_privilege('anon','public.dd_my_comment_notification_target(uuid)','execute'),'anonymous HTTP role cannot resolve an activity comment');
 select is((select enabled from deardaily_private.comment_rollout where singleton),false,'global rollout starts off');
 
 set local role anon;
@@ -150,8 +153,9 @@ select is((select x->>'state' from jsonb_array_elements(public.dd_my_comments()-
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}',true);
 select lives_ok($$select public.dd_set_story_comment_settings('c2000000-0000-4000-8000-000000000001','named',true)$$,'story can require named posts');
 select throws_ok($$select public.dd_post_comment('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,null,'Anonymous disabled','anonymous','c3000000-0000-4000-8000-000000000030')$$,'42501',null,'named-only policy rejects anonymous posts');
-select lives_ok($$select public.dd_set_story_comment_settings('c2000000-0000-4000-8000-000000000001','paused',false)$$,'owner can pause the conversation and turn off notifications');
+select lives_ok($$select public.dd_set_story_comment_settings('c2000000-0000-4000-8000-000000000001','paused',false)$$,'owner can pause the conversation while notifications stay on');
 select is(public.dd_get_comment_roots('c2000000-0000-4000-8000-000000000001')->>'mode','paused','paused comments remain readable');
+select is(public.dd_owner_comment_settings('c2000000-0000-4000-8000-000000000001')->>'notifications_enabled','true','paused story notifications remain on');
 select throws_ok($$select public.dd_post_comment('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,null,'Paused','named','c3000000-0000-4000-8000-000000000031',current_setting('test.identity_epoch')::uuid)$$,'42501',null,'paused conversation rejects writes');
 
 select lives_ok($$select public.dd_set_story_comment_settings('c2000000-0000-4000-8000-000000000001','both',true)$$,'owner reopens conversation');
@@ -159,9 +163,22 @@ select set_config('test.reply_id',(public.dd_post_comment('c2000000-0000-4000-80
 select throws_ok($$select public.dd_post_comment('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,current_setting('test.reply_id')::uuid,'No nested replies.','anonymous','c3000000-0000-4000-8000-000000000041')$$,'22023',null,'nested replies are rejected');
 select is(jsonb_array_length(public.dd_get_comment_replies('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,current_setting('test.root_id')::uuid)->'replies'),1,'reply paging returns one level');
 
-select lives_ok($$select public.dd_set_comment_subscription('c2000000-0000-4000-8000-000000000001',false)$$,'owner disables story notifications');
-select is(jsonb_array_length(public.dd_my_comment_notifications()),0,'notification feed does not return stale entries after opt-out');
-select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}',true);
+select set_config('test.activity_comment_id',(public.dd_post_comment('c2000000-0000-4000-8000-000000000001',current_setting('test.thread_main')::uuid,null,'A synthetic inbox comment.','anonymous','c3000000-0000-4000-8000-000000000042')->'comment'->>'id'),true);
+select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}',true);
+select lives_ok($$select public.dd_set_comment_subscription('c2000000-0000-4000-8000-000000000001',false)$$,'legacy notification API cannot disable the always-on inbox');
+select is(public.dd_owner_comment_settings('c2000000-0000-4000-8000-000000000001')->>'notifications_enabled','true','comment notifications remain enabled after a legacy opt-out request');
+select is((select x->>'body' from jsonb_array_elements(public.dd_my_comment_notification_page()->'items') x where x->>'comment_id'=current_setting('test.activity_comment_id')),'A synthetic inbox comment.','activity shows the visible public comment text');
+select is((select x->'author'->>'kind' from jsonb_array_elements(public.dd_my_comment_notification_page()->'items') x where x->>'comment_id'=current_setting('test.activity_comment_id')),'anonymous','anonymous comments remain anonymous in activity');
+select is((public.dd_my_comment_notification_target(current_setting('test.activity_comment_id')::uuid)->>'story_title'),'Synthetic public story','activity resolves the original public story');
+select ok(not (public.dd_my_comment_notification_page()::text like '%The private source remains separate.%'),'activity never includes the private journal source body');
+select ok(public.dd_comment_notifications_unread_count() > 0,'new comment activity contributes to the unread indicator');
+select set_config('test.activity_notification_id',(select x->>'id' from jsonb_array_elements(public.dd_my_comment_notification_page()->'items') x where x->>'comment_id'=current_setting('test.activity_comment_id')),true);
+select lives_ok($$select public.dd_mark_comment_notification_read(current_setting('test.activity_notification_id')::uuid)$$,'writer can mark their own activity item read');
+select ok((select x->>'read_at' is not null from jsonb_array_elements(public.dd_my_comment_notification_page()->'items') x where x->>'comment_id'=current_setting('test.activity_comment_id')),'read state is reflected in the activity page');
+select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}',true);
+select is(public.dd_my_comment_notification_target(current_setting('test.activity_comment_id')::uuid)::text,null::text,'another account cannot resolve the owner''s activity item');
+select is(jsonb_array_length(public.dd_my_comment_notification_page()->'items'),0,'activity feed is isolated to the active story owner');
 select throws_ok($$select public.dd_set_comment_subscription('c2000000-0000-4000-8000-000000000001',true)$$,'42501',null,'non-owner cannot change story notifications');
 
 select lives_ok($$select public.dd_submit_comment_report(current_setting('test.root_id')::uuid,'spam','Synthetic test')$$,'another account can report a visible comment');

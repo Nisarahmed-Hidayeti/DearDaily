@@ -22,6 +22,9 @@ const PublishedManager = lazy(
 )
 const Moderation = lazy(() => import('./features/community/Moderation'))
 const AccountPrivacy = lazy(() => import('./features/community/AccountPrivacy'))
+const NotificationsPage = lazy(
+  () => import('./features/community/NotificationsPage'),
+)
 import {
   BrowserRouter,
   Routes,
@@ -304,6 +307,7 @@ function ThemedRoutes() {
               <Route path="/app/write" element={<Editor />} />
               <Route path="/app/write/:id" element={<Editor />} />
               <Route path="/app/settings" element={<Settings />} />
+              <Route path="/app/notifications" element={<NotificationsPage />} />
               <Route
                 path="/app/entries/:id"
                 element={<StoryDetail personal />}

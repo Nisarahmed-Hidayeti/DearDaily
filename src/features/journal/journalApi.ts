@@ -82,7 +82,9 @@ export function publicStoryTitle(
 ): string {
   if (previousPublicTitle) return previousPublicTitle
   const title = privateTitle.trim()
-  return !title || title === entryTitle('', entryDate) ? 'Untitled story' : title
+  return !title || title === entryTitle('', entryDate)
+    ? 'Untitled story'
+    : title
 }
 export function newDraft(): Draft {
   const entry_date = localDay()
@@ -356,7 +358,10 @@ export type HomeJournalPreview = Pick<
   EntrySummary,
   'id' | 'title' | 'entry_date'
 > &
-  Partial<Pick<EntrySummary, 'updated_at'>>
+  Partial<Pick<EntrySummary, 'updated_at' | 'cover_preset'>> & {
+    cover?: WritingDocument['page'] | null
+    icon?: string | null
+  }
 
 export async function readRecentHomeEntries(
   client: SupabaseClient,
@@ -364,7 +369,9 @@ export async function readRecentHomeEntries(
 ): Promise<HomeJournalPreview[]> {
   const { data, error } = await client
     .from('journal_entries')
-    .select('id,title,entry_date,updated_at')
+    .select(
+      'id,title,entry_date,updated_at,cover:writing_document->page,icon:writing_document->>icon,cover_preset',
+    )
     .eq('user_id', userId)
     .eq('status', 'saved')
     .order('updated_at', { ascending: false })
@@ -372,6 +379,52 @@ export async function readRecentHomeEntries(
     .limit(3)
   if (error || !Array.isArray(data)) throw new Error('Entries unavailable')
   return data as HomeJournalPreview[]
+}
+
+/** Private Home previews contain metadata and cover references only. */
+export async function readHomeMemoryCandidates(
+  client: SupabaseClient,
+  today: string,
+  seed: string,
+): Promise<HomeJournalPreview[]> {
+  const { data, error } = await client.rpc('dd_home_memory_candidates', {
+    p_today: today,
+    p_seed: seed,
+    p_limit: 80,
+  })
+  if (error || !Array.isArray(data))
+    throw new Error('Memory previews unavailable')
+  return data.map((item) => {
+    const row = item as HomeJournalPreview
+    return { ...row, icon: row.icon ?? null, cover: row.cover ?? null }
+  })
+}
+
+export async function readHomePublishedStories(
+  client: SupabaseClient,
+  userId: string,
+): Promise<Array<HomeJournalPreview & { published_at: string }>> {
+  const { data, error } = await client
+    .from('public_stories')
+    .select('id,title,published_at,cover:writing_document->page,cover_preset')
+    .eq('user_id', userId)
+    .order('published_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(3)
+  if (error || !Array.isArray(data))
+    throw new Error('Published stories unavailable')
+  return data.map((item) => {
+    const row = item as HomeJournalPreview & { published_at: string }
+    return {
+      id: row.id,
+      title: row.title,
+      entry_date: row.published_at.slice(0, 10),
+      updated_at: row.published_at,
+      published_at: row.published_at,
+      cover: row.cover ?? null,
+      cover_preset: row.cover_preset ?? null,
+    }
+  })
 }
 
 export async function readHomeOnThisDayEntry(
@@ -511,11 +564,7 @@ export async function publishStory(
   const fields = {
     ...(voiceNotesEnabled ? { voice_notes: voiceCopies } : {}),
     ...(persistentMusicEnabled ? { music: publicMusic(entry.music) } : {}),
-    title: publicStoryTitle(
-      entry.title,
-      entry.entry_date,
-      previousPublicTitle,
-    ),
+    title: publicStoryTitle(entry.title, entry.entry_date, previousPublicTitle),
     body: entry.body,
     ...(richEditorEnabled
       ? {

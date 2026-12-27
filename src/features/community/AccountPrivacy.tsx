@@ -21,31 +21,28 @@ export default function AccountPrivacy() {
   const [commentBlocks, setCommentBlocks] = useState<
     { receipt: string; created_at: string }[]
   >([])
-  const [commentSubscriptions, setCommentSubscriptions] = useState<
-    { story_id: string; story_title: string; notifications_enabled: boolean; mode: string }[]
-  >([])
   const [commentActionBusy, setCommentActionBusy] = useState(false)
   const [eraseCommentsConfirm, setEraseCommentsConfirm] = useState(false)
   useEffect(() => () => backup.current?.abort(), [session?.user.id])
   useEffect(() => {
-    if (!commentsFeatureEnabled || !client || !session || session.user.is_anonymous)
+    if (
+      !commentsFeatureEnabled ||
+      !client ||
+      !session ||
+      session.user.is_anonymous
+    )
       return
     let active = true
-    void Promise.all([
-      client.rpc('dd_my_comment_blocks'),
-      client.rpc('dd_my_comment_subscriptions'),
-    ]).then(([blocks, subscriptions]) => {
-      if (!active) return
-      if (!blocks.error && Array.isArray(blocks.data))
-        setCommentBlocks(blocks.data as { receipt: string; created_at: string }[])
-      if (!subscriptions.error && Array.isArray(subscriptions.data))
-        setCommentSubscriptions(subscriptions.data as {
-          story_id: string
-          story_title: string
-          notifications_enabled: boolean
-          mode: string
-        }[])
-    }).catch(() => {})
+    void client.rpc('dd_my_comment_blocks').then(
+      (blocks) => {
+        if (!active) return
+        if (!blocks.error && Array.isArray(blocks.data))
+          setCommentBlocks(
+            blocks.data as { receipt: string; created_at: string }[],
+          )
+      },
+      () => {},
+    )
     return () => {
       active = false
     }
@@ -190,9 +187,13 @@ export default function AccountPrivacy() {
   }
   async function eraseComments(confirmed = false) {
     if (
-      !commentsFeatureEnabled || !client || !session ||
-      session.user.is_anonymous || commentActionBusy
-    ) return
+      !commentsFeatureEnabled ||
+      !client ||
+      !session ||
+      session.user.is_anonymous ||
+      commentActionBusy
+    )
+      return
     if (!confirmed) {
       setEraseCommentsConfirm(true)
       return
@@ -201,9 +202,13 @@ export default function AccountPrivacy() {
     try {
       const { error } = await client.rpc('dd_delete_all_my_comments')
       if (error) throw Error()
-      setMessage('Your comments were erased. Replies and neutral placeholders may remain in conversations.')
+      setMessage(
+        'Your comments were erased. Replies and neutral placeholders may remain in conversations.',
+      )
     } catch {
-      setMessage('Comment deletion was not confirmed. Refresh and retry before assuming it completed.')
+      setMessage(
+        'Comment deletion was not confirmed. Refresh and retry before assuming it completed.',
+      )
     } finally {
       setCommentActionBusy(false)
     }
@@ -216,27 +221,12 @@ export default function AccountPrivacy() {
         p_receipt: receipt,
       })
       if (error) throw Error()
-      setCommentBlocks((current) => current.filter((block) => block.receipt !== receipt))
+      setCommentBlocks((current) =>
+        current.filter((block) => block.receipt !== receipt),
+      )
       setMessage('Block removed.')
     } catch {
       setMessage('The block change was not confirmed. Refresh before retrying.')
-    } finally {
-      setCommentActionBusy(false)
-    }
-  }
-  async function muteStoryNotifications(storyId: string) {
-    if (!client || commentActionBusy) return
-    setCommentActionBusy(true)
-    try {
-      const { error } = await client.rpc('dd_set_comment_subscription', {
-        p_story_id: storyId,
-        p_enabled: false,
-      })
-      if (error) throw Error()
-      setCommentSubscriptions((current) => current.filter((item) => item.story_id !== storyId))
-      setMessage('Story notifications muted.')
-    } catch {
-      setMessage('Notification settings were not confirmed. Refresh and retry.')
     } finally {
       setCommentActionBusy(false)
     }
@@ -290,29 +280,33 @@ export default function AccountPrivacy() {
       {commentsFeatureEnabled && session && !session.user.is_anonymous && (
         <section className="panel account-comment-privacy">
           <h2>Comments and public identity</h2>
-          <p>Your private export includes the link between your account and comments you posted anonymously. Keep that file private.</p>
-          <button className="button secondary" disabled={busy || commentActionBusy} onClick={() => void eraseComments()}>
+          <p>
+            Your private export includes the link between your account and
+            comments you posted anonymously. Keep that file private.
+          </p>
+          <button
+            className="button secondary"
+            disabled={busy || commentActionBusy}
+            onClick={() => void eraseComments()}
+          >
             Erase all my comments
           </button>
-          <h3>Story notifications</h3>
-          <p>Only stories you own appear here. Muting a story stops future in-app notifications and does not change its comments.</p>
-          {!commentSubscriptions.length ? <p>No story notifications are enabled.</p> : (
-            <ul>
-              {commentSubscriptions.map((item) => (
-                <li key={item.story_id}>
-                  {item.story_title}{' '}
-                  <button type="button" className="text-link" disabled={commentActionBusy} onClick={() => void muteStoryNotifications(item.story_id)}>Mute notifications</button>
-                </li>
-              ))}
-            </ul>
-          )}
           <h3>Blocked accounts</h3>
-          {!commentBlocks.length ? <p>No blocked accounts.</p> : (
+          {!commentBlocks.length ? (
+            <p>No blocked accounts.</p>
+          ) : (
             <ul>
               {commentBlocks.map((block) => (
                 <li key={block.receipt}>
                   Blocked {new Date(block.created_at).toLocaleDateString()}{' '}
-                  <button type="button" className="text-link" disabled={commentActionBusy} onClick={() => void removeCommentBlock(block.receipt)}>Undo block</button>
+                  <button
+                    type="button"
+                    className="text-link"
+                    disabled={commentActionBusy}
+                    onClick={() => void removeCommentBlock(block.receipt)}
+                  >
+                    Undo block
+                  </button>
                 </li>
               ))}
             </ul>
@@ -320,18 +314,48 @@ export default function AccountPrivacy() {
         </section>
       )}
       {eraseCommentsConfirm && (
-        <Modal title="Erase all your comments?" onClose={() => { if (!commentActionBusy) setEraseCommentsConfirm(false) }}>
-          <p>This erases the text and public attribution for every comment you wrote, including anonymous comments. Replies by other people may remain with a neutral placeholder. This cannot be undone.</p>
+        <Modal
+          title="Erase all your comments?"
+          onClose={() => {
+            if (!commentActionBusy) setEraseCommentsConfirm(false)
+          }}
+        >
+          <p>
+            This erases the text and public attribution for every comment you
+            wrote, including anonymous comments. Replies by other people may
+            remain with a neutral placeholder. This cannot be undone.
+          </p>
           <div className="comments-confirm-actions">
-            <button className="button secondary" type="button" onClick={() => setEraseCommentsConfirm(false)}>Cancel</button>
-            <button className="button" type="button" disabled={commentActionBusy} onClick={() => { setEraseCommentsConfirm(false); void eraseComments(true) }}>Erase comments</button>
+            <button
+              className="button secondary"
+              type="button"
+              onClick={() => setEraseCommentsConfirm(false)}
+            >
+              Cancel
+            </button>
+            <button
+              className="button"
+              type="button"
+              disabled={commentActionBusy}
+              onClick={() => {
+                setEraseCommentsConfirm(false)
+                void eraseComments(true)
+              }}
+            >
+              Erase comments
+            </button>
           </div>
         </Modal>
       )}
       {session && (
-        <DeviceRecovery key={`device-recovery-${session.user.id}`} userId={session.user.id} />
+        <DeviceRecovery
+          key={`device-recovery-${session.user.id}`}
+          userId={session.user.id}
+        />
       )}
-      <DeletionRequest key={`deletion-request-${session?.user.id ?? 'guest'}`} />
+      <DeletionRequest
+        key={`deletion-request-${session?.user.id ?? 'guest'}`}
+      />
       <p role="status">{message}</p>
     </div>
   )

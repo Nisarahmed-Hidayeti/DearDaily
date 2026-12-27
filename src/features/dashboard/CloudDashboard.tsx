@@ -10,8 +10,14 @@ import {
 } from '../../lib/sortPreference'
 import { entryIcon } from '../rich-editor/emojis'
 import { PageCover } from '../rich-editor/PageCover'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
@@ -20,10 +26,17 @@ import {
   readJournalOverview,
   readJournalPage,
   readRecentHomeEntries,
-  readHomeOnThisDayEntry,
+  readHomeMemoryCandidates,
+  readHomePublishedStories,
+  loadEntry,
+  saveEntry,
+  draftOf,
+  localDay,
 } from '../journal/journalApi'
 import type { EntrySummary, JournalCursor } from '../journal/journalApi'
-import type { HomeMemory } from './HomeSanctuary'
+import type { HomeMemory } from './homeMemories'
+import type { HomePublishedStory } from './HomeSanctuary'
+import type { PhotoCoverId } from '../rich-editor/covers'
 import { journalStats } from '../journal/journalStats'
 import { HomeSanctuary } from './HomeSanctuary'
 import CommentsNotifications from '../community/CommentsNotifications'
@@ -37,6 +50,7 @@ export default function CloudDashboard({
   library?: boolean
 }) {
   const { client, session } = useAuth()
+  const location = useLocation()
   const userId = session?.user.id
   const [rows, setRows] = useState<EntrySummary[]>([])
   const [publishedSnapshot, setPublishedSnapshot] = useState<{
@@ -47,7 +61,10 @@ export default function CloudDashboard({
   const [refresh, setRefresh] = useState(0)
   const [search, setSearch] = useState('')
   const [mood, setMood] = useState('All moods')
-  const [date, setDate] = useState('')
+  const [date, setDate] = useState(() => {
+    const requested = new URLSearchParams(location.search).get('date')
+    return requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? requested : ''
+  })
   const [order, setOrder] = useState(() =>
     readSortPreference(
       journalSortKey,
@@ -59,10 +76,14 @@ export default function CloudDashboard({
   const [homeData, setHomeData] = useState<{
     userId: string
     recent: HomeMemory[]
-    memory: HomeMemory | null
+    memories: HomeMemory[]
+    published: HomePublishedStory[]
   } | null>(null)
   const homeRows = homeData && homeData.userId === userId ? homeData.recent : []
-  const onThisDay = homeData && homeData.userId === userId ? homeData.memory : null
+  const homeMemories =
+    homeData && homeData.userId === userId ? homeData.memories : []
+  const publishedStories =
+    homeData && homeData.userId === userId ? homeData.published : []
   const [cursors, setCursors] = useState<(JournalCursor | null)[]>([null])
   const [nextCursor, setNextCursor] = useState<JournalCursor | null>(null)
   const page = cursors.length - 1
@@ -72,13 +93,14 @@ export default function CloudDashboard({
     value: Awaited<ReturnType<typeof readJournalOverview>>
   } | null>(null)
   const overview =
-    overviewState && overviewState.userId === userId ? overviewState.value : null
+    overviewState && overviewState.userId === userId
+      ? overviewState.value
+      : null
   const [activityWindow] = useState(() => journalStats([]).activity)
   const scrollRestored = useRef(false)
   useLayoutEffect(() => {
     const locationState = window.history.state?.usr as
-      | { restoreJournalScroll?: number }
-      | undefined
+      { restoreJournalScroll?: number } | undefined
     if (
       library &&
       status === 'ready' &&
@@ -119,7 +141,18 @@ export default function CloudDashboard({
       window.clearTimeout(delay)
       window.removeEventListener('focus', load)
     }
-  }, [client, userId, library, refresh, search, mood, date, order, after, shuffleSeed])
+  }, [
+    client,
+    userId,
+    library,
+    refresh,
+    search,
+    mood,
+    date,
+    order,
+    after,
+    shuffleSeed,
+  ])
   useEffect(() => {
     if (!library || !client || status !== 'ready') return
     const key = rows.map((row) => row.id).join('|')
@@ -136,7 +169,10 @@ export default function CloudDashboard({
     void client
       .from('public_stories')
       .select('id')
-      .in('id', rows.map((row) => row.id))
+      .in(
+        'id',
+        rows.map((row) => row.id),
+      )
       .then(({ data, error }) => {
         if (!active) return
         setPublishedSnapshot({
@@ -180,15 +216,33 @@ export default function CloudDashboard({
       const request = ++sequence
       void Promise.all([
         readRecentHomeEntries(client, userId),
-        readHomeOnThisDayEntry(client, userId),
+        readHomeMemoryCandidates(client, localDay(), shuffleSeed),
+        readHomePublishedStories(client, userId),
       ])
-        .then(([recent, memory]) => {
+        .then(([recent, memories, published]) => {
           if (!active || request !== sequence) return
-          setHomeData({ userId, recent, memory })
+          const map = (row: (typeof recent)[number]): HomeMemory => ({
+            id: row.id,
+            title: row.title,
+            entry_date: row.entry_date,
+            updated_at: row.updated_at,
+            cover: row.cover,
+            cover_preset: row.cover_preset,
+            page_icon: row.icon,
+          })
+          setHomeData({
+            userId,
+            recent: recent.map(map),
+            memories: memories.map(map),
+            published: published.map((row) => ({
+              ...map(row),
+              published_at: row.published_at,
+            })),
+          })
         })
         .catch(() => {
           if (!active || request !== sequence) return
-          setHomeData({ userId, recent: [], memory: null })
+          setHomeData({ userId, recent: [], memories: [], published: [] })
         })
     }
     load()
@@ -197,7 +251,47 @@ export default function CloudDashboard({
       active = false
       window.removeEventListener('focus', load)
     }
-  }, [client, userId, library, refresh])
+  }, [client, userId, library, refresh, shuffleSeed])
+
+  const useSuggestedArtwork = useCallback(
+    async (entry: HomeMemory, coverId: string) => {
+      if (!client || !userId) return null
+      const before = await loadEntry(client, userId, entry.id)
+      if (before.updated_at !== entry.updated_at)
+        throw new Error('Entry changed')
+      const oldDraft = draftOf(before)
+      const document = before.writing_document ?? {
+        version: 1 as const,
+        content: { type: 'doc' as const },
+      }
+      const nextDraft = {
+        ...oldDraft,
+        writing_document: {
+          ...document,
+          page: { cover: coverId as PhotoCoverId, position: 50 },
+        },
+        cover_preset: null,
+      }
+      const saved = await saveEntry(
+        client,
+        userId,
+        entry.id,
+        nextDraft,
+        before.version,
+      )
+      return async () => {
+        try {
+          const current = await loadEntry(client, userId, entry.id)
+          if (current.version !== saved.version) return false
+          await saveEntry(client, userId, entry.id, oldDraft, current.version)
+          return true
+        } catch {
+          return false
+        }
+      }
+    },
+    [client, userId],
+  )
   function resetPage() {
     setCursors([null])
     setNextCursor(null)
@@ -268,143 +362,152 @@ export default function CloudDashboard({
         <>
           {!library && (
             <HomeSanctuary
-              onThisDay={onThisDay}
+              memories={homeMemories}
               recentEntries={homeRows}
+              publishedStories={publishedStories}
+              workspaceKey={userId ?? 'guest'}
+              onUseArtwork={useSuggestedArtwork}
               activeDates={overview ? Object.keys(overview.activity) : []}
               activity={<CommentsNotifications />}
             />
           )}
           {library && (
-          <section className="recent journal-library-results">
-            {status === 'ready' && !rows.length && (
-              <div className="empty-state">
-                <h3>
-                  {overview?.total ||
-                  search ||
-                  mood !== 'All moods' ||
-                  date ||
-                  page > 0
-                    ? 'No matching pages.'
-                    : 'Your first page is waiting.'}
-                </h3>
-                <Link to="/app/write">Write an entry</Link>
-              </div>
-            )}
-            <EntryQuickActionsProvider>
-              <div className="journal-gallery">
-                {(status === 'loading' ? [] : rows).map((r) => (
-                  <article className="pin-card" key={r.id}>
-                    <Link to={`/app/write/${r.id}`} className="entry-row">
-                      <div className="library-cover">
-                        {r.writing_document?.page ||
-                        (r.cover_preset && r.cover_preset !== 'none') ? (
-                          <PageCover
-                            size="thumbnail"
-                            privateMedia
-                            document={r.writing_document}
-                            preset={r.cover_preset}
-                          />
-                        ) : (
-                          <span>
-                            {entryIcon(r.writing_document, r.page_icon) || '✧'}
-                          </span>
-                        )}
-                      </div>
-                      <div>
-                        <span className="tiny muted">{r.entry_date}</span>
-                        <h3 className="journal-card-title-spacer">
-                          {entryIcon(r.writing_document, r.page_icon) && (
+            <section className="recent journal-library-results">
+              {status === 'ready' && !rows.length && (
+                <div className="empty-state">
+                  <h3>
+                    {overview?.total ||
+                    search ||
+                    mood !== 'All moods' ||
+                    date ||
+                    page > 0
+                      ? 'No matching pages.'
+                      : 'Your first page is waiting.'}
+                  </h3>
+                  <Link to="/app/write">Write an entry</Link>
+                </div>
+              )}
+              <EntryQuickActionsProvider>
+                <div className="journal-gallery">
+                  {(status === 'loading' ? [] : rows).map((r) => (
+                    <article className="pin-card" key={r.id}>
+                      <Link to={`/app/write/${r.id}`} className="entry-row">
+                        <div className="library-cover">
+                          {r.writing_document?.page ||
+                          (r.cover_preset && r.cover_preset !== 'none') ? (
+                            <PageCover
+                              size="thumbnail"
+                              privateMedia
+                              document={r.writing_document}
+                              preset={r.cover_preset}
+                            />
+                          ) : (
                             <span>
-                              {entryIcon(r.writing_document, r.page_icon)}{' '}
+                              {entryIcon(r.writing_document, r.page_icon) ||
+                                '✧'}
                             </span>
                           )}
-                          {entryTitle(r.title, r.entry_date)}
-                        </h3>
-                        <p>{r.body.slice(0, 150)}</p>
-                        <span className="visibility">Private source entry</span>
-                      </div>
-                    </Link>
-                    <PinControl
-                      id={r.id}
-                      label={entryTitle(r.title, r.entry_date)}
-                      pinned={!!r.pinned_at}
-                      scope="journal"
-                      onChange={() => {
-                        resetPage()
-                        setRefresh((current) => current + 1)
-                      }}
-                    />
-                    {library && (
-                      <div className="journal-card-actions">
-                        <EntryQuickActions
-                          id={r.id}
-                          draft={r}
-                          storage="cloud"
-                          pinned={!!r.pinned_at}
-                          published={
-                            publishedSnapshot?.key !==
-                              rows.map((row) => row.id).join('|') ||
-                            publishedSnapshot.ids === null
-                              ? null
-                              : publishedSnapshot.ids.has(r.id)
-                          }
-                          onPin={async (next) => {
-                            if (!client) return false
-                            const changed = await updatePinnedState(
-                              client,
-                              r.id,
-                              next,
-                              'journal',
-                            )
-                            if (changed)
-                              setRows((current) =>
-                                current.map((row) =>
-                                  row.id === r.id
-                                    ? {
-                                        ...row,
-                                        pinned_at: next
-                                          ? new Date().toISOString()
-                                          : null,
-                                      }
-                                    : row,
-                                ),
+                        </div>
+                        <div>
+                          <span className="tiny muted">{r.entry_date}</span>
+                          <h3 className="journal-card-title-spacer">
+                            {entryIcon(r.writing_document, r.page_icon) && (
+                              <span>
+                                {entryIcon(
+                                  r.writing_document,
+                                  r.page_icon,
+                                )}{' '}
+                              </span>
+                            )}
+                            {entryTitle(r.title, r.entry_date)}
+                          </h3>
+                          <p>{r.body.slice(0, 150)}</p>
+                          <span className="visibility">
+                            Private source entry
+                          </span>
+                        </div>
+                      </Link>
+                      <PinControl
+                        id={r.id}
+                        label={entryTitle(r.title, r.entry_date)}
+                        pinned={!!r.pinned_at}
+                        scope="journal"
+                        onChange={() => {
+                          resetPage()
+                          setRefresh((current) => current + 1)
+                        }}
+                      />
+                      {library && (
+                        <div className="journal-card-actions">
+                          <EntryQuickActions
+                            id={r.id}
+                            draft={r}
+                            storage="cloud"
+                            pinned={!!r.pinned_at}
+                            published={
+                              publishedSnapshot?.key !==
+                                rows.map((row) => row.id).join('|') ||
+                              publishedSnapshot.ids === null
+                                ? null
+                                : publishedSnapshot.ids.has(r.id)
+                            }
+                            onPin={async (next) => {
+                              if (!client) return false
+                              const changed = await updatePinnedState(
+                                client,
+                                r.id,
+                                next,
+                                'journal',
                               )
-                            return changed
-                          }}
-                        />
-                      </div>
-                    )}
-                  </article>
-                ))}
-              </div>
-            </EntryQuickActionsProvider>
-            {(page > 0 || nextCursor) && (
-              <nav aria-label="Journal pages" className="row">
-                <button
-                  className="button secondary"
-                  disabled={page === 0 || status === 'loading'}
-                  onClick={() => {
-                    setStatus('loading')
-                    setCursors((current) => current.slice(0, -1))
-                  }}
-                >
-                  Previous
-                </button>
-                <span>Page {page + 1}</span>
-                <button
-                  className="button secondary"
-                  disabled={!nextCursor || status === 'loading'}
-                  onClick={() => {
-                    if (!nextCursor) return
-                    setStatus('loading')
-                    setCursors((current) => [...current, nextCursor])
-                  }}
-                >
-                  Next
-                </button>
-              </nav>
-            )}
-          </section>
+                              if (changed)
+                                setRows((current) =>
+                                  current.map((row) =>
+                                    row.id === r.id
+                                      ? {
+                                          ...row,
+                                          pinned_at: next
+                                            ? new Date().toISOString()
+                                            : null,
+                                        }
+                                      : row,
+                                  ),
+                                )
+                              return changed
+                            }}
+                          />
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </EntryQuickActionsProvider>
+              {(page > 0 || nextCursor) && (
+                <nav aria-label="Journal pages" className="row">
+                  <button
+                    className="button secondary"
+                    disabled={page === 0 || status === 'loading'}
+                    onClick={() => {
+                      setStatus('loading')
+                      setCursors((current) => current.slice(0, -1))
+                    }}
+                  >
+                    Previous
+                  </button>
+                  <span>Page {page + 1}</span>
+                  <button
+                    className="button secondary"
+                    disabled={!nextCursor || status === 'loading'}
+                    onClick={() => {
+                      if (!nextCursor) return
+                      setStatus('loading')
+                      setCursors((current) => [...current, nextCursor])
+                    }}
+                  >
+                    Next
+                  </button>
+                </nav>
+              )}
+            </section>
           )}
         </>
       }

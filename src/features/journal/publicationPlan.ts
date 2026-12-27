@@ -58,14 +58,10 @@ export function publicationTags(value: string) {
 }
 
 /** Proposal only. No public write occurs before the final explicit confirmation. */
-export function proposedPublicationPlan(draft: {
-  category: string
-  tags: string[]
-}): PublicationPlan {
-  // A public copy starts without private metadata. Public choices are
-  // independent from the private category and tags.
-  void draft
+export function proposedPublicationPlan(): PublicationPlan {
   return {
+    // Private journal metadata must not become public through a guessed
+    // publication plan. Users can choose public metadata explicitly.
     category: 'Uncategorized',
     tags: '',
     byline: false,

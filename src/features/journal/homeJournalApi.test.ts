@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  readHomeOnThisDayEntry,
+  readHomeMemoryCandidates,
+  readHomePublishedStories,
   readRecentHomeEntries,
 } from './journalApi'
 
@@ -9,148 +10,132 @@ type Response = { data: unknown; error: null }
 type Builder = {
   select(fields: string): Builder
   eq(field: string, value: unknown): Builder
-  in(field: string, value: unknown): Builder
   order(field: string, options?: { ascending?: boolean }): Builder
   limit(value: number): Builder
   maybeSingle(): Promise<Response>
   then: Promise<Response>['then']
 }
 
-function journalClient(responses: Response[]) {
+function homeClient(responses: Response[]) {
   const calls: Array<{
     table: string
     select?: string
-    filters: Array<[string, string, unknown]>
+    filters: Array<[string, unknown]>
     limit?: number
   }> = []
   const from = vi.fn((table: string) => {
-    const call: {
-      table: string
-      select?: string
-      filters: Array<[string, string, unknown]>
-      limit?: number
-    } = { table, filters: [] }
+    const call = {
+      table,
+      filters: [] as Array<[string, unknown]>,
+      select: undefined as string | undefined,
+      limit: undefined as number | undefined,
+    }
     calls.push(call)
     const response = responses.shift() ?? { data: null, error: null }
     const query = {} as Builder
-    query.select = (fields: string) => {
+    query.select = (fields) => {
       call.select = fields
       return query
     }
-    query.eq = (field: string, value: unknown) => {
-      call.filters.push(['eq', field, value])
-      return query
-    }
-    query.in = (field: string, value: unknown) => {
-      call.filters.push(['in', field, value])
+    query.eq = (field, value) => {
+      call.filters.push([field, value])
       return query
     }
     query.order = () => query
-    query.limit = (value: number) => {
+    query.limit = (value) => {
       call.limit = value
       return query
     }
     query.maybeSingle = async () => response
-    const resultPromise = Promise.resolve(response)
-    query.then = resultPromise.then.bind(resultPromise)
+    const promise = Promise.resolve(response)
+    query.then = promise.then.bind(promise)
     return query
   })
-  return { client: { from } as unknown as SupabaseClient, calls, from }
+  const rpc = vi.fn(
+    async () => responses.shift() ?? { data: null, error: null },
+  )
+  return {
+    client: { from, rpc } as unknown as SupabaseClient,
+    calls,
+    from,
+    rpc,
+  }
 }
 
-describe('bounded Home journal reads', () => {
-  it('loads at most three saved title/date previews for the active owner', async () => {
+describe('bounded Home data reads', () => {
+  it('loads at most three saved metadata previews for the active owner, without bodies or private fields', async () => {
     const fixture = {
       id: 'synthetic-entry',
       title: 'Synthetic title',
       entry_date: '2026-12-26',
       updated_at: '2026-12-26T12:00:00.000Z',
+      cover: null,
+      icon: null,
+      cover_preset: null,
     }
-    const { client, calls } = journalClient([
-      { data: [fixture], error: null },
-    ])
-
-    await expect(readRecentHomeEntries(client, 'synthetic-owner')).resolves.toEqual([
-      fixture,
-    ])
-
+    const { client, calls } = homeClient([{ data: [fixture], error: null }])
+    await expect(
+      readRecentHomeEntries(client, 'synthetic-owner'),
+    ).resolves.toEqual([fixture])
     expect(calls).toHaveLength(1)
-    expect(calls[0].select).toBe('id,title,entry_date,updated_at')
-    expect(calls[0].filters).toContainEqual(['eq', 'user_id', 'synthetic-owner'])
-    expect(calls[0].filters).toContainEqual(['eq', 'status', 'saved'])
+    expect(calls[0].table).toBe('journal_entries')
+    expect(calls[0].select).toBe(
+      'id,title,entry_date,updated_at,cover:writing_document->page,icon:writing_document->>icon,cover_preset',
+    )
+    expect(calls[0].filters).toContainEqual(['user_id', 'synthetic-owner'])
+    expect(calls[0].filters).toContainEqual(['status', 'saved'])
     expect(calls[0].limit).toBe(3)
+    expect(calls[0].select).not.toMatch(/body|mood|tags|category/)
   })
 
-  it('queries same-day saved metadata only and scopes both reads to the active owner', async () => {
-    const memory = {
-      id: 'synthetic-memory',
-      title: 'Synthetic memory',
-      entry_date: '2024-12-27',
-    }
-    const { client, calls } = journalClient([
-      { data: { entry_date: '2023-01-01' }, error: null },
-      { data: memory, error: null },
-    ])
-
+  it('uses the bounded owner-scoped database RPC for memory metadata only', async () => {
+    const candidates = [
+      {
+        id: 'memory',
+        title: 'Synthetic memory',
+        entry_date: '2025-12-27',
+        cover: null,
+      },
+    ]
+    const { client, rpc } = homeClient([{ data: candidates, error: null }])
     await expect(
-      readHomeOnThisDayEntry(client, 'synthetic-owner', '2026-12-27'),
-    ).resolves.toEqual(memory)
-
-    expect(calls).toHaveLength(2)
-    expect(calls.map((call) => call.select)).toEqual([
-      'entry_date',
-      'id,title,entry_date',
-    ])
-    for (const call of calls) {
-      expect(call.table).toBe('journal_entries')
-      expect(call.filters).toContainEqual(['eq', 'user_id', 'synthetic-owner'])
-      expect(call.filters).toContainEqual(['eq', 'status', 'saved'])
-      expect(call.limit).toBe(1)
-      expect(call.select).not.toContain('body')
-      expect(call.select).not.toContain('mood')
-      expect(call.select).not.toContain('tags')
-    }
-    expect(calls[1].filters).toContainEqual([
-      'in',
-      'entry_date',
-      ['2025-12-27', '2024-12-27', '2023-12-27'],
-    ])
+      readHomeMemoryCandidates(client, '2026-12-27', 'per-visit-seed'),
+    ).resolves.toEqual([{ ...candidates[0], icon: null }])
+    expect(rpc).toHaveBeenCalledWith('dd_home_memory_candidates', {
+      p_today: '2026-12-27',
+      p_seed: 'per-visit-seed',
+      p_limit: 80,
+    })
   })
 
-  it('handles leap day deterministically and never matches February 28', async () => {
-    const memory = {
-      id: 'leap-memory',
-      title: 'Leap memory',
-      entry_date: '2024-02-29',
+  it('loads only the latest three of the owner’s published stories', async () => {
+    const story = {
+      id: 'synthetic-story',
+      title: 'Public story',
+      published_at: '2026-12-25T12:00:00.000Z',
+      cover: null,
+      cover_preset: null,
     }
-    const { client, calls } = journalClient([
-      { data: { entry_date: '2023-02-28' }, error: null },
-      { data: memory, error: null },
-    ])
-
+    const { client, calls } = homeClient([{ data: [story], error: null }])
     await expect(
-      readHomeOnThisDayEntry(client, 'synthetic-owner', '2028-02-29'),
-    ).resolves.toEqual(memory)
-    expect(calls[1].filters).toContainEqual([
-      'in',
-      'entry_date',
-      ['2024-02-29'],
+      readHomePublishedStories(client, 'synthetic-owner'),
+    ).resolves.toEqual([
+      {
+        id: story.id,
+        title: story.title,
+        entry_date: '2026-12-25',
+        updated_at: story.published_at,
+        published_at: story.published_at,
+        cover: null,
+        cover_preset: null,
+      },
     ])
-  })
-
-  it('returns no memory when there is no prior matching local calendar date', async () => {
-    const { client, calls } = journalClient([
-      { data: { entry_date: '2025-10-01' }, error: null },
-      { data: null, error: null },
-    ])
-
-    await expect(
-      readHomeOnThisDayEntry(client, 'synthetic-owner', '2026-12-27'),
-    ).resolves.toBeNull()
-    expect(calls[1].filters).toContainEqual([
-      'in',
-      'entry_date',
-      ['2025-12-27'],
-    ])
+    expect(calls[0].table).toBe('public_stories')
+    expect(calls[0].select).toBe(
+      'id,title,published_at,cover:writing_document->page,cover_preset',
+    )
+    expect(calls[0].filters).toContainEqual(['user_id', 'synthetic-owner'])
+    expect(calls[0].limit).toBe(3)
+    expect(calls[0].select).not.toMatch(/body|voice|music/)
   })
 })

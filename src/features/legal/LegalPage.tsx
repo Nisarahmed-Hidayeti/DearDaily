@@ -84,15 +84,17 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               already copied elsewhere.
             </p>
             <p>
-              Optional notifications are in-app only, contain no comment text or
-              commenter identity, and are controlled separately for each story.
-              Reports are private to authorized reviewers. Deleting a comment
-              erases its text and attribution from the live application
-              database; a neutral placeholder may remain when other replies need
-              their parent. Provider backups may retain prior database copies
-              until their retention process removes them. DearDaily has not
-              confirmed a current provider-backup retention period, so no
-              immediate backup-erasure time is promised.
+              DearDaily’s Activity inbox shows new comments on published
+              stories, including the comment text and the attribution visible on
+              that story. Activity is in-app only; DearDaily does not ask for
+              browser push-notification permission. Reports are private to
+              authorized reviewers. Deleting a comment erases its text and
+              attribution from the live application database; a neutral
+              placeholder may remain when other replies need their parent.
+              Provider backups may retain prior database copies until their
+              retention process removes them. DearDaily has not confirmed a
+              current provider-backup retention period, so no immediate
+              backup-erasure time is promised.
             </p>
             <h2>Services that help DearDaily work</h2>
             <p>
@@ -125,11 +127,11 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               be unavailable; no server copy can restore content that was never
               uploaded. On a shared device, other people using the same browser
               profile may be able to read local pages. Operational logs may
-              include request, network and error information. If an account
-              that reserved a local-journal copy is deleted, a minimal random
-              device receipt remains so a different account cannot claim the
-              same journal; it contains no journal text and the deleted
-              account ID is cleared.
+              include request, network and error information. If an account that
+              reserved a local-journal copy is deleted, a minimal random device
+              receipt remains so a different account cannot claim the same
+              journal; it contains no journal text and the deleted account ID is
+              cleared.
             </p>
             <h2>Your choices and deletion</h2>
             <p>
@@ -197,8 +199,9 @@ export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               These actions have different effects: a hidden or deleted parent
               may remain as a neutral placeholder when visible replies still
               depend on it. Blocking does not stop someone from reading a public
-              story. In-app notifications are optional and can be muted for each
-              story; no comment emails or push alerts are sent.
+              story. New visible comments on your published stories appear in
+              the in-app Activity inbox; DearDaily does not send comment emails
+              or browser push alerts.
             </p>
             <h2>Availability and your choices</h2>
             <p>

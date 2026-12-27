@@ -54,8 +54,7 @@ import { deviceTransferId } from './localDrafts'
 export default function CloudEditor() {
   const { id } = useParams()
   const location = useLocation()
-  if (!id && deviceTransferId(location.search))
-    return <LegacyTransferNotice />
+  if (!id && deviceTransferId(location.search)) return <LegacyTransferNotice />
   return <CloudEditorForm id={id} />
 }
 
@@ -76,11 +75,7 @@ function CloudEditorForm({ id }: { id?: string }) {
     })
   }
   return (
-    <EntryForm
-      key={id ?? entry.newId}
-      existingId={id}
-      newId={entry.newId}
-    />
+    <EntryForm key={id ?? entry.newId} existingId={id} newId={entry.newId} />
   )
 }
 
@@ -150,9 +145,6 @@ function EntryForm({
             {...comments.current.selected}
             disabled={busy}
             onMode={(mode) => comments.choose({ mode })}
-            onNotifications={(notifications) =>
-              comments.choose({ notifications })
-            }
           />
           {comments.reopening && (
             <label className="reopen-consent">
@@ -290,7 +282,7 @@ function EntryForm({
         }
       : communityEnabled
         ? {
-            ...proposedPublicationPlan(draft),
+            ...proposedPublicationPlan(),
             byline: defaults.byline ?? false,
           }
         : defaultPublicationPlan)

@@ -12,17 +12,21 @@ import { Link, useLocation } from 'react-router-dom'
 import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { RequireAccount } from '../auth/AuthPages'
-import { journalEnabled, localDay } from '../journal/journalApi'
+import { journalEnabled } from '../journal/journalApi'
 import { CloudUnavailable } from '../journal/CloudUnavailable'
 import { entryTitle } from '../journal/journalApi'
 import {
   deviceDraftsChangedEvent,
   listDeviceDrafts,
+  getDeviceDraft,
+  saveDeviceDraftIfUnchanged,
   type DeviceDraft,
 } from '../journal/localDrafts'
 import { PageCover } from '../rich-editor/PageCover'
 import { entryIcon } from '../rich-editor/emojis'
-import { findOnThisDay, HomeSanctuary } from './HomeSanctuary'
+import { HomeSanctuary } from './HomeSanctuary'
+import type { HomeMemory } from './homeMemories'
+import type { PhotoCoverId } from '../rich-editor/covers'
 import { JournalFilters } from './JournalFilters'
 import { useLocalJournalFilters } from './useLocalJournalFilters'
 import {
@@ -179,14 +183,57 @@ function GuestHome() {
       title: draft.title,
       entry_date: draft.entry_date,
       updated_at: draft.updated_at,
+      cover: draft.writing_document?.page ?? null,
+      page_icon: draft.writing_document?.icon ?? draft.page_icon,
+      cover_preset: draft.cover_preset,
     }))
+  const memories: HomeMemory[] = savedDrafts.map((draft) => ({
+    id: draft.id,
+    title: draft.title,
+    entry_date: draft.entry_date,
+    updated_at: draft.updated_at,
+    cover: draft.writing_document?.page ?? null,
+    page_icon: draft.writing_document?.icon ?? draft.page_icon,
+    cover_preset: draft.cover_preset,
+  }))
   const activeDates = [...new Set(savedDrafts.map((draft) => draft.entry_date))]
+
+  async function useSuggestedArtwork(entry: HomeMemory, coverId: string) {
+    const before = getDeviceDraft(entry.id)
+    if (!before || before.updated_at !== entry.updated_at)
+      throw new Error('Entry changed')
+    const document = before.writing_document ?? {
+      version: 1 as const,
+      content: { type: 'doc' as const },
+    }
+    const appliedResult = await saveDeviceDraftIfUnchanged(
+      {
+        ...before,
+        writing_document: {
+          ...document,
+          page: { cover: coverId as PhotoCoverId, position: 50 },
+        },
+        cover_preset: null,
+      },
+      entry.id,
+      before,
+    )
+    if (!appliedResult.ok) return null
+    const applied = appliedResult.draft
+    return async () => {
+      const current = getDeviceDraft(entry.id)
+      if (!current || current.updated_at !== applied.updated_at) return false
+      return (await saveDeviceDraftIfUnchanged(before, entry.id, applied)).ok
+    }
+  }
   return (
     <div className="page dashboard guest-sanctuary">
       <HomeSanctuary
-        onThisDay={findOnThisDay(savedDrafts, localDay())}
+        memories={memories}
         recentEntries={recentEntries}
         activeDates={activeDates}
+        workspaceKey="guest"
+        onUseArtwork={useSuggestedArtwork}
       />
       <p className="home-local-note">
         Private by default · Saved only in this browser ·{' '}

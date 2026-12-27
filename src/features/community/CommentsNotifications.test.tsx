@@ -1,50 +1,41 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../auth/AuthProvider', () => ({ useAuth: vi.fn() }))
 
-const notice = {
-  id: '80000000-0000-4000-8000-000000000001',
-  story_id: '90000000-0000-4000-8000-000000000001',
-  story_title: 'Synthetic public story',
-  created_at: '2026-12-19T09:30:00.000Z',
-  read_at: null,
-}
-
-async function mountNotifications(
-  isAnonymous = false,
+async function mountActivityHeart({
+  anonymous = false,
   assurance = { currentLevel: 'aal2', nextLevel: 'aal2' },
   verifiedFactor = false,
-  notificationResponse:
-    | { data: unknown; error: unknown }
-    | Promise<{ data: unknown; error: unknown }> = {
-    data: [notice],
-    error: null,
-  },
-) {
+  count = 2,
+}: {
+  anonymous?: boolean
+  assurance?: { currentLevel: string; nextLevel: string }
+  verifiedFactor?: boolean
+  count?: number
+} = {}) {
   vi.stubEnv('VITE_ENABLE_COMMUNITY', 'true')
   vi.stubEnv('VITE_ENABLE_COMMENTS', 'true')
   vi.resetModules()
   const { useAuth } = await import('../auth/AuthProvider')
-  const rpc = vi.fn(async (name: string) => {
-    if (name === 'dd_my_comment_notifications') return notificationResponse
-    if (name === 'dd_mark_comment_notification_read') return { data: null, error: null }
-    return { data: null, error: null }
-  })
+  const rpc = vi.fn(async (name: string) => ({
+    data: name === 'dd_comment_notifications_unread_count' ? count : null,
+    error: null,
+  }))
   vi.mocked(useAuth).mockReturnValue({
     client: {
       rpc,
       auth: {
         mfa: {
-          getAuthenticatorAssuranceLevel: vi.fn().mockResolvedValue({
-            data: assurance,
-            error: null,
-          }),
+          getAuthenticatorAssuranceLevel: vi
+            .fn()
+            .mockResolvedValue({ data: assurance, error: null }),
           listFactors: vi.fn().mockResolvedValue({
             data: {
-              totp: verifiedFactor ? [{ id: 'synthetic-totp', status: 'verified' }] : [],
+              totp: verifiedFactor
+                ? [{ id: 'synthetic-totp', status: 'verified' }]
+                : [],
               phone: [],
               webauthn: [],
               recovery_code: [],
@@ -54,137 +45,61 @@ async function mountNotifications(
         },
       },
     },
-    session: { user: { id: 'synthetic-writer', is_anonymous: isAnonymous } },
+    session: { user: { id: 'synthetic-writer', is_anonymous: anonymous } },
   } as never)
-  const { default: CommentsNotifications } = await import('./CommentsNotifications')
-  function LocationProbe() {
-    const location = useLocation()
-    return <output data-testid="location">{location.pathname}</output>
-  }
+  const { default: CommentsNotifications } =
+    await import('./CommentsNotifications')
   render(
     <MemoryRouter>
       <CommentsNotifications />
-      <LocationProbe />
     </MemoryRouter>,
   )
   return rpc
 }
 
-describe('private story comment notifications', () => {
+describe('Home Activity entry point', () => {
   beforeEach(() => vi.clearAllMocks())
   afterEach(() => {
     cleanup()
     vi.unstubAllEnvs()
   })
 
-  it('shows only generic story metadata and lets the writer mark a notice read', async () => {
-    const rpc = await mountNotifications()
-    const user = userEvent.setup()
-    const trigger = await screen.findByRole('button', { name: 'Activity, 1 unread' })
-    await user.click(trigger)
-    expect(await screen.findByText(/Synthetic public story/)).toBeVisible()
-    expect(screen.queryByText(/comment body|writer name/i)).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Mark read' }))
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith('dd_mark_comment_notification_read', {
-      p_notification_id: notice.id,
-    }))
-    expect(
-      await within(screen.getByRole('region', { name: 'Activity' })).findByRole(
-        'status',
-      ),
-    ).toHaveTextContent('Marked as read.')
-    expect(screen.queryByRole('button', { name: 'Mark read' })).not.toBeInTheDocument()
-  })
-
-  it('does not expose notifications to temporary accounts', async () => {
-    await mountNotifications(true)
-    expect(screen.queryByRole('button', { name: /Activity/ })).not.toBeInTheDocument()
-  })
-
-  it('asks an enrolled account to step up before loading private notifications', async () => {
-    const rpc = await mountNotifications(false, {
-      currentLevel: 'aal1',
-      nextLevel: 'aal2',
-    }, true)
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Activity' }))
-    expect(
-      await within(screen.getByRole('region', { name: 'Activity' })).findByRole(
-        'status',
-      ),
-    ).toHaveTextContent('Verify your sign-in to open account notifications.')
-    expect(screen.getByRole('link', { name: 'Verify your sign-in' })).toHaveAttribute(
-      'href',
-      '/',
-    )
-    expect(rpc).not.toHaveBeenCalledWith('dd_my_comment_notifications', expect.anything())
-  })
-
-  it('keeps notifications available when no factor has been verified', async () => {
-    await mountNotifications(false, {
-      currentLevel: 'aal1',
-      nextLevel: 'aal2',
-    })
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Activity, 1 unread' }))
-    expect(await screen.findByText(/Synthetic public story/)).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'Verify your sign-in' })).not.toBeInTheDocument()
-  })
-  it('shows a compact empty state and a recoverable error', async () => {
-    const user = userEvent.setup()
-    await mountNotifications(false, undefined, false, { data: [], error: null })
-    await user.click(await screen.findByRole('button', { name: 'Activity' }))
-    expect(await screen.findByText("You're all caught up.")).toBeVisible()
-    cleanup()
-
-    await mountNotifications(false, undefined, false, {
-      data: null,
-      error: { message: 'synthetic failure' },
-    })
-    await user.click(await screen.findByRole('button', { name: 'Activity' }))
-    expect(
-      await screen.findByText('Notifications could not be confirmed. Reconnect to retry.'),
-    ).toBeVisible()
-  })
-
-  it('marks a notice read before opening its published story', async () => {
-    const rpc = await mountNotifications()
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Activity, 1 unread' }))
-    await user.click(await screen.findByRole('button', { name: 'Open story' }))
+  it('quietly checks unread activity and opens the full inbox', async () => {
+    const rpc = await mountActivityHeart()
+    const link = await screen.findByRole('link', { name: 'Activity, 2 unread' })
+    expect(link).toHaveAttribute('href', '/app/notifications')
+    expect(link.querySelector('.home-activity-unread')).toBeInTheDocument()
     await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent(
-        '/explore/published/90000000-0000-4000-8000-000000000001',
-      ),
+      expect(rpc).toHaveBeenCalledWith('dd_comment_notifications_unread_count'),
     )
-    expect(rpc).toHaveBeenCalledWith('dd_mark_comment_notification_read', {
-      p_notification_id: notice.id,
+    expect(
+      screen.queryByText(/comment|story title|anonymous/i),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows no unread dot when the count is zero', async () => {
+    await mountActivityHeart({ count: 0 })
+    const link = await screen.findByRole('link', { name: 'Activity' })
+    expect(link).toHaveAttribute('href', '/app/notifications')
+    expect(link.querySelector('.home-activity-unread')).not.toBeInTheDocument()
+  })
+
+  it('does not query or expose account activity for a guest workspace', async () => {
+    const rpc = await mountActivityHeart({ anonymous: true })
+    expect(
+      screen.queryByRole('link', { name: /Activity/ }),
+    ).not.toBeInTheDocument()
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('keeps the route available but makes no unread request before MFA step-up', async () => {
+    const rpc = await mountActivityHeart({
+      assurance: { currentLevel: 'aal1', nextLevel: 'aal2' },
+      verifiedFactor: true,
     })
+    expect(
+      await screen.findByRole('link', { name: 'Activity' }),
+    ).toHaveAttribute('href', '/app/notifications')
+    expect(rpc).not.toHaveBeenCalled()
   })
-
-  it('shows its loading state while the supported feed is being checked', async () => {
-    let resolveResponse!: (value: { data: unknown; error: unknown }) => void
-    const pendingResponse = new Promise<{ data: unknown; error: unknown }>((resolve) => {
-      resolveResponse = resolve
-    })
-    const user = userEvent.setup()
-    await mountNotifications(false, undefined, false, pendingResponse)
-    await user.click(await screen.findByRole('button', { name: 'Activity' }))
-    expect(await screen.findByText('Checking notifications…')).toBeVisible()
-    resolveResponse({ data: [], error: null })
-    expect(await screen.findByText("You're all caught up.")).toBeVisible()
-  })
-
-  it('closes with Escape and restores focus to the heart button', async () => {
-    await mountNotifications()
-    const user = userEvent.setup()
-    const trigger = await screen.findByRole('button', { name: 'Activity, 1 unread' })
-    await user.click(trigger)
-    expect(await screen.findByRole('region', { name: 'Activity' })).toBeVisible()
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('region', { name: 'Activity' })).not.toBeInTheDocument()
-    expect(trigger).toHaveFocus()
-  })
-
-
 })

@@ -24,7 +24,7 @@ describe('DearDaily prototype', () => {
       </MemoryRouter>,
     )
     const prompt = screen.getByRole('link', {
-      name: /Write from today's prompt:/,
+      name: /Write this reflection:/,
     })
     expect(prompt.getAttribute('href')).toContain('/app/write?prompt=')
     expect(
@@ -34,7 +34,7 @@ describe('DearDaily prototype', () => {
   it('opens journal Home at the root and navigates to the editor', async () => {
     page()
     expect(
-      screen.getByRole('link', { name: /Write from today's prompt:/ }),
+      screen.getByRole('link', { name: /Write this reflection:/ }),
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Write'))
     expect(
@@ -44,7 +44,7 @@ describe('DearDaily prototype', () => {
   it('opens the Home prompt in Write with the same prompt text', async () => {
     page('/app')
     const promptLink = screen.getByRole('link', {
-      name: /Write from today's prompt:/,
+      name: /Write this reflection:/,
     })
     const promptUrl = new URL(
       promptLink.getAttribute('href')!,
@@ -68,7 +68,7 @@ describe('DearDaily prototype', () => {
       screen.queryByText(/Fictional sample content/),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: /Write from today's prompt:/ }),
+      screen.getByRole('link', { name: /Write this reflection:/ }),
     ).toBeInTheDocument()
     expect(screen.queryByText('Sample entries')).not.toBeInTheDocument()
     expect(

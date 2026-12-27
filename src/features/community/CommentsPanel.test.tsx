@@ -93,19 +93,23 @@ function clientFor(
   }
 }
 
-async function mountPanel(account: { id: string; is_anonymous: boolean } | null) {
+async function mountPanel(
+  account: { id: string; is_anonymous: boolean } | null,
+  initialEntry = '/',
+  rpcOverrides: Record<string, (...args: unknown[]) => unknown> = {},
+) {
   vi.stubEnv('VITE_ENABLE_COMMUNITY', 'true')
   vi.stubEnv('VITE_ENABLE_COMMENTS', 'true')
   vi.resetModules()
   const { useAuth } = await import('../auth/AuthProvider')
-  const fixture = clientFor(account)
+  const fixture = clientFor(account, rpcOverrides)
   vi.mocked(useAuth).mockReturnValue({
     client: fixture.client,
     session: fixture.session,
   } as never)
   const { default: CommentsPanel } = await import('./CommentsPanel')
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <CommentsPanel storyId={storyId} />
     </MemoryRouter>,
   )
@@ -155,6 +159,39 @@ describe('published story comments', () => {
     )
     await waitFor(() => expect(composer).toHaveValue(''))
     expect(screen.getByRole('radio', { name: 'Anonymous' })).toBeChecked()
+  })
+
+  it('opens the exact activity comment with its story title and safe attribution', async () => {
+    const commentId = '50000000-0000-4000-8000-000000000042'
+    const fixture = await mountPanel(
+      { id: 'permanent-user', is_anonymous: false },
+      `/explore/published/${storyId}?comment=${commentId}`,
+      {
+        dd_my_comment_notification_target: () => ({
+          data: {
+            story_id: storyId,
+            comment_id: commentId,
+            parent_id: null,
+            story_title: 'A public story title',
+            body: 'The selected activity comment',
+            author: { kind: 'anonymous', label: 'Anonymous' },
+            created_at: '2026-12-27T10:15:00.000Z',
+          },
+          error: null,
+        }),
+      },
+    )
+    expect(
+      await screen.findByRole('article', {
+        name: 'Comment on A public story title',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('“The selected activity comment”')).toBeVisible()
+    expect(screen.getByText(/Anonymous ·/)).toBeVisible()
+    expect(fixture.rpc).toHaveBeenCalledWith(
+      'dd_my_comment_notification_target',
+      { p_comment_id: commentId },
+    )
   })
 
   it('requires a fresh affirmative choice before posting to a named-only story', async () => {
