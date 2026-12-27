@@ -83,6 +83,8 @@ function PublicStories() {
   const [sort, setSort] = useState(() => readSortPreference('deardaily.explore-sort', ['latest', 'oldest'] as const))
   const [page, setPage] = useState(0)
   const [more, setMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState(false)
   const [focused, setFocused] = useState(false)
   const [recent, setRecent] = useState(readRecentSearches)
   const [filters, setFilters] =
@@ -98,7 +100,8 @@ function PublicStories() {
   const pageCache = useRef(
     new Map<string, { rows: CommunityStory[]; more: boolean }>(),
   )
-  const pendingScrollRestore = useRef<number | null>(null)
+  const loadMoreSentinel = useRef<HTMLDivElement>(null)
+  const loadingMoreRef = useRef(false)
   const query = search.trim()
   const activeFilters = activeFilterLabels(filters)
   const hasFilters = activeFilters.length > 0
@@ -108,7 +111,6 @@ function PublicStories() {
   const viewKey = `${snapshotKey}.${sort}`
   function changeSearch(value: string) {
     if (value.trim() !== query) setPeople(undefined)
-    pendingScrollRestore.current = null
     setRows([])
     setPage(0)
     setSearch(value)
@@ -138,15 +140,27 @@ function PublicStories() {
     const timer = window.setTimeout(() => {
       const load = async () => {
         if (communityEnabled) {
+          const applyPage = (nextRows: CommunityStory[], nextMore: boolean) => {
+            if (!active) return
+            setRows((current) => {
+              if (page === 0) return nextRows
+              const existingIds = new Set(current.map(({ id }) => id))
+              return [
+                ...current,
+                ...nextRows.filter(({ id }) => !existingIds.has(id)),
+              ]
+            })
+            setMore(nextMore)
+            setStatus('ready')
+            setLoadingMore(false)
+            setLoadMoreError(false)
+            loadingMoreRef.current = false
+          }
           const filterKey = hasFilters ? JSON.stringify(filters) : ''
           const cacheKey = `${viewKey}.${filterKey}.${page}`
           const cached = pageCache.current.get(cacheKey)
           if (cached) {
-            if (active) {
-              setRows(cached.rows)
-              setMore(cached.more)
-              setStatus('ready')
-            }
+            applyPage(cached.rows, cached.more)
             return
           }
 
@@ -189,11 +203,7 @@ function PublicStories() {
             )
             const pageMore = filtered.length > (page + 1) * discoveryPageSize
             pageCache.current.set(cacheKey, { rows: pageRows, more: pageMore })
-            if (active) {
-              setRows(pageRows)
-              setMore(pageMore)
-              setStatus('ready')
-            }
+            applyPage(pageRows, pageMore)
             return
           }
 
@@ -334,11 +344,7 @@ function PublicStories() {
             const pageMore =
               ids.length > (page + 1) * discoveryPageSize || snapshot.hasMore
             pageCache.current.set(cacheKey, { rows: pageRows, more: pageMore })
-            if (active) {
-              setRows(pageRows)
-              setMore(pageMore)
-              setStatus('ready')
-            }
+            applyPage(pageRows, pageMore)
             return
           }
 
@@ -362,11 +368,7 @@ function PublicStories() {
             rows: result.stories,
             more: result.more,
           })
-          if (active) {
-            setRows(result.stories)
-            setMore(result.more)
-            setStatus('ready')
-          }
+          applyPage(result.stories, result.more)
           return
         }
         const stories = await readStories(client)
@@ -380,10 +382,15 @@ function PublicStories() {
         }
       }
       void load().catch(() => {
-        if (active) {
-          setRows([])
-          setStatus('error')
+        if (!active) return
+        loadingMoreRef.current = false
+        setLoadingMore(false)
+        if (page > 0) {
+          setLoadMoreError(true)
+          return
         }
+        setRows([])
+        setStatus('error')
       })
     }, 250)
     return () => {
@@ -405,16 +412,39 @@ function PublicStories() {
     hasFilters,
   ])
   useEffect(() => {
-    if (status !== 'ready' || pendingScrollRestore.current === null) return
-    const top = pendingScrollRestore.current
-    pendingScrollRestore.current = null
-    requestAnimationFrame(() => window.scrollTo({ top, behavior: 'auto' }))
-  }, [status, rows])
-  function changePage(next: number) {
-    pendingScrollRestore.current = window.scrollY
-    setStatus('loading')
-    setPage(next)
-  }
+    if (status !== 'loading') return
+    loadingMoreRef.current = false
+    setLoadingMore(false)
+    setLoadMoreError(false)
+  }, [status])
+  const loadNextPage = useCallback(() => {
+    if (
+      !communityEnabled ||
+      status !== 'ready' ||
+      !more ||
+      loadingMoreRef.current ||
+      loadMoreError
+    )
+      return
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    setLoadMoreError(false)
+    setPage((current) => current + 1)
+  }, [loadMoreError, more, status])
+  useEffect(() => {
+    if (!communityEnabled || status !== 'ready' || !more || loadingMore || loadMoreError)
+      return
+    const sentinel = loadMoreSentinel.current
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadNextPage()
+      },
+      { rootMargin: '640px 0px' },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [loadMoreError, more, status, loadingMore, loadNextPage])
   const closeFilters = useCallback(() => setFiltersOpen(false), [])
   function removeFilter(label: string) {
     setFilters((current) => {
@@ -560,8 +590,7 @@ function PublicStories() {
             setFilters(next)
             setSort(nextSort)
             setRows([])
-            pendingScrollRestore.current = null
-            setPage(0)
+                    setPage(0)
             setStatus('loading')
           }}
         />
@@ -612,8 +641,7 @@ function PublicStories() {
               aria-pressed={!category}
               onClick={() => {
                 setRows([])
-                pendingScrollRestore.current = null
-                setCategory('')
+                            setCategory('')
                 setPage(0)
                 setStatus('loading')
               }}
@@ -628,8 +656,7 @@ function PublicStories() {
                 aria-pressed={category === item}
                 onClick={() => {
                   setRows([])
-                  pendingScrollRestore.current = null
-                  setCategory(category === item ? '' : item)
+                                setCategory(category === item ? '' : item)
                   setPage(0)
                   setStatus('loading')
                 }}
@@ -653,7 +680,7 @@ function PublicStories() {
       )}
       <div
         className="story-grid editorial-story-grid"
-        aria-busy={status === 'loading'}
+        aria-busy={status === 'loading' || loadingMore}
       >
         {status === 'loading' ? (
           <>
@@ -700,23 +727,35 @@ function PublicStories() {
           </div>
         </section>
       )}
-      {communityEnabled && (page > 0 || more) && (
-        <div className="row">
-          <button
-            className="button secondary"
-            disabled={!page || status === 'loading'}
-            onClick={() => changePage(page - 1)}
-          >
-            Previous
-          </button>
-          <span>Page {page + 1}</span>
-          <button
-            className="button secondary"
-            disabled={!more || status === 'loading'}
-            onClick={() => changePage(page + 1)}
-          >
-            Next
-          </button>
+      {communityEnabled && (
+        <div className="row explore-infinite-scroll" ref={loadMoreSentinel}>
+          {loadingMore && (
+            <span role="status">Loading more stories…</span>
+          )}
+          {loadMoreError && (
+            <p role="alert">
+              Could not load more stories.{' '}
+              <button
+                className="button secondary"
+                onClick={() => {
+                  loadingMoreRef.current = true
+                  setLoadingMore(true)
+                  setLoadMoreError(false)
+                  setRetry((value) => value + 1)
+                }}
+              >
+                Retry
+              </button>
+            </p>
+          )}
+          {more && !loadingMore && !loadMoreError && (
+            <button className="button secondary" onClick={loadNextPage}>
+              Load more stories
+            </button>
+          )}
+          {!more && rows.length > 0 && (
+            <span role="status">You’re all caught up.</span>
+          )}
         </div>
       )}
     </div>
