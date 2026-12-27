@@ -1,7 +1,7 @@
 /* Carry the Journal's large-desktop scale through the rest of the workspace. */
 @media (min-width: 1200px) {
   .studio-shell {
-    --nav-width: 184px;
+    --nav-width: 200px;
   }
 
   .studio-sidebar {
