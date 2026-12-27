@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { ProfilePhotos } from './ProfilePhotos'
 const mocks = vi.hoisted(() => ({
   client: {
+    rpc: vi.fn().mockResolvedValue({ data: true, error: null }),
     functions: {
       invoke: vi.fn().mockResolvedValue({
         data: { cleaned: true, pending: 0 },
@@ -45,11 +46,14 @@ vi.mock('./ImageCropDialog', () => ({
   ImageCropDialog: ({
     onUse,
     onClose,
+    publicByDefault,
   }: {
     onUse: (b: Blob) => Promise<void>
     onClose: () => void
+    publicByDefault?: boolean
   }) => (
     <div role="dialog" aria-label="Crop fixture">
+      {publicByDefault && <p>Public sharing is on by default.</p>}
       <button
         onClick={() =>
           void onUse(new Blob(['prepared'], { type: 'image/webp' }))
@@ -73,6 +77,7 @@ const empty = {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.client.rpc.mockResolvedValue({ data: true, error: null })
   mocks.own.mockResolvedValue(empty)
   mocks.upload.mockResolvedValue(avatar)
   mocks.save.mockImplementation(async (_c, v) => ({
@@ -110,6 +115,85 @@ it('automatically saves a newly cropped photo privately before deliberate sharin
     version: 1,
   })
   expect(screen.queryByRole('button', { name: 'Save photos' })).toBeNull()
+})
+it('defaults a new account photo to public and discloses that before use', async () => {
+  const user = userEvent.setup()
+  render(
+    <ProfilePhotos fallback="☾" publicVisible shareByDefault />,
+  )
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Change photo' })).toBeEnabled(),
+  )
+  await user.upload(
+    screen.getByLabelText('Upload profile photo'),
+    new File(['fixture'], 'photo.png', { type: 'image/png' }),
+  )
+  expect(await screen.findByText('Public sharing is on by default.')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Use crop fixture' }))
+  expect(
+    await screen.findByRole('checkbox', { name: /Show my photo publicly/ }),
+  ).toBeChecked()
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledOnce())
+  expect(mocks.save.mock.calls[0][1]).toMatchObject({
+    avatar_asset: avatar,
+    share_avatar: true,
+  })
+})
+it('shows both new-account photo defaults before images exist and saves opt-outs', async () => {
+  const user = userEvent.setup()
+  render(<ProfilePhotos fallback="☾" publicVisible shareByDefault />)
+  const photo = await screen.findByRole('checkbox', {
+    name: 'Show my photo publicly',
+  })
+  const bannerChoice = screen.getByRole('checkbox', {
+    name: 'Show my banner publicly',
+  })
+  expect(photo).toBeChecked()
+  expect(bannerChoice).toBeChecked()
+  expect(photo).toBeEnabled()
+  expect(bannerChoice).toBeEnabled()
+  await user.click(photo)
+  expect(mocks.client.rpc).toHaveBeenCalledWith(
+    'set_my_new_account_photo_defaults',
+    { show_avatar: false, show_banner: true },
+  )
+  expect(photo).not.toBeChecked()
+  expect(mocks.save).not.toHaveBeenCalled()
+  await user.click(bannerChoice)
+  expect(mocks.client.rpc).toHaveBeenLastCalledWith(
+    'set_my_new_account_photo_defaults',
+    { show_avatar: false, show_banner: false },
+  )
+  expect(bannerChoice).not.toBeChecked()
+})
+it('preserves the photo default across upload before profile confirmation', async () => {
+  mocks.save.mockImplementation(async (_client, value) => {
+    const savedValue = { ...value, version: value.version + 1 }
+    mocks.own.mockResolvedValue(savedValue)
+    return savedValue
+  })
+  const user = userEvent.setup()
+  const { rerender } = render(
+    <ProfilePhotos fallback="☾" publicVisible={false} shareByDefault />,
+  )
+  await user.upload(
+    screen.getByLabelText('Upload profile photo'),
+    new File(['fixture'], 'photo.png', { type: 'image/png' }),
+  )
+  expect(await screen.findByText('Public sharing is on by default.')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Use crop fixture' }))
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledOnce())
+  expect(mocks.save.mock.calls[0][1]).toMatchObject({
+    avatar_asset: avatar,
+    share_avatar: false,
+  })
+
+  rerender(<ProfilePhotos fallback="☾" publicVisible shareByDefault />)
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2))
+  expect(mocks.save.mock.calls[1][1]).toMatchObject({
+    avatar_asset: avatar,
+    share_avatar: true,
+  })
 })
 it('cannot share private photos while the public profile is hidden', async () => {
   mocks.own.mockResolvedValue({ ...empty, avatar_asset: avatar })
@@ -213,6 +297,31 @@ it('routes a dropped banner through cropping and leaves it private before saving
   expect(mocks.save.mock.calls[0][1]).toMatchObject({
     banner_asset: banner,
     share_banner: false,
+  })
+})
+it('defaults a new account banner to public when the profile is public', async () => {
+  mocks.upload.mockResolvedValue(banner)
+  const user = userEvent.setup()
+  const { container } = render(
+    <ProfilePhotos fallback="☾" publicVisible shareByDefault />,
+  )
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Add banner' })).toBeEnabled(),
+  )
+  fireEvent.drop(container.querySelector('.profile-banner-editor')!, {
+    dataTransfer: {
+      files: [new File(['fixture'], 'banner.jpg', { type: 'image/jpeg' })],
+    },
+  })
+  expect(await screen.findByText('Public sharing is on by default.')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Use crop fixture' }))
+  expect(
+    await screen.findByRole('checkbox', { name: 'Show my banner publicly' }),
+  ).toBeChecked()
+  await waitFor(() => expect(mocks.save).toHaveBeenCalledOnce())
+  expect(mocks.save.mock.calls[0][1]).toMatchObject({
+    banner_asset: banner,
+    share_banner: true,
   })
 })
 it('persists banner positioning and restores a preset without deleting journal content', async () => {
