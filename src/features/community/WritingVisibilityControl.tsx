@@ -6,15 +6,26 @@ import { rhythmActivity } from './publicRhythm'
 export default function WritingVisibilityControl({
   saved,
   initial,
+  defaultOn = false,
 }: {
   saved: boolean
   initial: PublicProfile
+  defaultOn?: boolean
 }) {
   const { client } = useAuth()
   const timeZone =
     Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  const [streak, setStreak] = useState(initial.public_streak != null),
-    [calendar, setCalendar] = useState(!!rhythmActivity(initial.public_rhythm)),
+  const useDefaults =
+    defaultOn &&
+    !initial.public_activity_live &&
+    initial.public_streak == null &&
+    !rhythmActivity(initial.public_rhythm)
+  const [streak, setStreak] = useState(
+      initial.public_streak != null || useDefaults,
+    ),
+    [calendar, setCalendar] = useState(
+      !!rhythmActivity(initial.public_rhythm) || useDefaults,
+    ),
     [live, setLive] = useState(!!initial.public_activity_live),
     [pending, setPending] = useState<{
       streak: boolean
