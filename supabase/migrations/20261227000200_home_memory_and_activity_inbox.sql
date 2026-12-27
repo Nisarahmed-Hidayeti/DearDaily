@@ -291,6 +291,7 @@ begin
     (select count(*) > p_limit from page),
     (select notification_created_at from limited order by notification_created_at asc, notification_id asc limit 1),
     (select notification_id from limited order by notification_created_at asc, notification_id asc limit 1)
+  into v_items, v_more, v_next_at, v_next_id
   from limited;
   return jsonb_build_object('items', v_items, 'has_more', coalesce(v_more,false),
     'next_cursor', case when coalesce(v_more,false) and v_next_id is not null
