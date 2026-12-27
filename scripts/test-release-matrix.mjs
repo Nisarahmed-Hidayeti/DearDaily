@@ -315,16 +315,27 @@ async function checkOne(browser, engine, viewport, requestedPath) {
         const style = getComputedStyle(label)
         return { display: style.display, visibility: style.visibility, width: rect.width }
       })(),
+      sidebar: (() => {
+        const sidebar = document.querySelector('.studio-sidebar')
+        if (!sidebar) return null
+        return {
+          display: getComputedStyle(sidebar).display,
+          width: sidebar.getBoundingClientRect().width,
+          brandAccessibleName: sidebar.querySelector('.studio-brand .logo')?.getAttribute('aria-label') ?? null,
+        }
+      })(),
       imageCount: document.images.length,
       cspEvents: window.__dearDailyCspEvents.length,
       brokenImages: [...document.images].filter((image) => !image.complete || image.naturalWidth === 0).map((image) => image.currentSrc || image.src),
     }))
     const overflow = layout.scrollWidth - layout.width
     assert.equal(overflow > 1, false, `${path} horizontal overflow ${overflow}px at ${viewport}px`)
-    if (path === '/' && viewport >= 768 && viewport <= 1199) {
+    if (viewport >= 768 && layout.sidebar && layout.sidebar.display !== 'none') {
+      assert.equal(layout.sidebar.width, 60, `Workspace sidebar should stay collapsed at ${viewport}px`)
+      assert.equal(layout.sidebar.brandAccessibleName, 'DearDaily home', 'Collapsed rail keeps the accessible DearDaily brand link')
       assert.ok(
-        layout.brandLabel && layout.brandLabel.display !== 'none' && layout.brandLabel.visibility === 'visible' && layout.brandLabel.width > 0,
-        `DearDaily wordmark is hidden at ${viewport}px: ${JSON.stringify(layout.brandLabel)}`,
+        layout.brandLabel && layout.brandLabel.display === 'none',
+        `DearDaily wordmark should be hidden inside the collapsed rail at ${viewport}px: ${JSON.stringify(layout.brandLabel)}`,
       )
     }
     assert.ok(layout.bodyChars > (spec.minChars ?? 70), `${path} unexpectedly blank: ${bodyText}`)
