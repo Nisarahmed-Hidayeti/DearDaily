@@ -598,7 +598,7 @@ function PublicStories() {
             setFilters(next)
             setSort(nextSort)
             setRows([])
-                    setPage(0)
+            setPage(0)
             setStatus('loading')
           }}
         />
