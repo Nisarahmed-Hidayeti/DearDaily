@@ -169,6 +169,39 @@
   }
 }
 
+/* Writing popovers use the same restrained, anchored motion language. */
+@media (prefers-reduced-motion: no-preference) {
+  .editor-popover,
+  .notion-editor .entry-settings:not([hidden]),
+  .writer-bubble {
+    transform-origin: top left;
+    animation: dd-editor-popover-in 160ms var(--dd-motion-enter) both;
+  }
+
+  .editor-popover button {
+    transition:
+      color var(--dd-motion-quick, 120ms) ease,
+      background-color var(--dd-motion-quick, 120ms) ease,
+      border-color var(--dd-motion-quick, 120ms) ease,
+      transform var(--dd-motion-quick, 120ms) ease;
+  }
+
+  .editor-popover button:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+}
+
+@keyframes dd-editor-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 /* My Journal opts into native dialog entry and exit transitions. The Home
    version of JournalFilters does not receive this class. */
 @supports (transition-behavior: allow-discrete) {
