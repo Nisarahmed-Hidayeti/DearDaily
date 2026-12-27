@@ -495,7 +495,7 @@ export function HomeSanctuary({
             <p className="home-memory-age">A moment for you</p>
             <Link
               className="home-prompt-link"
-              aria-label={`Write from today's prompt: ${prompt}`}
+              aria-label={`Write this reflection: ${prompt}`}
               to={`/app/write?prompt=${encodeURIComponent(prompt)}`}
             >
               <h1>{prompt}</h1>
