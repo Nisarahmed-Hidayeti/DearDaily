@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Heart } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { commentsFeatureEnabled } from './commentsApi'
@@ -36,6 +37,8 @@ function CommentsNotificationsForAccount({
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(false)
   const [stepUpRequired, setStepUpRequired] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const permanent = Boolean(session && !session.user.is_anonymous)
 
   const refresh = useCallback(async () => {
@@ -97,6 +100,25 @@ function CommentsNotificationsForAccount({
 
   if (!commentsFeatureEnabled || !permanent || !client) return null
   const unread = notices.filter((notice) => !notice.read_at).length
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [open])
+
 
   async function openNotice(notice: Notice) {
     if (!client) return
@@ -163,28 +185,38 @@ function CommentsNotificationsForAccount({
   }
 
   return (
-    <div className="comment-notifications">
+    <div className="home-activity" ref={rootRef}>
       <button
+        ref={triggerRef}
+        className="home-activity-trigger"
         type="button"
+        aria-label={unread ? 'Activity, ' + unread + ' unread' : 'Activity'}
+        title="Activity"
         aria-expanded={open}
-        aria-controls="comment-notification-list"
+        aria-controls="home-activity-list"
         onClick={() => {
           const next = !open
           setOpen(next)
           if (next) void refresh()
         }}
       >
-        Comments{unread ? ` (${unread})` : ''}
+        <Heart size={19} aria-hidden="true" />
+        {unread > 0 && <span className="home-activity-unread" aria-hidden="true" />}
       </button>
       {open && (
-        <div id="comment-notification-list" className="comment-notification-list">
+        <div
+          id="home-activity-list"
+          className="home-activity-list"
+          role="region"
+          aria-label="Activity"
+        >
           {status && <p role="status">{status}</p>}
           {stepUpRequired && (
             <Link to="/">Verify your sign-in</Link>
           )}
           {loading && <p role="status">Checking notifications…</p>}
           {!loading && !status && notices.length === 0 && (
-            <p>No new comments on your stories.</p>
+            <p>You're all caught up.</p>
           )}
           {notices.map((notice) => (
             <div className="comment-notification-item" key={notice.id}>
