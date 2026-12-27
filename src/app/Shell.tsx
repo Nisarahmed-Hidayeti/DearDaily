@@ -66,7 +66,7 @@ export default function Shell() {
           title={label}
           onClick={closeMenus}
         >
-          <Icon size={19} aria-hidden="true" />
+          <Icon size={24} aria-hidden="true" />
           <span className="nav-label">{label}</span>
         </NavLink>
       ))}
@@ -194,7 +194,7 @@ export default function Shell() {
             aria-label={label}
             onClick={closeMenus}
           >
-            <Icon size={21} aria-hidden="true" />
+            <Icon size={24} aria-hidden="true" />
             <span>{label === 'My Journal' ? 'Journal' : label}</span>
           </NavLink>
         ))}

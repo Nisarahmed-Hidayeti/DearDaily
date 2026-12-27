@@ -1,6 +1,6 @@
 /* Navigation supports the document; it never competes with it. */
 .studio-shell {
-  --nav-width: 80px;
+  --nav-width: 70px;
   background: var(--bg);
   color: var(--text);
 }
@@ -417,8 +417,14 @@
     display: none;
   }
   .studio-sidebar > nav a {
+    width: 52px;
+    height: 52px;
+    min-height: 52px;
+    aspect-ratio: 1;
+    justify-self: center;
     justify-content: center;
     padding-inline: 0;
+    border-radius: 12px;
   }
   .studio-sidebar .studio-account > summary {
     justify-content: center;
