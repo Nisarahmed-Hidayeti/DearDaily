@@ -75,6 +75,7 @@ it('shows a past private memory instead of the prompt when one is available', as
     id: 'memory',
     title: 'Synthetic memory',
     entry_date: '2025-12-01',
+    updated_at: '2025-12-01T12:00:00.000Z',
   })
   render(
     <MemoryRouter>
@@ -164,7 +165,12 @@ it('drops an old account memory immediately when the active account changes', as
   vi.mocked(readHomeOnThisDayEntry).mockImplementation((_client, userId) =>
     Promise.resolve(
       userId === 'fixture'
-        ? { id: 'private-old-account', title: 'Old account memory', entry_date: '2025-12-01' }
+        ? {
+            id: 'private-old-account',
+            title: 'Old account memory',
+            entry_date: '2025-12-01',
+            updated_at: '2025-12-01T12:00:00.000Z',
+          }
         : null,
     ),
   )
