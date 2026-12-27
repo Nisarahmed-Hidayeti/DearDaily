@@ -98,11 +98,10 @@ function CommentsNotificationsForAccount({
     return () => window.removeEventListener('focus', onFocus)
   }, [permanent, refresh])
 
-  if (!commentsFeatureEnabled || !permanent || !client) return null
   const unread = notices.filter((notice) => !notice.read_at).length
 
   useEffect(() => {
-    if (!open) return
+    if (!open || !commentsFeatureEnabled || !permanent) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       setOpen(false)
@@ -117,8 +116,9 @@ function CommentsNotificationsForAccount({
       document.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('pointerdown', onPointerDown)
     }
-  }, [open])
+  }, [open, permanent])
 
+  if (!commentsFeatureEnabled || !permanent || !client) return null
 
   async function openNotice(notice: Notice) {
     if (!client) return
