@@ -1,0 +1,75 @@
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import Dashboard from './Dashboard'
+
+const guestState = vi.hoisted(() => ({ drafts: [] as unknown[] }))
+const remote = vi.hoisted(() => ({
+  recent: vi.fn(),
+  memory: vi.fn(),
+}))
+
+vi.mock('../auth/AuthProvider', () => ({
+  useAuth: () => ({ session: null, loading: false }),
+}))
+vi.mock('../offline/OfflineProvider', () => ({
+  useOffline: () => null,
+}))
+vi.mock('../journal/localDrafts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../journal/localDrafts')>()),
+  listDeviceDrafts: () => guestState.drafts,
+}))
+vi.mock('../journal/journalApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../journal/journalApi')>()),
+  readRecentHomeEntries: remote.recent,
+  readHomeOnThisDayEntry: remote.memory,
+}))
+
+function guestEntry(
+  id: string,
+  entry_date: string,
+  status: 'saved' | 'draft' = 'saved',
+) {
+  return {
+    id,
+    title: id,
+    body: 'Synthetic private body must stay off Home.',
+    mood: 'Calm',
+    tags: ['synthetic-private-tag'],
+    category: 'Personal',
+    entry_date,
+    status,
+    updated_at: entry_date + 'T12:00:00.000Z',
+  }
+}
+
+beforeEach(() => {
+  guestState.drafts = [
+    guestEntry('past-memory', '2025-12-27'),
+    guestEntry('today-entry', '2026-12-26'),
+    guestEntry('unsaved-same-day', '2024-12-27', 'draft'),
+  ]
+  vi.clearAllMocks()
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 27, 12))
+})
+
+afterEach(() => vi.useRealTimers())
+
+it('uses only browser-local saved guest drafts and never fetches or uploads them', () => {
+  render(
+    <MemoryRouter>
+      <Dashboard />
+    </MemoryRouter>,
+  )
+
+  expect(
+    screen.getByRole('link', { name: 'Revisit past-memory, 2025' }),
+  ).toHaveAttribute('href', '/app/write/past-memory')
+  expect(screen.getByText('today-entry')).toBeInTheDocument()
+  expect(screen.queryByText('unsaved-same-day')).not.toBeInTheDocument()
+  expect(screen.queryByText(/Synthetic private body|synthetic-private-tag/)).not.toBeInTheDocument()
+  expect(remote.recent).not.toHaveBeenCalled()
+  expect(remote.memory).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: /Activity/ })).not.toBeInTheDocument()
+})
