@@ -138,7 +138,7 @@ function CommentsPanelView({ storyId }: Props) {
           if (active)
             document
               .getElementById('comment-notification-target')
-              ?.scrollIntoView({ block: 'center' })
+              ?.scrollIntoView?.({ block: 'center' })
         }, 0)
       })
       .catch(() => {
