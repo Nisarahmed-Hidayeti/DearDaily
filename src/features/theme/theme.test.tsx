@@ -58,9 +58,7 @@ describe('theme preferences', () => {
       screen.getByRole('link', { name: /See your theme on the homepage/ }),
     )
     expect(
-      screen.getByRole('heading', {
-        name: 'Start where you are.',
-      }),
+      screen.getByRole('link', { name: /Write from today's prompt:/ }),
     ).toBeInTheDocument()
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
