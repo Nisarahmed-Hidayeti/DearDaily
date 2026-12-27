@@ -169,17 +169,22 @@ function GuestHome() {
     }
   }, [])
 
-  const recentEntries = drafts.slice(0, 3).map((draft) => ({
-    id: draft.id,
-    title: draft.title,
-    entry_date: draft.entry_date,
-    updated_at: draft.updated_at,
-  }))
-  const activeDates = [...new Set(drafts.map((draft) => draft.entry_date))]
+  const savedDrafts = drafts.filter((draft) => draft.status === 'saved')
+  const recentEntries = savedDrafts
+    .slice()
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .slice(0, 3)
+    .map((draft) => ({
+      id: draft.id,
+      title: draft.title,
+      entry_date: draft.entry_date,
+      updated_at: draft.updated_at,
+    }))
+  const activeDates = [...new Set(savedDrafts.map((draft) => draft.entry_date))]
   return (
     <div className="page dashboard guest-sanctuary">
       <HomeSanctuary
-        onThisDay={findOnThisDay(drafts, localDay())}
+        onThisDay={findOnThisDay(savedDrafts, localDay())}
         recentEntries={recentEntries}
         activeDates={activeDates}
       />
@@ -238,7 +243,7 @@ export default function Dashboard({ library = false }: { library?: boolean }) {
     return (
       <RequireAccount>
         <Suspense fallback={<LoadingState>Opening your journal…</LoadingState>}>
-          <CloudDashboard library={library} />
+          <CloudDashboard key={session.user.id} library={library} />
         </Suspense>
       </RequireAccount>
     )
