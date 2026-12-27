@@ -117,31 +117,40 @@ function DeviceEditor({ routeId }: { routeId?: string }) {
     const status = getDeviceDraftStorageSnapshot().status
     return status === 'valid' || status === 'missing' ? null : 'unavailable'
   })
-  const [savedLocally, setSavedLocally] = useState(() => initialDraft !== null)
+  const [localSaveState, setLocalSaveState] = useState<
+    'saving' | 'saved' | 'error'
+  >(() => (storageIssue === 'unavailable' ? 'error' : 'saved'))
   const hasDraftContent = hasMeaningfulDraft(draft)
 
   const persistDraft = useCallback((current: Draft) => {
     const save = async () => {
       if (persistedDraft.current === current) return
-      const result = await saveDeviceDraftIfUnchanged(
-        current,
-        id,
-        expectedDraft.current,
-      )
-      if (result.ok) {
-        expectedDraft.current = result.draft
-        persistedDraft.current = current
-        if (latestDraft.current === current) {
-          setSavedLocally(true)
-          setStorageIssue(null)
-        }
-        if (!routeId)
-          navigate(`/app/write/${id}${location.search}`, { replace: true })
-      } else if (latestDraft.current === current) {
-        setSavedLocally(false)
-        setStorageIssue(
-          result.reason === 'conflict' ? 'conflict' : 'unavailable',
+      try {
+        const result = await saveDeviceDraftIfUnchanged(
+          current,
+          id,
+          expectedDraft.current,
         )
+        if (result.ok) {
+          expectedDraft.current = result.draft
+          persistedDraft.current = current
+          if (latestDraft.current === current) {
+            setLocalSaveState('saved')
+            setStorageIssue(null)
+          }
+          if (!routeId)
+            navigate(`/app/write/${id}${location.search}`, { replace: true })
+        } else if (latestDraft.current === current) {
+          setLocalSaveState('error')
+          setStorageIssue(
+            result.reason === 'conflict' ? 'conflict' : 'unavailable',
+          )
+        }
+      } catch {
+        if (latestDraft.current === current) {
+          setLocalSaveState('error')
+          setStorageIssue('unavailable')
+        }
       }
     }
     const task = persistenceQueue.current.then(save, save)
@@ -239,11 +248,11 @@ function DeviceEditor({ routeId }: { routeId?: string }) {
       window.removeEventListener('beforeunload', beforeUnload)
       document.removeEventListener('click', beforeNavigation, true)
     }
-  }, [hasDraftContent, navigate, persistDraft, savedLocally, storageIssue])
+  }, [hasDraftContent, navigate, persistDraft, storageIssue])
   const changeDraft = (updates: Partial<typeof draft>) => {
     const next = { ...latestDraft.current, ...updates }
     latestDraft.current = next
-    setSavedLocally(false)
+    setLocalSaveState('saving')
     setDraft(next)
   }
   function addTag() {
@@ -349,10 +358,19 @@ function DeviceEditor({ routeId }: { routeId?: string }) {
           Journal <span>/</span> <span>Private page</span>
         </Link>
         <div className="writer-storage-state">
-          <span role="status">
-            {savedLocally
-              ? 'Saved in this browser only.'
-              : 'Guest writing is not saved yet.'}
+          <span
+            className="writer-save-status"
+            data-save-state={localSaveState}
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <span className="writer-save-indicator" aria-hidden="true" />
+            {localSaveState === 'saving'
+              ? 'Saving…'
+              : localSaveState === 'error'
+                ? 'Couldn’t save'
+                : 'Saved in this browser'}
           </span>
           <details>
             <summary>About browser storage</summary>

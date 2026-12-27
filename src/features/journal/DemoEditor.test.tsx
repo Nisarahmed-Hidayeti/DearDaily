@@ -99,6 +99,60 @@ describe('device-only writing experience', () => {
     })
   })
 
+  it('keeps the local save status visible and follows completed writes', async () => {
+    render(
+      <MemoryRouter>
+        <DemoEditor />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Saved in this browser',
+    )
+    fireEvent.change(screen.getByLabelText('Journal body'), {
+      target: { value: 'A note that is saving.' },
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Saved in this browser',
+      ),
+    )
+  })
+
+  it('shows a persistent save failure when the browser rejects a write', async () => {
+    const originalSetItem = Storage.prototype.setItem
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key, value) {
+        if (key === 'deardaily.device-drafts.v1')
+          throw new DOMException('Storage quota exceeded', 'QuotaExceededError')
+        return originalSetItem.call(this, key, value)
+      })
+
+    try {
+      render(
+        <MemoryRouter>
+          <DemoEditor />
+        </MemoryRouter>,
+      )
+      fireEvent.change(screen.getByLabelText('Journal body'), {
+        target: { value: 'A note that cannot be saved.' },
+      })
+      expect(screen.getByRole('status')).toHaveTextContent('Saving…')
+
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent('Couldn’t save'),
+      )
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'could not safely update its saved drafts',
+      )
+    } finally {
+      setItem.mockRestore()
+    }
+  })
+
   it('shows a carried reflection prompt separately from blank journal content', async () => {
     render(
       <MemoryRouter
