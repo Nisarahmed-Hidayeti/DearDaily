@@ -317,11 +317,30 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
       'account controls no longer duplicate the Home Activity entry point',
     )
 
+    const activityApi = await rpc(owner.client, 'dd_my_comment_notification_page')
+    const activityUnread = await rpc(owner.client, 'dd_comment_notifications_unread_count')
+    const activityItems = Array.isArray(activityApi.items) ? activityApi.items : []
+    console.log(
+      `Synthetic Activity API: items=${activityItems.length}, unread_count=${activityUnread}, unread_items=${activityItems.filter((item) => !item.read_at).length}`,
+    )
+    check(
+      activityUnread > 0 && activityItems.some((item) => !item.read_at),
+      'synthetic comments create unread Activity items for the story owner',
+    )
+
     await writer.page.goto(origin)
     const activity = writer.page.getByRole('link', { name: /^Activity/ })
     await activity.waitFor()
     await activity.click()
     await writer.page.getByRole('heading', { name: 'Activity', exact: true }).waitFor()
+    const activityUi = await writer.page.locator('.activity-page').evaluate((root) => ({
+      cards: root.querySelectorAll('.activity-card').length,
+      unreadDots: root.querySelectorAll('.activity-unread-dot').length,
+      empty: root.querySelector('.activity-empty') !== null,
+      status: root.querySelector('[role="status"]')?.textContent?.trim() ?? null,
+      alert: root.querySelector('[role="alert"]')?.textContent?.trim() ?? null,
+    }))
+    console.log(`Synthetic Activity UI: ${JSON.stringify(activityUi)}`)
     const markRead = writer.page.getByRole('button', { name: 'Mark read' }).first()
     await markRead.waitFor()
     await markRead.click()
