@@ -93,6 +93,20 @@ it('uses the prompt in the same card when no past memory exists', () => {
     </MemoryRouter>,
   )
   const promptLink = screen.getByRole('link', { name: /Write from today's prompt/ })
-  expect(promptLink).toHaveAttribute('href', expect.stringMatching(/^\/app\/write\?prompt=/))
+  const target = new URL(promptLink.getAttribute('href')!, 'https://deardaily.test')
+  expect(target.pathname).toBe('/app/write')
+  expect(target.searchParams.get('prompt')).toBe('What can you let be unfinished for now?')
   expect(screen.getByText('What can you let be unfinished for now?')).toBeInTheDocument()
 })
+it('keeps the My Journal route available with no recent entries', () => {
+  render(
+    <MemoryRouter>
+      <HomeSanctuary recentEntries={[]} />
+    </MemoryRouter>,
+  )
+  expect(screen.getByRole('link', { name: 'Open My Journal' })).toHaveAttribute(
+    'href',
+    '/app/journal',
+  )
+})
+
