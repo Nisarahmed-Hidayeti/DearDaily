@@ -27,6 +27,7 @@ export interface HomeMemory {
 }
 
 export function findOnThisDay(memories: HomeMemory[], today = localDay()) {
+  const monthAndDay = today.slice(5)
   return memories
     .filter(
       (memory) =>
@@ -53,7 +54,6 @@ export function HomeSanctuary({
 }) {
   const today = localDay()
   const todayDate = parseLocalDate(today)
-  const monthAndDay = today.slice(5)
   const question = promptFor(today)
   const weekStart = parseLocalDate(today)
   weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7))
