@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { it, expect, vi, beforeEach } from 'vitest'
@@ -92,7 +92,7 @@ it('keeps mobile navigation at the bottom and opens account controls separately'
     within(dialog).getByRole('link', { name: 'Settings & appearance' }),
   ).toBeVisible()
   fireEvent.click(dialog)
-  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 it('does not discard unsaved writing through the account sign-out shortcut', async () => {
   auth.session = { user: { id: 'synthetic-writer' } }
