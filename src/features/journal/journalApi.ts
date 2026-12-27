@@ -354,8 +354,9 @@ export async function readMostRecentlyUpdatedEntry(
 
 export type HomeJournalPreview = Pick<
   EntrySummary,
-  'id' | 'title' | 'entry_date' | 'updated_at'
->
+  'id' | 'title' | 'entry_date'
+> &
+  Partial<Pick<EntrySummary, 'updated_at'>>
 
 export async function readRecentHomeEntries(
   client: SupabaseClient,
