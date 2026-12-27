@@ -17,7 +17,9 @@ async function mountNotifications(
   isAnonymous = false,
   assurance = { currentLevel: 'aal2', nextLevel: 'aal2' },
   verifiedFactor = false,
-  notificationResponse: { data: unknown; error: unknown } = {
+  notificationResponse:
+    | { data: unknown; error: unknown }
+    | Promise<{ data: unknown; error: unknown }> = {
     data: [notice],
     error: null,
   },
@@ -153,5 +155,30 @@ describe('private story comment notifications', () => {
       p_notification_id: notice.id,
     })
   })
+
+  it('shows its loading state while the supported feed is being checked', async () => {
+    let resolveResponse!: (value: { data: unknown; error: unknown }) => void
+    const pendingResponse = new Promise<{ data: unknown; error: unknown }>((resolve) => {
+      resolveResponse = resolve
+    })
+    const user = userEvent.setup()
+    await mountNotifications(false, undefined, false, pendingResponse)
+    await user.click(await screen.findByRole('button', { name: 'Activity' }))
+    expect(await screen.findByText('Checking notifications…')).toBeVisible()
+    resolveResponse({ data: [], error: null })
+    expect(await screen.findByText("You're all caught up.")).toBeVisible()
+  })
+
+  it('closes with Escape and restores focus to the heart button', async () => {
+    await mountNotifications()
+    const user = userEvent.setup()
+    const trigger = await screen.findByRole('button', { name: 'Activity, 1 unread' })
+    await user.click(trigger)
+    expect(await screen.findByRole('region', { name: 'Activity' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('region', { name: 'Activity' })).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
 
 })
