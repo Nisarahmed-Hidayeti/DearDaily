@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../auth/AuthProvider', () => ({ useAuth: vi.fn() }))
@@ -17,13 +17,17 @@ async function mountNotifications(
   isAnonymous = false,
   assurance = { currentLevel: 'aal2', nextLevel: 'aal2' },
   verifiedFactor = false,
+  notificationResponse: { data: unknown; error: unknown } = {
+    data: [notice],
+    error: null,
+  },
 ) {
   vi.stubEnv('VITE_ENABLE_COMMUNITY', 'true')
   vi.stubEnv('VITE_ENABLE_COMMENTS', 'true')
   vi.resetModules()
   const { useAuth } = await import('../auth/AuthProvider')
   const rpc = vi.fn(async (name: string) => {
-    if (name === 'dd_my_comment_notifications') return { data: [notice], error: null }
+    if (name === 'dd_my_comment_notifications') return notificationResponse
     if (name === 'dd_mark_comment_notification_read') return { data: null, error: null }
     return { data: null, error: null }
   })
@@ -51,7 +55,16 @@ async function mountNotifications(
     session: { user: { id: 'synthetic-writer', is_anonymous: isAnonymous } },
   } as never)
   const { default: CommentsNotifications } = await import('./CommentsNotifications')
-  render(<MemoryRouter><CommentsNotifications /></MemoryRouter>)
+  function LocationProbe() {
+    const location = useLocation()
+    return <output data-testid="location">{location.pathname}</output>
+  }
+  render(
+    <MemoryRouter>
+      <CommentsNotifications />
+      <LocationProbe />
+    </MemoryRouter>,
+  )
   return rpc
 }
 
@@ -109,4 +122,36 @@ describe('private story comment notifications', () => {
     expect(await screen.findByText(/Synthetic public story/)).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Verify your sign-in' })).not.toBeInTheDocument()
   })
+  it('shows a compact empty state and a recoverable error', async () => {
+    const user = userEvent.setup()
+    await mountNotifications(false, undefined, false, { data: [], error: null })
+    await user.click(await screen.findByRole('button', { name: 'Activity' }))
+    expect(await screen.findByText("You're all caught up.")).toBeVisible()
+    cleanup()
+
+    await mountNotifications(false, undefined, false, {
+      data: null,
+      error: { message: 'synthetic failure' },
+    })
+    await user.click(await screen.findByRole('button', { name: 'Activity' }))
+    expect(
+      await screen.findByText('Notifications could not be confirmed. Reconnect to retry.'),
+    ).toBeVisible()
+  })
+
+  it('marks a notice read before opening its published story', async () => {
+    const rpc = await mountNotifications()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Activity, 1 unread' }))
+    await user.click(await screen.findByRole('button', { name: 'Open story' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/explore/published/90000000-0000-4000-8000-000000000001',
+      ),
+    )
+    expect(rpc).toHaveBeenCalledWith('dd_mark_comment_notification_read', {
+      p_notification_id: notice.id,
+    })
+  })
+
 })
