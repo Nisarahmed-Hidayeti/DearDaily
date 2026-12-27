@@ -727,7 +727,20 @@
 }
 
 @media (max-width: 767px) {
-  .editor-page .writer-topbar {
+  .editor-page:not(.device-editor) .writer-topbar {
+    display: none;
+  }
+
+  .editor-page.device-editor .writer-topbar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0;
+    min-height: 36px;
+    margin-block-end: 8px;
+  }
+
+  .editor-page.device-editor .writer-breadcrumb {
     display: none;
   }
 }

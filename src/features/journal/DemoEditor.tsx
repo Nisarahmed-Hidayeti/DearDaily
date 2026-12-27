@@ -351,7 +351,7 @@ function DeviceEditor({ routeId }: { routeId?: string }) {
     <div
       data-font={appearance.font}
       data-width={appearance.width}
-      className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${detailsOpen ? 'details-open' : ''}`}
+      className={`page editor-page device-editor ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${detailsOpen ? 'details-open' : ''}`}
     >
       <header className="writer-topbar">
         <Link to="/app/journal" className="writer-breadcrumb">
