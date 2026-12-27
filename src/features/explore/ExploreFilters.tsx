@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { availableMoods } from '../journal/entryMetadata'
 import type { ExploreFilters as Filters, StoryTypeFilter } from './filters'
 import { isValidDateRange } from './filters'
@@ -20,17 +20,39 @@ export function ExploreFilters({
 }) {
   const [draft, setDraft] = useState(initial)
   const [sort, setSort] = useState(initialSort)
+  const [closing, setClosing] = useState(false)
+  const closingRef = useRef(false)
+  const closeTimer = useRef<number | undefined>(undefined)
   const panel = useRef<HTMLDivElement>(null)
   const returnFocus = anchor
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return
+    closingRef.current = true
+    setClosing(true)
+    const reduceMotion =
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    if (reduceMotion) {
+      onClose()
+      return
+    }
+    closeTimer.current = window.setTimeout(onClose, 160)
+  }, [onClose])
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const marker = `explore-filters-${Date.now()}`
     const state = { ...(history.state ?? {}), exploreFilters: marker }
     window.history.pushState(state, '')
-    const onPop = () => onClose()
+    const onPop = () => requestClose()
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (closingRef.current) {
+        event.preventDefault()
+        return
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        requestClose()
+      }
       if (event.key === 'Tab' && panel.current) {
         const nodes = [
           ...panel.current.querySelectorAll<HTMLElement>(
@@ -56,10 +78,12 @@ export function ExploreFilters({
       document.body.style.overflow = previousOverflow
       window.removeEventListener('popstate', onPop)
       window.removeEventListener('keydown', onKey)
+      if (closeTimer.current !== undefined)
+        window.clearTimeout(closeTimer.current)
       if (window.history.state?.exploreFilters === marker) window.history.back()
       returnFocus?.focus()
     }
-  }, [onClose, returnFocus])
+  }, [requestClose, returnFocus])
   function update(patch: Partial<Filters>) {
     setDraft((current) => ({ ...current, ...patch }))
   }
@@ -79,14 +103,15 @@ export function ExploreFilters({
   }
   return (
     <div
-      className="explore-filter-backdrop"
+      className={`explore-filter-backdrop${closing ? ' is-closing' : ''}`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (!closingRef.current && event.target === event.currentTarget)
+          requestClose()
       }}
     >
       <section
         ref={panel}
-        className="explore-filter-panel"
+        className={`explore-filter-panel${closing ? ' is-closing' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="explore-filter-title"
@@ -233,7 +258,10 @@ export function ExploreFilters({
               draft.date === 'custom' &&
               !isValidDateRange(draft.from, draft.through)
             }
-            onClick={() => onApply(draft, sort)}
+            onClick={() => {
+              onApply(draft, sort)
+              requestClose()
+            }}
           >
             Apply filters and sort
           </button>

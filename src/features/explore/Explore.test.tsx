@@ -69,6 +69,11 @@ it('shows people only for a matching search and keeps the story filters', async 
   expect(screen.getByLabelText('Sort by')).toHaveValue('random')
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(searchPublicProfiles).not.toHaveBeenCalled()
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Filters and sorting' }),
+    ).not.toBeInTheDocument(),
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Personal' }))
   await waitFor(() =>
     expect(discoveryCandidates).toHaveBeenCalledWith(

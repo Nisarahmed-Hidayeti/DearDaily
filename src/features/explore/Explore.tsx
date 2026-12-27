@@ -592,7 +592,6 @@ function PublicStories() {
           onClose={closeFilters}
           onApply={(next, nextSort) => {
             saveSortPreference('deardaily.explore-sort', nextSort)
-            setFiltersOpen(false)
             if (next === filters && nextSort === sort) return
             resetFeedPagination()
             setFilters(next)
