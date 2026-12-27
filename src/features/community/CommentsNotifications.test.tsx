@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -88,7 +88,11 @@ describe('private story comment notifications', () => {
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('dd_mark_comment_notification_read', {
       p_notification_id: notice.id,
     }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Marked as read.')
+    expect(
+      await within(screen.getByRole('region', { name: 'Activity' })).findByRole(
+        'status',
+      ),
+    ).toHaveTextContent('Marked as read.')
     expect(screen.queryByRole('button', { name: 'Mark read' })).not.toBeInTheDocument()
   })
 
@@ -104,9 +108,11 @@ describe('private story comment notifications', () => {
     }, true)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Activity' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Verify your sign-in to open account notifications.',
-    )
+    expect(
+      await within(screen.getByRole('region', { name: 'Activity' })).findByRole(
+        'status',
+      ),
+    ).toHaveTextContent('Verify your sign-in to open account notifications.')
     expect(screen.getByRole('link', { name: 'Verify your sign-in' })).toHaveAttribute(
       'href',
       '/',
