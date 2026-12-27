@@ -84,7 +84,7 @@ export default function WritingVisibilityControl({
       setBusy(false)
     }
   }
-  async function turnOffBeforeFirstShare(next: {
+  async function savePrivateDefaults(next: {
     streak: boolean
     calendar: boolean
   }) {
@@ -113,11 +113,13 @@ export default function WritingVisibilityControl({
         <input
           type="checkbox"
           checked={streak}
-          disabled={!saved || busy}
+          disabled={(!saved && !defaultOn) || busy}
           onChange={(e) => {
             const next = { streak: e.target.checked, calendar }
-            if (useDefaults && !live && !e.target.checked)
-              void turnOffBeforeFirstShare(next)
+            if (defaultOn && !saved && !live)
+              void savePrivateDefaults(next)
+            else if (useDefaults && !live && !e.target.checked)
+              void savePrivateDefaults(next)
             else if (e.target.checked || (!live && calendar)) setPending(next)
             else void apply(next)
           }}
@@ -131,11 +133,13 @@ export default function WritingVisibilityControl({
         <input
           type="checkbox"
           checked={calendar}
-          disabled={!saved || busy}
+          disabled={(!saved && !defaultOn) || busy}
           onChange={(e) => {
             const next = { streak, calendar: e.target.checked }
-            if (useDefaults && !live && !e.target.checked)
-              void turnOffBeforeFirstShare(next)
+            if (defaultOn && !saved && !live)
+              void savePrivateDefaults(next)
+            else if (useDefaults && !live && !e.target.checked)
+              void savePrivateDefaults(next)
             else if (e.target.checked || (!live && streak)) setPending(next)
             else void apply(next)
           }}
