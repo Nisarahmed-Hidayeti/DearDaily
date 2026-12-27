@@ -24,7 +24,12 @@ function journalClient(responses: Response[]) {
     limit?: number
   }> = []
   const from = vi.fn((table: string) => {
-    const call = { table, filters: [] as Array<[string, string, unknown]> }
+    const call: {
+      table: string
+      select?: string
+      filters: Array<[string, string, unknown]>
+      limit?: number
+    } = { table, filters: [] }
     calls.push(call)
     const response = responses.shift() ?? { data: null, error: null }
     const query = {} as Builder
