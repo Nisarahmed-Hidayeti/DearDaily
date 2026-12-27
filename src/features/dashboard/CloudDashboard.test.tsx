@@ -1,11 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import CloudDashboard from './CloudDashboard'
-import { readJournalOverview, readJournalPage } from '../journal/journalApi'
+import {
+  readHomeOnThisDayEntry,
+  readJournalOverview,
+  readJournalPage,
+  readRecentHomeEntries,
+} from '../journal/journalApi'
 
-vi.mock('../auth/AuthProvider', () => {
-  const auth = {
+vi.mock('../auth/AuthProvider', () => ({
+  useAuth: () => ({
     client: {
       from: () => ({
         select: () => ({
@@ -14,72 +19,104 @@ vi.mock('../auth/AuthProvider', () => {
       }),
     },
     session: { user: { id: 'fixture' } },
-  }
-  return { useAuth: () => auth }
-})
+  }),
+}))
+vi.mock('../community/CommentsNotifications', () => ({
+  default: () => null,
+}))
 vi.mock('../journal/journalApi', async (original) => ({
   ...(await original<typeof import('../journal/journalApi')>()),
   readJournalPage: vi.fn(),
   readJournalOverview: vi.fn(),
+  readRecentHomeEntries: vi.fn(),
+  readHomeOnThisDayEntry: vi.fn(),
 }))
 
-it.each([false, true])(
-  'uses Gallery with a saved List preference (library: %s)',
-  async (library) => {
-    localStorage.setItem('deardaily.library-view', 'list')
-    vi.mocked(readJournalOverview).mockRejectedValue(new Error('Unavailable'))
-    vi.mocked(readJournalPage).mockResolvedValue({
-      rows: [
-        {
-          id: 'fixture',
-          title: 'Synthetic entry',
-          body: 'A test page.',
-          entry_date: '2026-12-01',
-          updated_at: '2026-12-01T12:00:00.000Z',
-          status: 'saved',
-          tags: [],
-          mood: 'Calm',
-          writing_document: null,
-        },
-      ],
-      next: null,
-    })
-    render(
-      <MemoryRouter>
-        <CloudDashboard library={library} />
-      </MemoryRouter>,
-    )
-    if (library) {
-      expect(
-        screen.getByRole('heading', { name: 'My Journal' }),
-      ).toBeInTheDocument()
-      const heading = screen.getByRole('heading', { name: 'My Journal' })
-      expect(
-        heading.closest('.page-heading')?.querySelector('.journal-new-entry'),
-      ).not.toBeNull()
-      expect(
-        heading
-          .closest('.page-heading')
-          ?.querySelector('[aria-label="Filters and sorting"]'),
-      ).not.toBeNull()
-    } else {
-      expect(screen.queryByRole('heading', { name: 'My Journal' })).toBeNull()
-    }
-    const card = await screen.findByRole('link', { name: /Synthetic entry/ })
-    expect(card.closest('.journal-gallery')).not.toBeNull()
-    expect(card.querySelector('.library-cover')).not.toBeNull()
-    expect(
-      screen.queryByRole('group', { name: 'Journal view' }),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Pin Synthetic entry' }),
-    ).toBeInTheDocument()
-  },
-)
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(readJournalOverview).mockResolvedValue({
+    total: 1,
+    words: 2,
+    activity: { '2026-12-01': 1 },
+  })
+  vi.mocked(readRecentHomeEntries).mockResolvedValue([
+    {
+      id: 'fixture',
+      title: 'Synthetic entry',
+      entry_date: '2026-12-01',
+      updated_at: '2026-12-01T12:00:00.000Z',
+    },
+  ])
+  vi.mocked(readHomeOnThisDayEntry).mockResolvedValue(null)
+})
+
+it('keeps Home focused on the prompt and recent titles, without journal filters or body text', async () => {
+  render(
+    <MemoryRouter>
+      <CloudDashboard />
+    </MemoryRouter>,
+  )
+
+  expect(await screen.findByRole('link', { name: /Write from today's prompt/ })).toBeInTheDocument()
+  const recent = await screen.findByRole('link', { name: /Synthetic entry/ })
+  expect(recent).toHaveAttribute('href', '/app/write/fixture')
+  expect(screen.queryByText('A test page.')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Filters and sorting' })).not.toBeInTheDocument()
+  expect(readJournalPage).not.toHaveBeenCalled()
+  expect(readRecentHomeEntries).toHaveBeenCalled()
+  expect(readHomeOnThisDayEntry).toHaveBeenCalled()
+})
+
+it('shows a past private memory instead of the prompt when one is available', async () => {
+  vi.mocked(readHomeOnThisDayEntry).mockResolvedValue({
+    id: 'memory',
+    title: 'Synthetic memory',
+    entry_date: '2025-12-01',
+  })
+  render(
+    <MemoryRouter>
+      <CloudDashboard />
+    </MemoryRouter>,
+  )
+  expect(await screen.findByRole('link', { name: 'Revisit Synthetic memory, 2025' })).toHaveAttribute(
+    'href',
+    '/app/write/memory',
+  )
+  expect(screen.queryByRole('link', { name: /Write from today's prompt/ })).not.toBeInTheDocument()
+})
+
+it('keeps the gallery and filters in My Journal', async () => {
+  vi.mocked(readJournalPage).mockResolvedValue({
+    rows: [
+      {
+        id: 'fixture',
+        title: 'Synthetic entry',
+        body: 'A test page.',
+        entry_date: '2026-12-01',
+        updated_at: '2026-12-01T12:00:00.000Z',
+        status: 'saved',
+        tags: [],
+        mood: 'Calm',
+        writing_document: null,
+      },
+    ],
+    next: null,
+  })
+  render(
+    <MemoryRouter>
+      <CloudDashboard library />
+    </MemoryRouter>,
+  )
+  expect(await screen.findByRole('heading', { name: 'My Journal' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Filters and sorting' })).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: /Synthetic entry/ })).toHaveAttribute(
+    'href',
+    '/app/write/fixture',
+  )
+})
 
 it('defaults My Journal to Newest without marking its filters as active', async () => {
   localStorage.removeItem('deardaily.journal-sort')
-  vi.mocked(readJournalOverview).mockRejectedValue(new Error('Unavailable'))
   vi.mocked(readJournalPage).mockResolvedValue({ rows: [], next: null })
   render(
     <MemoryRouter>
@@ -94,7 +131,6 @@ it('defaults My Journal to Newest without marking its filters as active', async 
 
 it('preserves an explicitly saved Random preference in My Journal', async () => {
   localStorage.setItem('deardaily.journal-sort', 'random')
-  vi.mocked(readJournalOverview).mockRejectedValue(new Error('Unavailable'))
   vi.mocked(readJournalPage).mockResolvedValue({ rows: [], next: null })
   render(
     <MemoryRouter>
