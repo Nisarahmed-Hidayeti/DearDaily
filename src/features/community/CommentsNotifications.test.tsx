@@ -65,7 +65,7 @@ describe('private story comment notifications', () => {
   it('shows only generic story metadata and lets the writer mark a notice read', async () => {
     const rpc = await mountNotifications()
     const user = userEvent.setup()
-    const trigger = await screen.findByRole('button', { name: 'Comments (1)' })
+    const trigger = await screen.findByRole('button', { name: 'Activity, 1 unread' })
     await user.click(trigger)
     expect(await screen.findByText(/Synthetic public story/)).toBeVisible()
     expect(screen.queryByText(/comment body|writer name/i)).not.toBeInTheDocument()
@@ -79,7 +79,7 @@ describe('private story comment notifications', () => {
 
   it('does not expose notifications to temporary accounts', async () => {
     await mountNotifications(true)
-    expect(screen.queryByRole('button', { name: /Comments/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Activity/ })).not.toBeInTheDocument()
   })
 
   it('asks an enrolled account to step up before loading private notifications', async () => {
@@ -88,7 +88,7 @@ describe('private story comment notifications', () => {
       nextLevel: 'aal2',
     }, true)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Comments' }))
+    await user.click(await screen.findByRole('button', { name: 'Activity' }))
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Verify your sign-in to open account notifications.',
     )
@@ -105,7 +105,7 @@ describe('private story comment notifications', () => {
       nextLevel: 'aal2',
     })
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Comments (1)' }))
+    await user.click(await screen.findByRole('button', { name: 'Activity, 1 unread' }))
     expect(await screen.findByText(/Synthetic public story/)).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Verify your sign-in' })).not.toBeInTheDocument()
   })
