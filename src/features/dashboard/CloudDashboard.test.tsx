@@ -24,7 +24,7 @@ vi.mock('../auth/AuthProvider', () => ({
   }),
 }))
 vi.mock('../community/CommentsNotifications', () => ({
-  default: () => null,
+  default: () => <button type="button" aria-label="Activity" />,
 }))
 vi.mock('../journal/journalApi', async (original) => ({
   ...(await original<typeof import('../journal/journalApi')>()),
@@ -35,6 +35,7 @@ vi.mock('../journal/journalApi', async (original) => ({
 }))
 
 beforeEach(() => {
+  authState.userId = 'fixture'
   vi.clearAllMocks()
   vi.mocked(readJournalOverview).mockResolvedValue({
     total: 1,
@@ -181,5 +182,22 @@ it('drops an old account memory immediately when the active account changes', as
   )
   expect(screen.queryByText('Old account memory')).not.toBeInTheDocument()
   expect(await screen.findByRole('link', { name: /Write from today's prompt/ })).toBeInTheDocument()
+})
+
+it('places Activity on Home and not in My Journal', async () => {
+  const home = render(
+    <MemoryRouter>
+      <CloudDashboard />
+    </MemoryRouter>,
+  )
+  expect(await screen.findByRole('button', { name: 'Activity' })).toBeInTheDocument()
+  home.unmount()
+
+  render(
+    <MemoryRouter>
+      <CloudDashboard library />
+    </MemoryRouter>,
+  )
+  expect(screen.queryByRole('button', { name: 'Activity' })).not.toBeInTheDocument()
 })
 
