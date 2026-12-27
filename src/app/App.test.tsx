@@ -174,7 +174,6 @@ describe('DearDaily prototype', () => {
       screen.getByText('A little off the beaten path.'),
     ).toBeInTheDocument()
     view.unmount()
-    view.unmount()
     page('/auth/sign-in')
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Account services are not configured yet',
