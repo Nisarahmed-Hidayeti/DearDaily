@@ -1,6 +1,6 @@
 /* Navigation supports the document; it never competes with it. */
 .studio-shell {
-  --nav-width: 60px;
+  --nav-width: 80px;
   background: var(--bg);
   color: var(--text);
 }
