@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import Dashboard from './Dashboard'
 
 const guestState = vi.hoisted(() => ({ drafts: [] as unknown[] }))
@@ -21,6 +21,7 @@ vi.mock('../journal/localDrafts', async (importOriginal) => ({
 }))
 vi.mock('../journal/journalApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../journal/journalApi')>()),
+  localDay: () => '2026-12-27',
   readRecentHomeEntries: remote.recent,
   readHomeOnThisDayEntry: remote.memory,
 }))
@@ -50,11 +51,7 @@ beforeEach(() => {
     guestEntry('unsaved-same-day', '2024-12-27', 'draft'),
   ]
   vi.clearAllMocks()
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date(2026, 11, 27, 12))
 })
-
-afterEach(() => vi.useRealTimers())
 
 it('uses only browser-local saved guest drafts and never fetches or uploads them', () => {
   render(
