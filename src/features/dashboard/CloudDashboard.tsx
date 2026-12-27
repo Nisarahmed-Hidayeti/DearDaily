@@ -17,14 +17,16 @@ import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import {
   entryTitle,
-  readMostRecentlyUpdatedEntry,
   readJournalOverview,
   readJournalPage,
+  readRecentHomeEntries,
+  readHomeOnThisDayEntry,
 } from '../journal/journalApi'
 import type { EntrySummary, JournalCursor } from '../journal/journalApi'
 import type { HomeMemory } from './HomeSanctuary'
 import { journalStats } from '../journal/journalStats'
 import { HomeSanctuary } from './HomeSanctuary'
+import CommentsNotifications from '../community/CommentsNotifications'
 import {
   EntryQuickActions,
   EntryQuickActionsProvider,
@@ -35,6 +37,7 @@ export default function CloudDashboard({
   library?: boolean
 }) {
   const { client, session } = useAuth()
+  const userId = session?.user.id
   const [rows, setRows] = useState<EntrySummary[]>([])
   const [publishedSnapshot, setPublishedSnapshot] = useState<{
     key: string
@@ -53,14 +56,23 @@ export default function CloudDashboard({
     ),
   )
   const [shuffleSeed] = useState(() => crypto.randomUUID())
-  const [homeRows, setHomeRows] = useState<HomeMemory[]>([])
+  const [homeData, setHomeData] = useState<{
+    userId: string
+    recent: HomeMemory[]
+    memory: HomeMemory | null
+  } | null>(null)
+  const homeRows = homeData && homeData.userId === userId ? homeData.recent : []
+  const onThisDay = homeData && homeData.userId === userId ? homeData.memory : null
   const [cursors, setCursors] = useState<(JournalCursor | null)[]>([null])
   const [nextCursor, setNextCursor] = useState<JournalCursor | null>(null)
   const page = cursors.length - 1
   const after = cursors[page] ?? null
-  const [overview, setOverview] = useState<Awaited<
-    ReturnType<typeof readJournalOverview>
-  > | null>(null)
+  const [overviewState, setOverviewState] = useState<{
+    userId: string
+    value: Awaited<ReturnType<typeof readJournalOverview>>
+  } | null>(null)
+  const overview =
+    overviewState && overviewState.userId === userId ? overviewState.value : null
   const [activityWindow] = useState(() => journalStats([]).activity)
   const scrollRestored = useRef(false)
   useLayoutEffect(() => {
@@ -78,7 +90,7 @@ export default function CloudDashboard({
     }
   }, [library, status])
   useEffect(() => {
-    if (!client || !session) return
+    if (!library || !client || !userId) return
     let active = true
     let sequence = 0
     const load = async () => {
@@ -107,7 +119,7 @@ export default function CloudDashboard({
       window.clearTimeout(delay)
       window.removeEventListener('focus', load)
     }
-  }, [client, session, refresh, search, mood, date, order, after, shuffleSeed])
+  }, [client, userId, library, refresh, search, mood, date, order, after, shuffleSeed])
   useEffect(() => {
     if (!library || !client || status !== 'ready') return
     const key = rows.map((row) => row.id).join('|')
@@ -139,7 +151,7 @@ export default function CloudDashboard({
     }
   }, [client, library, rows, status])
   useEffect(() => {
-    if (!client || !session) return
+    if (library || !client || !userId) return
     let active = true
     const load = () =>
       void readJournalOverview(
@@ -148,10 +160,10 @@ export default function CloudDashboard({
         activityWindow.at(-1)!.date,
       )
         .then((result) => {
-          if (active) setOverview(result)
+          if (active) setOverviewState({ userId, value: result })
         })
         .catch(() => {
-          if (active) setOverview(null)
+          if (active) setOverviewState(null)
         })
     load()
     window.addEventListener('focus', load)
@@ -159,19 +171,33 @@ export default function CloudDashboard({
       active = false
       window.removeEventListener('focus', load)
     }
-  }, [client, session, refresh, activityWindow])
+  }, [client, userId, library, refresh, activityWindow])
   useEffect(() => {
-    if (!client || !session || library) return
+    if (!client || !userId || library) return
     let active = true
-    void readMostRecentlyUpdatedEntry(client, session.user.id)
-      .then((entry) => {
-        if (active) setHomeRows(entry ? [entry] : [])
-      })
-      .catch(() => {})
+    let sequence = 0
+    const load = () => {
+      const request = ++sequence
+      void Promise.all([
+        readRecentHomeEntries(client, userId),
+        readHomeOnThisDayEntry(client, userId),
+      ])
+        .then(([recent, memory]) => {
+          if (!active || request !== sequence) return
+          setHomeData({ userId, recent, memory })
+        })
+        .catch(() => {
+          if (!active || request !== sequence) return
+          setHomeData({ userId, recent: [], memory: null })
+        })
+    }
+    load()
+    window.addEventListener('focus', load)
     return () => {
       active = false
+      window.removeEventListener('focus', load)
     }
-  }, [client, session, library, refresh])
+  }, [client, userId, library, refresh])
   function resetPage() {
     setCursors([null])
     setNextCursor(null)
@@ -218,10 +244,10 @@ export default function CloudDashboard({
   return (
     <div className={`page dashboard ${library ? 'journal-library' : ''}`}>
       {library && filters}
-      {status === 'loading' && (
+      {library && status === 'loading' && (
         <LoadingState>Loading your private entries…</LoadingState>
       )}
-      {status === 'error' && (
+      {library && status === 'error' && (
         <div role="alert">
           <p>
             Could not refresh your entries. Previously loaded data may be out of
@@ -242,18 +268,14 @@ export default function CloudDashboard({
         <>
           {!library && (
             <HomeSanctuary
-              memories={homeRows}
-              total={overview?.total}
-              words={overview?.words}
+              onThisDay={onThisDay}
+              recentEntries={homeRows}
               activeDates={overview ? Object.keys(overview.activity) : []}
+              activity={<CommentsNotifications />}
             />
           )}
-          <section
-            className={
-              library ? 'recent journal-library-results' : 'panel recent'
-            }
-          >
-            {!library && filters}
+          {library && (
+          <section className="recent journal-library-results">
             {status === 'ready' && !rows.length && (
               <div className="empty-state">
                 <h3>
@@ -383,9 +405,7 @@ export default function CloudDashboard({
               </nav>
             )}
           </section>
-          <p className="tiny muted">
-            Each checkmark marks a day with saved words.
-          </p>
+          )}
         </>
       }
     </div>

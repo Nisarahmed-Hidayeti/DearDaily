@@ -12,7 +12,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { RequireAccount } from '../auth/AuthPages'
-import { journalEnabled } from '../journal/journalApi'
+import { journalEnabled, localDay } from '../journal/journalApi'
 import { CloudUnavailable } from '../journal/CloudUnavailable'
 import { entryTitle } from '../journal/journalApi'
 import {
@@ -22,7 +22,7 @@ import {
 } from '../journal/localDrafts'
 import { PageCover } from '../rich-editor/PageCover'
 import { entryIcon } from '../rich-editor/emojis'
-import { HomeSanctuary } from './HomeSanctuary'
+import { findOnThisDay, HomeSanctuary } from './HomeSanctuary'
 import { JournalFilters } from './JournalFilters'
 import { useLocalJournalFilters } from './useLocalJournalFilters'
 import {
@@ -169,40 +169,28 @@ function GuestHome() {
     }
   }, [])
 
-  const words = drafts.reduce(
-    (sum, draft) => sum + draft.body.trim().split(/\s+/).filter(Boolean).length,
-    0,
-  )
+  const savedDrafts = drafts.filter((draft) => draft.status === 'saved')
+  const recentEntries = savedDrafts
+    .slice()
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .slice(0, 3)
+    .map((draft) => ({
+      id: draft.id,
+      title: draft.title,
+      entry_date: draft.entry_date,
+      updated_at: draft.updated_at,
+    }))
+  const activeDates = [...new Set(savedDrafts.map((draft) => draft.entry_date))]
   return (
     <div className="page dashboard guest-sanctuary">
-      <HomeSanctuary memories={drafts} total={drafts.length} words={words} />
-      <DeviceJournal drafts={drafts} />
-      <p className="home-local-note">
-        Write your thoughts, preserve your memories and discover meaningful
-        stories. Start your free online journal without creating an account.
-      </p>
+      <HomeSanctuary
+        onThisDay={findOnThisDay(savedDrafts, localDay())}
+        recentEntries={recentEntries}
+        activeDates={activeDates}
+      />
       <p className="home-local-note">
         Private by default · Saved only in this browser ·{' '}
-        <Link to="/app/journal">Your device journal</Link> ·{' '}
-        <Link to="/auth/sign-in">Sign in</Link>
-        {' · '}
-        <a href="/online-journal">Online journal</a> ·{' '}
-        <Link to="/explore">Explore stories</Link> ·{' '}
-        <a href="/about.html">About DearDaily</a>
-        {' · '}
-        <a href="/journal-guide.html">Journaling guide</a>
-        {' · '}
-        <a href="/journal-prompts">Journal prompts</a>
-        {' · '}
-        <Link to="/privacy">Privacy</Link>
-        {' · '}
-        <Link to="/terms">Terms</Link>
-        {window.location.hostname === 'deardailyy.netlify.app' && (
-          <>
-            {' '}
-            · <a href="https://deardaily.blog/">Open deardaily.blog</a>
-          </>
-        )}
+        <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
       </p>
     </div>
   )
@@ -255,7 +243,7 @@ export default function Dashboard({ library = false }: { library?: boolean }) {
     return (
       <RequireAccount>
         <Suspense fallback={<LoadingState>Opening your journal…</LoadingState>}>
-          <CloudDashboard library={library} />
+          <CloudDashboard key={session.user.id} library={library} />
         </Suspense>
       </RequireAccount>
     )

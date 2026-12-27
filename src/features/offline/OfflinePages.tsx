@@ -11,7 +11,7 @@ import {
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { LoadingState, PageHeading } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
-import { HomeSanctuary } from '../dashboard/HomeSanctuary'
+import { findOnThisDay, HomeSanctuary } from '../dashboard/HomeSanctuary'
 import { JournalFilters } from '../dashboard/JournalFilters'
 import { useLocalJournalFilters } from '../dashboard/useLocalJournalFilters'
 import { JournalTitle } from '../journal/JournalTitle'
@@ -19,6 +19,7 @@ import {
   draftFingerprint,
   draftOf,
   entryTitle,
+  localDay,
   exportMarkdown,
   newDraft,
   type Draft,
@@ -99,16 +100,19 @@ export function OfflineDashboard({ library }: { library: boolean }) {
     id,
     pinnedAt: copy.pinnedAt,
   }))
-  const latest = library
-    ? []
-    : entries
-        .slice()
-        .sort((a, b) =>
-          b.copy.draft.entry_date.localeCompare(a.copy.draft.entry_date),
-        )
+  const savedHomeEntries = entries
+    .filter(({ copy }) => copy.draft.status === 'saved')
+    .map(({ id, copy }) => ({
+      id,
+      title: copy.draft.title,
+      entry_date: copy.draft.entry_date,
+    }))
+    .sort((a, b) =>
+      b.entry_date.localeCompare(a.entry_date) || b.id.localeCompare(a.id),
+    )
   const pending = entries.filter(({ copy }) => copy.dirty).length
   return (
-    <div className="page journal-library">
+    <div className={`page journal-library${library ? '' : ' offline-home'}`}>
       {library ? (
         <>
           <PageHeading eyebrow="Your journal / Library" title="My Journal" />
@@ -116,7 +120,11 @@ export function OfflineDashboard({ library }: { library: boolean }) {
         </>
       ) : (
         <HomeSanctuary
-          memories={latest.map(({ id, copy }) => ({ id, ...copy.draft }))}
+          onThisDay={findOnThisDay(savedHomeEntries, localDay())}
+          recentEntries={savedHomeEntries.slice(0, 3)}
+          activeDates={[
+            ...new Set(savedHomeEntries.map((entry) => entry.entry_date)),
+          ]}
         />
       )}
       <p role="status">
@@ -140,60 +148,66 @@ export function OfflineDashboard({ library }: { library: boolean }) {
         </p>
       )}
       {failed && <p role="alert">Could not read all downloaded entries.</p>}
-      <div className="row">
-        <Link to="/app/write" className="button">
-          Write a page
-        </Link>
-        <Link to="/app/settings" className="button secondary">
-          Offline settings
-        </Link>
-      </div>
-      <JournalFilters
-        {...toolbar}
-        defaultOrder={library ? 'newest' : 'random'}
-      />
-      <EntryQuickActionsProvider>
-        <div className="journal-gallery">
-          {matching.map(({ id, copy, stamp }) => (
-            <article className="journal-offline-action-card" key={id}>
-              <Link to={'/app/write/' + id} className="entry-row">
-                <h2 className="journal-card-title-spacer">
-                  {entryTitle(copy.draft.title, copy.draft.entry_date)}
-                </h2>
-                <time>{copy.draft.entry_date}</time>
-                {copy.conflict && <p>Review conflicting versions</p>}
-              </Link>
-              <div className="journal-list-actions">
-                <EntryQuickActions
-                  id={id}
-                  draft={copy.draft}
-                  storage="offline"
-                  pinned={!!copy.pinnedAt}
-                  onPin={async (next) => {
-                    await journal.write(
-                      id,
-                      {
-                        ...copy,
-                        pinnedAt: next ? new Date().toISOString() : null,
-                      },
-                      stamp,
-                    )
-                    offline.notifySaved()
-                  }}
-                  onDelete={async () => {
-                    await journal.removeEntry(id, stamp)
-                    offline.notifySaved()
-                  }}
-                />
-              </div>
-            </article>
-          ))}
-        </div>
-      </EntryQuickActionsProvider>
-      {!matching.length && (
-        <p>
-          {entries.length ? 'No matching pages.' : 'No downloaded pages found.'}
-        </p>
+      {library && (
+        <>
+          <div className="row">
+            <Link to="/app/write" className="button">
+              Write a page
+            </Link>
+            <Link to="/app/settings" className="button secondary">
+              Offline settings
+            </Link>
+          </div>
+          <JournalFilters
+            {...toolbar}
+            defaultOrder="newest"
+          />
+          <EntryQuickActionsProvider>
+            <div className="journal-gallery">
+              {matching.map(({ id, copy, stamp }) => (
+                <article className="journal-offline-action-card" key={id}>
+                  <Link to={'/app/write/' + id} className="entry-row">
+                    <h2 className="journal-card-title-spacer">
+                      {entryTitle(copy.draft.title, copy.draft.entry_date)}
+                    </h2>
+                    <time>{copy.draft.entry_date}</time>
+                    {copy.conflict && <p>Review conflicting versions</p>}
+                  </Link>
+                  <div className="journal-list-actions">
+                    <EntryQuickActions
+                      id={id}
+                      draft={copy.draft}
+                      storage="offline"
+                      pinned={!!copy.pinnedAt}
+                      onPin={async (next) => {
+                        await journal.write(
+                          id,
+                          {
+                            ...copy,
+                            pinnedAt: next ? new Date().toISOString() : null,
+                          },
+                          stamp,
+                        )
+                        offline.notifySaved()
+                      }}
+                      onDelete={async () => {
+                        await journal.removeEntry(id, stamp)
+                        offline.notifySaved()
+                      }}
+                    />
+                  </div>
+                </article>
+              ))}
+            </div>
+          </EntryQuickActionsProvider>
+          {!matching.length && (
+            <p>
+              {entries.length
+                ? 'No matching pages.'
+                : 'No downloaded pages found.'}
+            </p>
+          )}
+        </>
       )}
     </div>
   )

@@ -115,7 +115,7 @@ function evidencePath(engine, viewport, path) {
   return `/tmp/deardaily-release-${process.pid}-${engine}-${viewport}-${safePath}.png`
 }
 function contract(path) {
-  if (path === '/') return { name: 'guest home', selector: '.home-sanctuary', final: '/' }
+  if (path === '/') return { name: 'guest home', selector: '.home-dashboard', final: '/' }
   if (path === '/app/write') return { name: 'new writer', selector: '#entry-title', body: '[contenteditable="true"][role="textbox"][aria-label="Journal body"]', final: '/app/write' }
   if (path === `/app/write/${guestEntry}`) return { name: 'saved guest writer', selector: '#entry-title', body: '[contenteditable="true"][role="textbox"][aria-label="Journal body"]', final: `/app/write/${guestEntry}`, text: 'Synthetic guest writing' }
   if (path === '/app/journal') return { name: 'journal library', selector: 'input[aria-label="Search your pages"]', heading: 'My Journal', final: path }
@@ -126,7 +126,7 @@ function contract(path) {
   if (path === '/auth/forgot-password') return { name: 'password recovery form', selector: 'input[type="email"]', heading: 'Find your way back.', final: path }
   if (path === '/auth/reset-password') return { name: 'expired recovery state', selector: 'form[aria-label="Verify password recovery"]', heading: 'A fresh start, safely.', final: path }
   if (path === '/auth/callback') return { name: 'safe callback error state', selector: 'a[href="/auth/sign-in"]', heading: 'Let’s try that again.', final: path }
-  if (path === '/app') return { name: 'legacy route redirect', selector: '.home-sanctuary', final: '/' }
+  if (path === '/app') return { name: 'legacy route redirect', selector: '.home-dashboard', final: '/' }
   if (path === '/app/entries/morning') return { name: 'demo entry detail', selector: 'h1', heading: 'The quiet before the world wakes', final: path }
   if (path === '/explore/samples') return { name: 'fictional sample stories', selector: '.story-grid .story-card', heading: 'Different lives. Shared feelings.', final: path }
   if (path === '/explore/samples/not-found') return { name: 'missing sample story', selector: 'h1', heading: 'That page is missing.', final: path }

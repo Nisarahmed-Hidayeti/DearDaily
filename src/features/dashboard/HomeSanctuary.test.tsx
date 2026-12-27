@@ -1,57 +1,112 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { expect, it } from 'vitest'
-import { HomeSanctuary } from './HomeSanctuary'
+import { afterEach, expect, it, vi } from 'vitest'
+import { findOnThisDay, HomeSanctuary } from './HomeSanctuary'
 
-it('continues the most recently updated page and starts reflection on a fresh page', () => {
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+it('finds the most recent previous-year entry for the local calendar date', () => {
+  expect(
+    findOnThisDay(
+      [
+        {
+          id: 'older',
+          title: 'Older memory',
+          entry_date: '2022-12-27',
+          updated_at: '2022-12-27T12:00:00.000Z',
+        },
+        {
+          id: 'newer',
+          title: 'Newer memory',
+          entry_date: '2025-12-27',
+          updated_at: '2025-12-27T12:00:00.000Z',
+        },
+        {
+          id: 'today',
+          title: 'Today',
+          entry_date: '2026-12-27',
+        },
+        {
+          id: 'other-day',
+          title: 'Different day',
+          entry_date: '2025-12-26',
+        },
+      ],
+      '2026-12-27',
+    )?.id,
+  ).toBe('newer')
+})
+
+it('handles leap-day memories and returns no match when there is no prior same day', () => {
+  expect(
+    findOnThisDay(
+      [
+        { id: 'leap', title: 'Leap day', entry_date: '2024-02-29' },
+        { id: 'nearby', title: 'Nearby day', entry_date: '2023-02-28' },
+      ],
+      '2028-02-29',
+    )?.id,
+  ).toBe('leap')
+  expect(findOnThisDay([], '2026-12-27')).toBeNull()
+})
+
+it('shows one memory card without private body text or a duplicate write hero', () => {
   render(
     <MemoryRouter>
       <HomeSanctuary
-        memories={[
+        onThisDay={{
+          id: 'memory-1',
+          title: 'A private memory',
+          entry_date: '2025-12-27',
+        }}
+        recentEntries={[
           {
-            id: 'older-entry-updated-latest',
-            title: 'An older dated page',
-            entry_date: '2025-01-01',
-            updated_at: '2026-12-18T23:00:00.000Z',
-            body: 'Recent edit',
-          },
-          {
-            id: 'newer-entry-updated-earlier',
-            title: 'A newer dated page',
-            entry_date: '2026-12-19',
-            updated_at: '2026-12-18T12:00:00.000Z',
-            body: 'Earlier edit',
+            id: 'recent-1',
+            title: 'Recent title',
+            entry_date: '2026-12-26',
           },
         ]}
+        activeDates={['2026-12-26']}
       />
     </MemoryRouter>,
   )
-  expect(screen.getByRole('link', { name: /Continue writing/ })).toHaveAttribute(
+  expect(
+    screen.getByRole('link', { name: 'Revisit A private memory, 2025' }),
+  ).toHaveAttribute('href', '/app/write/memory-1')
+  expect(screen.queryByRole('link', { name: /Continue writing|Write today/ })).not.toBeInTheDocument()
+  expect(screen.queryByText(/private body|secret text/i)).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Recent title/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Open My Journal' })).toHaveAttribute(
     'href',
-    '/app/write/older-entry-updated-latest',
+    '/app/journal',
   )
-  const reflection = screen.getByRole('link', { name: /Begin with this/ })
-  expect(reflection.getAttribute('href')).toMatch(/^\/app\/write\?prompt=/)
-  expect(reflection.getAttribute('href')).not.toContain('/older-entry-updated-latest')
 })
 
-
-it('gives an empty journal a clear first-writing action without implying saved activity', () => {
+it('uses the prompt in the same card when no past memory exists', () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 27, 12))
   render(
     <MemoryRouter>
-      <HomeSanctuary memories={[]} total={0} words={0} activeDates={[]} />
+      <HomeSanctuary onThisDay={null} />
     </MemoryRouter>,
   )
-
-  expect(
-    screen.getByRole('heading', { level: 1, name: 'Start where you are.' }),
-  ).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /Write today/ })).toHaveAttribute(
-    'href',
-    '/app/write',
-  )
-  expect(
-    screen.getByRole('link', { name: /Begin with this/ }).getAttribute('href'),
-  ).toMatch(/^\/app\/write\?prompt=/)
-  expect(screen.getByText('0 pages · 0 words saved')).toBeInTheDocument()
+  const promptLink = screen.getByRole('link', { name: /Write from today's prompt/ })
+  const target = new URL(promptLink.getAttribute('href')!, 'https://deardaily.test')
+  expect(target.pathname).toBe('/app/write')
+  expect(target.searchParams.get('prompt')).toBe('What can you let be unfinished for now?')
+  expect(screen.getByText('What can you let be unfinished for now?')).toBeInTheDocument()
 })
+it('keeps the My Journal route available with no recent entries', () => {
+  render(
+    <MemoryRouter>
+      <HomeSanctuary recentEntries={[]} />
+    </MemoryRouter>,
+  )
+  expect(screen.getByRole('link', { name: 'Open My Journal' })).toHaveAttribute(
+    'href',
+    '/app/journal',
+  )
+})
+

@@ -352,6 +352,96 @@ export async function readMostRecentlyUpdatedEntry(
   return (data as RecentJournalEntry | null) ?? null
 }
 
+export type HomeJournalPreview = Pick<
+  EntrySummary,
+  'id' | 'title' | 'entry_date'
+> &
+  Partial<Pick<EntrySummary, 'updated_at'>>
+
+export async function readRecentHomeEntries(
+  client: SupabaseClient,
+  userId: string,
+): Promise<HomeJournalPreview[]> {
+  const { data, error } = await client
+    .from('journal_entries')
+    .select('id,title,entry_date,updated_at')
+    .eq('user_id', userId)
+    .eq('status', 'saved')
+    .order('updated_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(3)
+  if (error || !Array.isArray(data)) throw new Error('Entries unavailable')
+  return data as HomeJournalPreview[]
+}
+
+export async function readHomeOnThisDayEntry(
+  client: SupabaseClient,
+  userId: string,
+  today = localDay(),
+): Promise<HomeJournalPreview | null> {
+  const [yearPart, monthPart, dayPart] = today.split('-')
+  const currentYear = Number(yearPart)
+  const month = Number(monthPart)
+  const day = Number(dayPart)
+  if (
+    !Number.isInteger(currentYear) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(day)
+  )
+    return null
+
+  const { data: earliest, error: earliestError } = await client
+    .from('journal_entries')
+    .select('entry_date')
+    .eq('user_id', userId)
+    .eq('status', 'saved')
+    .order('entry_date', { ascending: true })
+    .limit(1)
+    .maybeSingle()
+  if (earliestError) throw new Error('Entries unavailable')
+  if (!earliest?.entry_date) return null
+
+  const earliestYear = Number(String(earliest.entry_date).slice(0, 4))
+  let year = currentYear - 1
+  while (year >= earliestYear) {
+    const dates: string[] = []
+    while (year >= earliestYear && dates.length < 96) {
+      const candidate = new Date(0)
+      candidate.setUTCHours(0, 0, 0, 0)
+      candidate.setUTCFullYear(year, month - 1, day)
+      if (
+        candidate.getUTCFullYear() === year &&
+        candidate.getUTCMonth() === month - 1 &&
+        candidate.getUTCDate() === day
+      ) {
+        dates.push(
+          String(year).padStart(4, '0') +
+            '-' +
+            String(month).padStart(2, '0') +
+            '-' +
+            String(day).padStart(2, '0'),
+        )
+      }
+      year -= 1
+    }
+    if (!dates.length) continue
+
+    const { data, error } = await client
+      .from('journal_entries')
+      .select('id,title,entry_date')
+      .eq('user_id', userId)
+      .eq('status', 'saved')
+      .in('entry_date', dates)
+      .order('entry_date', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (error) throw new Error('Entries unavailable')
+    if (data) return data as HomeJournalPreview
+  }
+  return null
+}
+
 export async function readJournalOverview(
   client: SupabaseClient,
   start: string,

@@ -58,9 +58,7 @@ describe('theme preferences', () => {
       screen.getByRole('link', { name: /See your theme on the homepage/ }),
     )
     expect(
-      screen.getByRole('heading', {
-        name: 'Start where you are.',
-      }),
+      screen.getByRole('link', { name: /Write from today's prompt:/ }),
     ).toBeInTheDocument()
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
@@ -74,7 +72,7 @@ describe('theme preferences', () => {
     )
     await userEvent.click(primaryLink('Home'))
     expect(
-      screen.getByRole('region', { name: 'This week in your journal' }),
+      screen.getByRole('region', { name: 'This week' }),
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Explore'))
     await userEvent.click(
