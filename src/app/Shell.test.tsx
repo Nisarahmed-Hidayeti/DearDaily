@@ -36,28 +36,31 @@ function primaryLink(label: string) {
     screen.getByRole('navigation', { name: 'Primary navigation' }),
   ).getByRole('link', { name: label })
 }
-it('keeps desktop navigation expanded and removes the broken collapse control', async () => {
+it('keeps the signed-out workspace sidebar collapsed', async () => {
   workspace('/app/write')
   expect(
     screen.getByRole('link', { name: 'Journal / Private page' }),
   ).toHaveClass('studio-writing-breadcrumb')
-  expect(document.querySelector('.studio-shell')).not.toHaveAttribute(
-    'data-collapsed',
+  expect(document.querySelector('.studio-shell')).toHaveAttribute(
+    'data-sidebar-state',
+    'collapsed',
   )
   expect(
     screen.queryByRole('button', { name: /collapse sidebar|expand sidebar/i }),
   ).toBeNull()
   expect(primaryLink('My Journal')).toBeVisible()
 })
-it('keeps navigation expanded while moving between writing and other pages', async () => {
+it('keeps navigation collapsed while moving across workspace pages', async () => {
   workspace('/')
   await userEvent.click(primaryLink('Write'))
-  expect(document.querySelector('.studio-shell')).not.toHaveAttribute(
-    'data-collapsed',
+  expect(document.querySelector('.studio-shell')).toHaveAttribute(
+    'data-sidebar-state',
+    'collapsed',
   )
   await userEvent.click(primaryLink('Home'))
-  expect(document.querySelector('.studio-shell')).not.toHaveAttribute(
-    'data-collapsed',
+  expect(document.querySelector('.studio-shell')).toHaveAttribute(
+    'data-sidebar-state',
+    'collapsed',
   )
 })
 it('moves settings/profile into the account disclosure and closes it with Escape', async () => {
