@@ -27,7 +27,6 @@ export interface HomeMemory {
 }
 
 export function findOnThisDay(memories: HomeMemory[], today = localDay()) {
-  const monthAndDay = today.slice(5)
   return memories
     .filter(
       (memory) =>
@@ -90,7 +89,7 @@ export function HomeSanctuary({
             }
           >
             <span className="home-return-label">
-              On this day · {onThisDay.entry_date.slice(0, 4)}
+              On this day · {formatLocalDate(parseLocalDate(onThisDay.entry_date))}
             </span>
             <strong>{entryTitle(onThisDay.title, onThisDay.entry_date)}</strong>
             <ChevronRight size={19} aria-hidden="true" />
@@ -136,30 +135,28 @@ export function HomeSanctuary({
         </ol>
       </section>
 
-      {recentEntries.length > 0 && (
-        <section className="home-recent" aria-label="Recent entries">
-          <ul>
-            {recentEntries.slice(0, 3).map((entry) => (
-              <li key={entry.id}>
-                <Link to={'/app/write/' + entry.id}>
-                  <span>{entryTitle(entry.title, entry.entry_date)}</span>
-                  <time dateTime={entry.entry_date}>
-                    {formatLocalDate(parseLocalDate(entry.entry_date))}
-                  </time>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <Link
-            className="home-journal-link"
-            to="/app/journal"
-            aria-label="View My Journal"
-            title="View My Journal"
-          >
-            <ChevronRight size={18} aria-hidden="true" />
-          </Link>
-        </section>
-      )}
+      <section className="home-recent" aria-label="Recent entries">
+        <ul>
+          {recentEntries.slice(0, 3).map((entry) => (
+            <li key={entry.id}>
+              <Link to={'/app/write/' + entry.id}>
+                <span>{entryTitle(entry.title, entry.entry_date)}</span>
+                <time dateTime={entry.entry_date}>
+                  {formatLocalDate(parseLocalDate(entry.entry_date))}
+                </time>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <Link
+          className="home-journal-link"
+          to="/app/journal"
+          aria-label="Open My Journal"
+          title="My Journal"
+        >
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+      </section>
     </section>
   )
 }
