@@ -17,14 +17,16 @@ import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import {
   entryTitle,
-  readMostRecentlyUpdatedEntry,
   readJournalOverview,
   readJournalPage,
+  readRecentHomeEntries,
+  readHomeOnThisDayEntry,
 } from '../journal/journalApi'
 import type { EntrySummary, JournalCursor } from '../journal/journalApi'
 import type { HomeMemory } from './HomeSanctuary'
 import { journalStats } from '../journal/journalStats'
 import { HomeSanctuary } from './HomeSanctuary'
+import CommentsNotifications from '../community/CommentsNotifications'
 import {
   EntryQuickActions,
   EntryQuickActionsProvider,
@@ -54,6 +56,7 @@ export default function CloudDashboard({
   )
   const [shuffleSeed] = useState(() => crypto.randomUUID())
   const [homeRows, setHomeRows] = useState<HomeMemory[]>([])
+  const [onThisDay, setOnThisDay] = useState<HomeMemory | null>(null)
   const [cursors, setCursors] = useState<(JournalCursor | null)[]>([null])
   const [nextCursor, setNextCursor] = useState<JournalCursor | null>(null)
   const page = cursors.length - 1
@@ -78,7 +81,7 @@ export default function CloudDashboard({
     }
   }, [library, status])
   useEffect(() => {
-    if (!client || !session) return
+    if (!library || !client || !session) return
     let active = true
     let sequence = 0
     const load = async () => {
@@ -139,7 +142,7 @@ export default function CloudDashboard({
     }
   }, [client, library, rows, status])
   useEffect(() => {
-    if (!client || !session) return
+    if (library || !client || !session) return
     let active = true
     const load = () =>
       void readJournalOverview(
@@ -159,15 +162,24 @@ export default function CloudDashboard({
       active = false
       window.removeEventListener('focus', load)
     }
-  }, [client, session, refresh, activityWindow])
+  }, [client, session, library, refresh, activityWindow])
   useEffect(() => {
     if (!client || !session || library) return
     let active = true
-    void readMostRecentlyUpdatedEntry(client, session.user.id)
-      .then((entry) => {
-        if (active) setHomeRows(entry ? [entry] : [])
+    void Promise.all([
+      readRecentHomeEntries(client, session.user.id),
+      readHomeOnThisDayEntry(client, session.user.id),
+    ])
+      .then(([recent, memory]) => {
+        if (!active) return
+        setHomeRows(recent)
+        setOnThisDay(memory)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!active) return
+        setHomeRows([])
+        setOnThisDay(null)
+      })
     return () => {
       active = false
     }
@@ -218,10 +230,10 @@ export default function CloudDashboard({
   return (
     <div className={`page dashboard ${library ? 'journal-library' : ''}`}>
       {library && filters}
-      {status === 'loading' && (
+      {library && status === 'loading' && (
         <LoadingState>Loading your private entries…</LoadingState>
       )}
-      {status === 'error' && (
+      {library && status === 'error' && (
         <div role="alert">
           <p>
             Could not refresh your entries. Previously loaded data may be out of
@@ -242,18 +254,14 @@ export default function CloudDashboard({
         <>
           {!library && (
             <HomeSanctuary
-              memories={homeRows}
-              total={overview?.total}
-              words={overview?.words}
+              onThisDay={onThisDay}
+              recentEntries={homeRows}
               activeDates={overview ? Object.keys(overview.activity) : []}
+              activity={<CommentsNotifications />}
             />
           )}
-          <section
-            className={
-              library ? 'recent journal-library-results' : 'panel recent'
-            }
-          >
-            {!library && filters}
+          {library && (
+          <section className="recent journal-library-results">
             {status === 'ready' && !rows.length && (
               <div className="empty-state">
                 <h3>
@@ -383,9 +391,7 @@ export default function CloudDashboard({
               </nav>
             )}
           </section>
-          <p className="tiny muted">
-            Each checkmark marks a day with saved words.
-          </p>
+          )}
         </>
       }
     </div>
