@@ -84,16 +84,24 @@ function hasMeaningfulDraft(draft: Draft) {
   )
 }
 export default function Editor() {
-  const { id: routeId } = useParams()
+  const { id: savedId } = useParams()
   const location = useLocation()
-  const id = routeId ?? deviceTransferId(location.search)
-  return <DeviceEditor key={id ?? 'new'} routeId={id} />
+  const routeId = savedId ?? deviceTransferId(location.search)
+  // The first save gives this entry a URL. Keep its editor, caret and undo
+  // history mounted, but give a subsequent blank entry a fresh identity.
+  const [entry, setEntry] = useState(() => ({
+    routeId,
+    id: routeId ?? crypto.randomUUID(),
+  }))
+  if (entry.routeId !== routeId) {
+    setEntry({ routeId, id: routeId ?? crypto.randomUUID() })
+  }
+  return <DeviceEditor key={entry.id} id={entry.id} routeId={routeId} />
 }
 
-function DeviceEditor({ routeId }: { routeId?: string }) {
+function DeviceEditor({ id, routeId }: { id: string; routeId?: string }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const [id] = useState(() => routeId ?? crypto.randomUUID())
   const [initialDraft] = useState<DeviceDraft | null>(
     () => getDeviceDraft(routeId ?? id) ?? null,
   )

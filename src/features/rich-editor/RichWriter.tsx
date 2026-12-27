@@ -706,7 +706,15 @@ function ValidatedRichWriter({
           !(state.selection instanceof NodeSelection) &&
           !state.selection.empty
         }
-        options={{ placement: 'top', offset: 8 }}
+        options={{
+          placement: 'top',
+          offset: 8,
+          // The fixed navigation rail is outside the usable writing area.
+          shift: ({ elements }) => ({
+            boundary: elements.floating.closest('.studio-main') ?? 'clippingAncestors',
+            padding: 8,
+          }),
+        }}
       >
         <div
           className="writer-toolbar writer-bubble"
