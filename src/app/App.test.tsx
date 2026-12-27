@@ -17,23 +17,22 @@ function primaryLink(label: string) {
   ).getByRole('link', { name: label })
 }
 describe('DearDaily prototype', () => {
-  it('offers a useful empty journal state', () => {
+  it('offers the daily prompt as the empty Home memory card', () => {
     render(
       <MemoryRouter>
         <Dashboard />
       </MemoryRouter>,
     )
-    expect(screen.getByText('Your first page is waiting.')).toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'Write your first entry' }),
-    ).toHaveAttribute('href', '/app/write')
+    const prompt = screen.getByRole('link', {
+      name: /Write from today's prompt:/,
+    })
+    expect(prompt).toHaveAttribute('href', expect.stringContaining('/app/write?prompt='))
+    expect(screen.queryByText('Your first page is waiting.')).not.toBeInTheDocument()
   })
   it('opens journal Home at the root and navigates to the editor', async () => {
     page()
     expect(
-      screen.getByRole('heading', {
-        name: 'Start where you are.',
-      }),
+      screen.getByRole('link', { name: /Write from today's prompt:/ }),
     ).toBeInTheDocument()
     await userEvent.click(primaryLink('Write'))
     expect(
@@ -49,15 +48,10 @@ describe('DearDaily prototype', () => {
       screen.queryByText(/Fictional sample content/),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('heading', {
-        name: 'Start where you are.',
-      }),
+      screen.getByRole('link', { name: /Write from today's prompt:/ }),
     ).toBeInTheDocument()
-    
     expect(screen.queryByText('Sample entries')).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'Write your first entry' }),
-    ).toBeInTheDocument()
+    expect(screen.queryByText(/Your pages|entries written/i)).not.toBeInTheDocument()
     await userEvent.click(primaryLink('Explore'))
     expect(
       await screen.findByRole(
@@ -176,11 +170,9 @@ describe('DearDaily prototype', () => {
       screen.getByText('A little off the beaten path.'),
     ).toBeInTheDocument()
     view.unmount()
-    page()
-    await userEvent.click(
-      within(screen.getByRole('main')).getByRole('link', { name: 'Sign in' }),
-    )
-    expect(screen.getByRole('status')).toHaveTextContent(
+    view.unmount()
+    page('/auth/sign-in')
+    expect(await screen.findByRole('status')).toHaveTextContent(
       'Account services are not configured yet',
     )
   })
