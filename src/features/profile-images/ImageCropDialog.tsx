@@ -10,11 +10,13 @@ import './profile-images.css'
 export function ImageCropDialog({
   file,
   slot,
+  publicByDefault = false,
   onClose,
   onUse,
 }: {
   file: File
   slot: ImageSlot
+  publicByDefault?: boolean
   onClose: () => void
   onUse: (blob: Blob) => Promise<void>
 }) {
@@ -102,6 +104,13 @@ export function ImageCropDialog({
         className={`profile-crop-canvas ${slot}`}
         aria-label={`${slot} crop preview`}
       />
+      {publicByDefault && (
+        <p role="note">
+          This {slot === 'avatar' ? 'photo' : 'banner'} is set to show on your
+          public profile. It stays hidden until your profile is public. You can
+          turn sharing off at any time.
+        </p>
+      )}
       <fieldset disabled={busy || !bitmap} className="profile-crop-sliders">
         <label>
           Zoom
