@@ -150,7 +150,7 @@ it('uses chronological cursor sorting when Latest or Oldest is selected', async 
       expect.objectContaining({ oldest: false, after: undefined }),
     ),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Load more stories' }))
   await waitFor(() =>
     expect(storyPage).toHaveBeenLastCalledWith(
       expect.anything(),
