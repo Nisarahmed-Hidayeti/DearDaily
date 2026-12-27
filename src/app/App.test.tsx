@@ -26,8 +26,10 @@ describe('DearDaily prototype', () => {
     const prompt = screen.getByRole('link', {
       name: /Write from today's prompt:/,
     })
-    expect(prompt).toHaveAttribute('href', expect.stringContaining('/app/write?prompt='))
-    expect(screen.queryByText('Your first page is waiting.')).not.toBeInTheDocument()
+    expect(prompt.getAttribute('href')).toContain('/app/write?prompt=')
+    expect(
+      screen.queryByText('Your first page is waiting.'),
+    ).not.toBeInTheDocument()
   })
   it('opens journal Home at the root and navigates to the editor', async () => {
     page()
@@ -51,7 +53,9 @@ describe('DearDaily prototype', () => {
       screen.getByRole('link', { name: /Write from today's prompt:/ }),
     ).toBeInTheDocument()
     expect(screen.queryByText('Sample entries')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Your pages|entries written/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/Your pages|entries written/i),
+    ).not.toBeInTheDocument()
     await userEvent.click(primaryLink('Explore'))
     expect(
       await screen.findByRole(
