@@ -2,32 +2,26 @@ import { Browser } from '@capacitor/browser'
 import { androidAuthEnabled, androidAuthRedirect } from './AndroidAuthLinks'
 import { isAndroidApp } from '../../lib/supabase/nativeStorage'
 import { journalEnabled } from '../journal/journalApi'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, LockKeyhole } from 'lucide-react'
 import { Logo } from '../../components/Shared'
 import { useAuth } from './AuthProvider'
-import {
-  ensureDeviceJournalIdentity,
-  getDeviceDraftStorageSnapshot,
-} from '../journal/localDrafts'
-import {
-  copyDeviceJournalToAccount,
-  confirmDeclinedDeviceJournalSignup,
-  deviceJournalMigrationChoiceClosed,
-  pendingDeviceJournalMigration,
-  rememberDeviceJournalSignup,
-} from '../journal/deviceJournalMigration'
-import type { DeviceJournalMigrationProgress } from '../journal/deviceJournalMigration'
 import { authConfig } from '../../lib/supabase/client'
 import { authRedirect, safeNext } from '../../lib/supabase/config'
 import './auth.css'
 import BotCheck from './BotCheck'
+import {
+  guestSignupSnapshot,
+  savePendingGuestSignup,
+  type GuestSignupDecision,
+  type GuestSignupSnapshotResult,
+} from '../journal/guestJournalCopy'
 
 type Mode = 'sign-in' | 'sign-up' | 'forgot-password' | 'reset-password'
 type RecoveryFactor = {
   id: string
-  type: 'totp' | 'phone' | 'webauthn' | 'recovery_code'
+  type: 'totp' | 'phone'
   challengeId?: string
 }
 const titles: Record<Mode, string> = {
@@ -76,36 +70,20 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const [recoveryFactor, setRecoveryFactor] = useState<RecoveryFactor | null>(
     null,
   )
-  const [recoveryFactors, setRecoveryFactors] = useState<RecoveryFactor[]>([])
   const [mfaCode, setMfaCode] = useState('')
   const [recoveryCode, setRecoveryCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [captchaToken, setCaptchaToken] = useState('')
-  const [pendingMigration] = useState(pendingDeviceJournalMigration)
-  const pendingSignup =
-    pendingMigration?.state === 'signup-pending' ? pendingMigration : null
-  const [copyLocalJournal, setCopyLocalJournal] = useState(
-    () => pendingSignup?.copyRequested ?? false,
-  )
-  const [signupChoiceSaved, setSignupChoiceSaved] = useState(!!pendingSignup)
-  const [copyProgress, setCopyProgress] =
-    useState<DeviceJournalMigrationProgress | null>(null)
-  const [copyBusy, setCopyBusy] = useState(false)
-  const [localDraftCount] = useState(() => {
-    if (mode !== 'sign-up' || deviceJournalMigrationChoiceClosed()) return 0
-    if (pendingSignup)
-      return (
-        pendingSignup.expectedCount ??
-        (Object.keys(pendingSignup.snapshot ?? {}).length ||
-          getDeviceDraftStorageSnapshot().drafts.length)
-      )
-    if (pendingMigration) return 0
-    const snapshot = getDeviceDraftStorageSnapshot()
-    return snapshot.status === 'valid' ? snapshot.drafts.length : 0
-  })
   const [challenge, setChallenge] = useState(0)
+  const [guestSnapshot, setGuestSnapshot] =
+    useState<GuestSignupSnapshotResult>({ kind: 'empty' })
+  const [guestSnapshotReady, setGuestSnapshotReady] = useState(
+    mode !== 'sign-up',
+  )
+  const [signupDecision, setSignupDecision] =
+    useState<GuestSignupDecision>('copy')
   const googleAvailable =
     authConfig?.googleEnabled && (!isAndroidApp || androidAuthEnabled)
   const callback = (recovery = false) =>
@@ -121,6 +99,19 @@ export function AuthPage({ mode }: { mode: Mode }) {
     if (mode === 'reset-password' && !loading)
       window.history.replaceState(null, '', location.pathname)
   }, [mode, loading, location.pathname])
+  useEffect(() => {
+    if (mode !== 'sign-up') return
+    let active = true
+    void guestSignupSnapshot().then((snapshot) => {
+      if (active) {
+        setGuestSnapshot(snapshot)
+        setGuestSnapshotReady(true)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [mode])
   const signupAvailable = authConfig?.allowSignup === true && !!captchaSiteKey
   const signupClosed = mode === 'sign-up' && !signupAvailable
   const resetUnavailable = mode === 'reset-password' && (!session || !recovery)
@@ -128,29 +119,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const needsConfirmation = mode === 'sign-up' || mode === 'reset-password'
   const disabled =
     !client || busy || loading || signupClosed || resetUnavailable
-
-  async function changeRecoveryFactor(id: string) {
-    const factor = recoveryFactors.find((item) => item.id === id)
-    if (!client || !factor || busy) return
-    setMfaCode('')
-    setError('')
-    setRecoveryFactor(factor)
-    if (factor.type !== 'phone') return
-    setBusy(true)
-    try {
-      const challenge = await client.auth.mfa.challenge({
-        factorId: factor.id,
-        channel: 'sms',
-      })
-      if (challenge.error || !challenge.data?.id) throw Error()
-      setRecoveryFactor({ ...factor, challengeId: challenge.data.id })
-      setError('A code was sent to your verified phone. Enter it to continue.')
-    } catch {
-      setError('We could not send a code. Try again in a moment.')
-    } finally {
-      setBusy(false)
-    }
-  }
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!client || disabled || (needsBotCheck && !captchaToken)) return
@@ -165,7 +133,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
       return
     }
     setBusy(true)
-    let optedJournalId: string | undefined
     try {
       if (mode === 'sign-in') {
         beginSignIn()
@@ -180,91 +147,76 @@ export function AuthPage({ mode }: { mode: Mode }) {
           replace: true,
         })
       } else if (mode === 'sign-up') {
-        beginSignIn()
-        if (localDraftCount > 0 || pendingSignup) {
-          const identity = await ensureDeviceJournalIdentity()
-          if (!identity.ok || (copyLocalJournal && !identity.drafts.length)) {
-            setError(
-              'Your local journal could not be prepared safely. Nothing was copied; review it on this device and try again.',
-            )
-            return
-          }
-          optedJournalId = identity.id
-          const savedChoice = await rememberDeviceJournalSignup(
-            identity.id,
-            copyLocalJournal,
-            localDraftCount,
+        const freshSnapshot = await guestSignupSnapshot()
+        setGuestSnapshot(freshSnapshot)
+        if (
+          signupDecision === 'copy' &&
+          freshSnapshot.kind !== 'ready' &&
+          freshSnapshot.kind !== 'empty'
+        ) {
+          setError(
+            'Your local journal could not be checked for a safe copy. It is still on this browser. Choose “Keep only on this browser” to create the account without copying.',
           )
-          if (!savedChoice.ok) {
+          return
+        }
+        const approvedSnapshot =
+          freshSnapshot.kind === 'ready'
+            ? freshSnapshot.snapshot
+            : freshSnapshot.kind === 'blocked' &&
+                freshSnapshot.sourceId &&
+                signupDecision === 'keep-local'
+              ? {
+                  sourceId: freshSnapshot.sourceId,
+                  manifest: [],
+                  count: freshSnapshot.count,
+                }
+              : null
+        if (approvedSnapshot) {
+          const queued = savePendingGuestSignup(
+            approvedSnapshot,
+            null,
+            signupDecision,
+            false,
+          )
+          if (signupDecision === 'copy' && !queued) {
             setError(
-              savedChoice.message,
+              'This browser cannot save the safe copy request right now. Your local originals are unchanged. Try again when browser storage is available.',
             )
             return
           }
-          setSignupChoiceSaved(true)
         }
+        beginSignIn()
         const result = await client.auth.signUp({
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: optedJournalId
-              ? `${callback()}?journal_signup=1${copyLocalJournal ? '&copy_local=1' : ''}`
-              : callback(),
+            emailRedirectTo: callback(),
             captchaToken,
-            ...(optedJournalId
+            ...(approvedSnapshot
               ? {
                   data: {
-                    deardaily_device_journal_id: optedJournalId,
-                    deardaily_copy_local_journal: copyLocalJournal,
+                    deardaily_guest_journal: {
+                      source_id: approvedSnapshot.sourceId,
+                      decision: signupDecision,
+                    },
                   },
                 }
               : {}),
           },
         })
         if (result.error) throw result.error
+        if (approvedSnapshot && result.data.user?.id)
+          savePendingGuestSignup(
+            approvedSnapshot,
+            result.data.user.id,
+            signupDecision,
+          )
         // Same response for new, duplicate and obfuscated accounts.
         setPassword('')
         setConfirmation('')
-        if (
-          optedJournalId &&
-          copyLocalJournal &&
-          result.data.session &&
-          result.data.user?.email_confirmed_at
-        ) {
-          setCopyBusy(true)
-          setCopyProgress({ completed: 0, total: localDraftCount })
-          const copied = await copyDeviceJournalToAccount(
-            client,
-            result.data.user.id,
-            optedJournalId,
-            setCopyProgress,
-          )
-          setMessage(
-            copied.ok
-              ? `${copied.copied} entries copied to your account. Your original journal remains in this browser.`
-              : copied.message,
-          )
-          setCopyBusy(false)
-        } else {
-          if (
-            optedJournalId &&
-            !copyLocalJournal &&
-            result.data.session &&
-            result.data.user?.email_confirmed_at
-          )
-            await confirmDeclinedDeviceJournalSignup(
-              client,
-              result.data.user.id,
-              optedJournalId,
-            )
-          setMessage(
-            optedJournalId && copyLocalJournal
-              ? 'If registration is available for this address, check your inbox to confirm your email. The approved copy will start only after verification on this device. Your local journal stays here.'
-              : optedJournalId
-                ? 'If registration is available for this address, check your inbox to confirm your email. Your first verified account will keep this journal only in this browser; later accounts cannot import it.'
-              : 'If registration is available for this address, check your inbox to confirm your email. Already registered? Sign in or reset your password.',
-          )
-        }
+        setMessage(
+          'If registration is available for this address, check your inbox to confirm your email. A requested private copy starts only after the new account is verified and you return to this browser. Your local originals remain here.',
+        )
       } else if (mode === 'forgot-password') {
         const result = await client.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: callback(true),
@@ -277,27 +229,20 @@ export function AuthPage({ mode }: { mode: Mode }) {
       } else {
         if (recoveryFactor) {
           const verified =
-            recoveryFactor.type === 'recovery_code'
-              ? await client.auth.mfa.recoveryCodes.verify({ code: mfaCode })
-              : recoveryFactor.type === 'webauthn'
-                ? await client.auth.mfa.webauthn.authenticate({
+            recoveryFactor.type === 'totp'
+              ? await client.auth.mfa.challengeAndVerify({
+                  factorId: recoveryFactor.id,
+                  code: mfaCode,
+                })
+              : recoveryFactor.challengeId
+                ? await client.auth.mfa.verify({
                     factorId: recoveryFactor.id,
+                    challengeId: recoveryFactor.challengeId,
+                    code: mfaCode,
                   })
-                : recoveryFactor.type === 'totp'
-                  ? await client.auth.mfa.challengeAndVerify({
-                      factorId: recoveryFactor.id,
-                      code: mfaCode,
-                    })
-                  : recoveryFactor.challengeId
-                    ? await client.auth.mfa.verify({
-                        factorId: recoveryFactor.id,
-                        challengeId: recoveryFactor.challengeId,
-                        code: mfaCode,
-                      })
-                    : null
+                : null
           if (!verified || verified.error) throw verified?.error ?? Error()
           setRecoveryFactor(null)
-          setRecoveryFactors([])
           setMfaCode('')
         }
         const result = await client.auth.updateUser({ password })
@@ -321,29 +266,15 @@ export function AuthPage({ mode }: { mode: Mode }) {
         try {
           const factors = await client.auth.mfa.listFactors()
           if (factors.error) throw factors.error
-          const availableFactors: RecoveryFactor[] = [
-            ...factors.data.totp
-              .filter((item) => item.status === 'verified')
-              .map((item) => ({ id: item.id, type: 'totp' as const })),
-            ...factors.data.phone
-              .filter((item) => item.status === 'verified')
-              .map((item) => ({ id: item.id, type: 'phone' as const })),
-            ...factors.data.webauthn
-              .filter((item) => item.status === 'verified')
-              .map((item) => ({ id: item.id, type: 'webauthn' as const })),
-            ...factors.data.recovery_code
-              .filter((item) => item.status === 'verified')
-              .map((item) => ({ id: item.id, type: 'recovery_code' as const })),
-          ]
-          const factor = availableFactors[0]
+          const factor = (factors.data.totp[0] ?? factors.data.phone[0]) as
+            { id: string; factor_type: 'totp' | 'phone' } | undefined
           if (!factor) {
             setError(
               'Your account requires a second verification step before its password can change. Sign in with your enrolled factor, then request a fresh recovery link.',
             )
             return
           }
-          setRecoveryFactors(availableFactors)
-          const type = factor.type
+          const type = factor.factor_type
           const challengeResult =
             type === 'phone'
               ? await client.auth.mfa.challenge({
@@ -362,11 +293,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
           setError(
             type === 'phone'
               ? 'Your password needs a second verification step. We sent a code to your enrolled phone; enter it below to finish.'
-              : type === 'webauthn'
-                ? 'Your password needs a second verification step. Use your enrolled passkey or security key below to finish.'
-                : type === 'recovery_code'
-                  ? 'Your password needs a second verification step. Enter one unused MFA backup code below. It is different from the emailed password recovery code.'
-                  : 'Your password needs a second verification step. Enter a current authenticator app code below. It is different from the emailed recovery code.',
+              : 'Your password needs a second verification step. Enter a current authenticator code below to finish.',
           )
           return
         } catch {
@@ -391,14 +318,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
             setError('That code did not verify. We sent a fresh code; try it.')
             return
           }
-        } else if (recoveryFactor?.type === 'webauthn') {
-          setError('Your passkey or security key did not verify. Try again.')
-          return
-        } else if (recoveryFactor?.type === 'recovery_code') {
-          setError(
-            'That MFA backup code could not be verified. Try another unused code.',
-          )
-          return
         } else {
           setError('That authenticator code did not verify. Try a fresh code.')
           return
@@ -508,6 +427,73 @@ export function AuthPage({ mode }: { mode: Mode }) {
             <Link to="/terms">beta terms</Link> before creating an account.
           </p>
         )}
+        {mode === 'sign-up' && !guestSnapshotReady && (
+          <p role="status" className="tiny muted">
+            Checking this browser for a local journal…
+          </p>
+        )}
+        {mode === 'sign-up' && guestSnapshot.kind === 'ready' && (
+          <fieldset className="guest-copy-choice">
+            <legend>Keep your journal with you</legend>
+            <p>
+              Copy {guestSnapshot.snapshot.count}{' '}
+              {guestSnapshot.snapshot.count === 1 ? 'entry' : 'entries'} privately
+              to the new account. The originals stay in this browser.
+            </p>
+            <label>
+              <input
+                type="radio"
+                name="guest-journal-choice"
+                value="copy"
+                checked={signupDecision === 'copy'}
+                onChange={() => setSignupDecision('copy')}
+                disabled={disabled}
+              />
+              Copy my journal to the new account
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="guest-journal-choice"
+                value="keep-local"
+                checked={signupDecision === 'keep-local'}
+                onChange={() => setSignupDecision('keep-local')}
+                disabled={disabled}
+              />
+              Keep it only on this browser
+            </label>
+            <small>
+              Anyone who can use this browser profile may be able to read the
+              local originals.
+            </small>
+          </fieldset>
+        )}
+        {mode === 'sign-up' && guestSnapshot.kind === 'blocked' && (
+          <fieldset className="guest-copy-choice">
+            <legend>Local journal stays on this browser</legend>
+            <p>
+              DearDaily found {guestSnapshot.count}{' '}
+              {guestSnapshot.count === 1 ? 'entry' : 'entries'}, but it cannot
+              verify every item for a safe copy. Your originals will not be
+              changed.
+            </p>
+            <label>
+              <input
+                type="radio"
+                name="guest-journal-choice"
+                value="keep-local"
+                checked={signupDecision === 'keep-local'}
+                onChange={() => setSignupDecision('keep-local')}
+                disabled={disabled}
+              />
+              Create account without copying
+            </label>
+            <small>
+              Anyone who can use this browser profile may be able to read the
+              local originals.
+            </small>
+          </fieldset>
+        )}
         {!client && (
           <p role="status" className="auth-notice">
             Account services are not configured yet. You can still explore the
@@ -611,114 +597,23 @@ export function AuthPage({ mode }: { mode: Mode }) {
               </label>
             </>
           )}
-          {mode === 'sign-up' && localDraftCount > 0 && (
-            <div className="auth-local-copy">
-              {pendingSignup || signupChoiceSaved ? (
-                <p className="auth-local-copy-choice" role="status">
-                  {(pendingSignup?.copyRequested ?? copyLocalJournal)
-                    ? `Your earlier choice to copy ${localDraftCount} local ${localDraftCount === 1 ? 'entry' : 'entries'} is saved. Retry email registration with the same choice; the copy starts only after verification.`
-                    : 'Your earlier choice to keep this journal on this device is saved. Continue email registration with that same choice.'}
-                </p>
-              ) : (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={copyLocalJournal}
-                    onChange={(event) =>
-                      setCopyLocalJournal(event.target.checked)
-                    }
-                    disabled={disabled || copyBusy}
-                  />
-                  <span>
-                    Copy my {localDraftCount} local journal{' '}
-                    {localDraftCount === 1 ? 'entry' : 'entries'} to this new
-                    account after email verification
-                  </span>
-                </label>
-              )}
-              <p>
-                This is an optional one-time copy for the first verified account
-                created from this journal. Your originals stay in this browser
-                and remain independent. Do not choose this on a shared device
-                unless you are comfortable leaving the local originals there.{' '}
-                Leave this unchecked to keep the journal only in this browser.
-                Existing-account sign-in never starts a copy.{' '}
-                Entries with uploaded photo or voice attachments pause safely
-                because guest media files cannot be copied yet.
-                {googleAvailable &&
-                  ' This copy currently works with email registration; Google sign-in does not start a copy.'}
-              </p>
-            </div>
-          )}
-          {mode === 'reset-password' &&
-            recoveryFactor &&
-            recoveryFactor.type !== 'webauthn' && (
-              <>
-                <label>
-                  {recoveryFactor.type === 'phone'
-                    ? 'Text message code'
-                    : recoveryFactor.type === 'recovery_code'
-                      ? 'MFA backup code'
-                      : 'Authenticator code'}
-                  <input
-                    type="text"
-                    inputMode={
-                      recoveryFactor.type === 'recovery_code'
-                        ? 'text'
-                        : 'numeric'
-                    }
-                    autoComplete={
-                      recoveryFactor.type === 'recovery_code'
-                        ? 'off'
-                        : 'one-time-code'
-                    }
-                    pattern={
-                      recoveryFactor.type === 'recovery_code'
-                        ? undefined
-                        : '[0-9]{6}'
-                    }
-                    minLength={recoveryFactor.type === 'recovery_code' ? 1 : 6}
-                    maxLength={recoveryFactor.type === 'recovery_code' ? 64 : 6}
-                    required
-                    value={mfaCode}
-                    onChange={(e) => setMfaCode(e.target.value)}
-                    disabled={disabled}
-                  />
-                </label>
-                {recoveryFactor.type === 'totp' && (
-                  <small className="muted">
-                    Use your authenticator app code. It is different from the
-                    emailed recovery code.
-                  </small>
-                )}
-                {recoveryFactor.type === 'recovery_code' && (
-                  <small className="muted">
-                    This is an unused MFA backup code, not the emailed password
-                    recovery code.
-                  </small>
-                )}
-              </>
-            )}
-          {mode === 'reset-password' && recoveryFactors.length > 1 && (
+          {mode === 'reset-password' && recoveryFactor && (
             <label>
-              Choose a verification method
-              <select
-                value={recoveryFactor?.id ?? ''}
-                onChange={(event) => void changeRecoveryFactor(event.target.value)}
-                disabled={busy}
-              >
-                {recoveryFactors.map((factor) => (
-                  <option key={factor.id} value={factor.id}>
-                    {factor.type === 'totp'
-                      ? 'Authenticator app'
-                      : factor.type === 'phone'
-                        ? 'Text message'
-                        : factor.type === 'webauthn'
-                          ? 'Passkey or security key'
-                          : 'MFA backup code'}
-                  </option>
-                ))}
-              </select>
+              {recoveryFactor.type === 'phone'
+                ? 'Verification code'
+                : 'Authenticator code'}
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                minLength={6}
+                maxLength={6}
+                required
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                disabled={disabled}
+              />
             </label>
           )}
           {error && (
@@ -731,13 +626,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
               {message}
             </p>
           )}
-          {copyBusy && copyProgress && (
-            <p role="status" className="auth-notice">
-              Verifying local entries{' '}
-              {Math.min(copyProgress.completed, copyProgress.total)} of{' '}
-              {copyProgress.total}…
-            </p>
-          )}
           {needsBotCheck && !signupClosed && (
             <BotCheck
               key={challenge}
@@ -747,11 +635,24 @@ export function AuthPage({ mode }: { mode: Mode }) {
           )}
           <button
             className="button"
-            disabled={disabled || (needsBotCheck && !captchaToken)}
+            disabled={
+              disabled ||
+              !guestSnapshotReady ||
+              (mode === 'sign-up' &&
+                guestSnapshot.kind === 'blocked' &&
+                signupDecision !== 'keep-local') ||
+              (needsBotCheck && !captchaToken)
+            }
           >
             {busy
               ? 'Please wait…'
-              : {
+              : mode === 'sign-up' && guestSnapshot.kind === 'ready'
+                ? signupDecision === 'copy'
+                  ? `Create account & copy ${guestSnapshot.snapshot.count} ${guestSnapshot.snapshot.count === 1 ? 'entry' : 'entries'}`
+                  : 'Create account without copying'
+                : mode === 'sign-up' && guestSnapshot.kind === 'blocked'
+                  ? 'Create account without copying'
+                  : {
                   'sign-in': 'Sign in',
                   'sign-up': 'Create account',
                   'forgot-password': 'Send recovery link',
@@ -775,6 +676,12 @@ export function AuthPage({ mode }: { mode: Mode }) {
           >
             Continue with Google
           </button>
+        )}
+        {mode === 'sign-up' && guestSnapshot.kind === 'ready' && googleAvailable && (
+          <p className="tiny muted">
+            Google signup keeps this local journal on this browser. Use email
+            signup to copy it into the new account.
+          </p>
         )}
         {(mode === 'sign-in' || mode === 'sign-up') && !googleAvailable && (
           <p id="google-availability" className="tiny muted">
@@ -813,36 +720,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
 export function AuthCallback() {
   const { session, loading, recovery, client } = useAuth()
   const location = useLocation()
-  const [journalSignupCallback] = useState(() => {
-    const params = new URLSearchParams(location.search)
-    const hash = new URLSearchParams(location.hash.slice(1))
-    return (
-      params.get('journal_signup') === '1' &&
-      (params.has('code') || hash.has('access_token'))
-    )
-  })
-  const [migrationRequested] = useState(() => {
-    const params = new URLSearchParams(location.search)
-    const hash = new URLSearchParams(location.hash.slice(1))
-    return (
-      params.get('copy_local') === '1' &&
-      (params.has('code') || hash.has('access_token'))
-    )
-  })
-  const [migrationMessage, setMigrationMessage] = useState('')
-  const [migrationProgress, setMigrationProgress] =
-    useState<DeviceJournalMigrationProgress | null>(null)
-  const migrationStarted = useRef(false)
-  // Only the browser holding the explicit local signup receipt can auto-resume
-  // the callback. A different device must return to the original journal.
-  const callbackJournalId = migrationRequested
-    ? pendingDeviceJournalMigration()?.journalId
-    : undefined
-  const migrationNeedsOriginalBrowser =
-    migrationRequested &&
-    !loading &&
-    !!session &&
-    (!client || !callbackJournalId)
   // Capture only the presence of an error. Never render callback token/error values.
   const [invalid] = useState(
     () =>
@@ -854,66 +731,7 @@ export function AuthCallback() {
     // only after it finishes so refresh/back cannot replay or expose a code.
     if (!loading) window.history.replaceState(null, '', location.pathname)
   }, [loading, location.pathname])
-  useEffect(() => {
-    if (
-      !migrationRequested ||
-      loading ||
-      !session ||
-      recovery ||
-      migrationStarted.current
-    )
-      return
-    migrationStarted.current = true
-    if (!client || !callbackJournalId) return
-    void copyDeviceJournalToAccount(
-      client,
-      session.user.id,
-      callbackJournalId,
-      setMigrationProgress,
-    ).then((result) => {
-      setMigrationMessage(
-        result.ok
-          ? `${result.copied} entries copied to your account. Your original journal remains in this browser.${
-              result.additionalLocal
-                ? ` ${result.additionalLocal} newer local entries were left on this device.`
-                : ''
-            }${
-              result.localEditsAfterSnapshot
-                ? ` ${result.localEditsAfterSnapshot} entries edited during copying also remain local.`
-                : ''
-            }`
-          : result.message,
-      )
-    })
-  }, [
-    callbackJournalId,
-    client,
-    loading,
-    migrationRequested,
-    recovery,
-    session,
-  ])
-  useEffect(() => {
-    if (
-      !journalSignupCallback ||
-      migrationRequested ||
-      loading ||
-      !session ||
-      recovery ||
-      !client
-    )
-      return
-    const pending = pendingDeviceJournalMigration()
-    if (!pending || pending.copyRequested !== false) return
-    void confirmDeclinedDeviceJournalSignup(client, session.user.id, pending.journalId)
-  }, [client, journalSignupCallback, loading, migrationRequested, recovery, session])
-  if (
-    !loading &&
-    session &&
-    !invalid &&
-    !migrationRequested &&
-    !journalSignupCallback
-  )
+  if (!loading && session && !invalid)
     return (
       <Navigate replace to={recovery ? '/auth/reset-password' : '/account'} />
     )
@@ -921,57 +739,23 @@ export function AuthCallback() {
     <main id="main" tabIndex={-1} className="auth-layout">
       <Logo />
       <section className="panel auth-card">
-        <h1>
-          {migrationRequested
-            ? migrationNeedsOriginalBrowser
-              ? 'Continue on your writing device'
-              : migrationMessage
-                ? 'Your local journal copy'
-                : 'Verifying your local journal copy…'
-            : journalSignupCallback && session
-              ? 'Your local journal stays here'
-            : loading
-              ? 'Opening your space…'
-              : 'Let’s try that again.'}
-        </h1>
-        {migrationRequested && migrationProgress && !migrationMessage && (
-          <p role="status">
-            Verifying entries{' '}
-            {Math.min(migrationProgress.completed, migrationProgress.total)} of{' '}
-            {migrationProgress.total}…
-          </p>
-        )}
-        {migrationRequested && migrationMessage && (
-          <p role="status" className="auth-notice">
-            {migrationMessage}
-          </p>
-        )}
+        <h1>{loading ? 'Opening your space…' : 'Let’s try that again.'}</h1>
         <p role="status">
-          {migrationRequested
-            ? migrationNeedsOriginalBrowser
-              ? 'Nothing was copied. Return to the browser where you wrote, sign in to this verified account, then choose Continue approved copy. Your local originals remain there.'
-              : migrationMessage
-                ? 'Your account is verified. The original local journal is still available in this browser.'
-                : 'Copying begins only for the account that created and verified this signup request.'
-            : journalSignupCallback && session
-              ? 'The keep-local choice is recorded for this first verified account. No entries were copied, and the local journal remains independent.'
-            : loading
-              ? 'Verifying your sign-in link.'
-              : !client
-                ? 'Account services are not configured.'
-                : 'This link may be expired, already used, or opened in a different browser. Request a new link and open it where you started.'}
+          {loading
+            ? 'Verifying your sign-in link.'
+            : !client
+              ? 'Account services are not configured.'
+              : 'This link may be expired, already used, or opened in a different browser. Request a new link and open it where you started.'}
         </p>
-        {(migrationRequested || journalSignupCallback) && session && !recovery ? (
-          <Link to="/account">Continue to your account</Link>
-        ) : (
-          <Link to="/auth/sign-in">Back to sign in</Link>
-        )}
+        <Link to="/auth/sign-in">Back to sign in</Link>
       </section>
     </main>
   )
 }
 export function RequireAccount({ children }: { children: React.ReactNode }) {
-  const { client, session, loading, recovery } = useAuth()
+  const { client, session, loading, error, recovery, signedOut } = useAuth()
+  const location = useLocation()
+
   if (loading)
     return (
       <div className="page" role="status">
@@ -979,8 +763,17 @@ export function RequireAccount({ children }: { children: React.ReactNode }) {
       </div>
     )
   if (recovery) return <Navigate replace to="/auth/reset-password" />
-  if (!session) return <Navigate replace to="/auth/sign-in?next=%2Faccount" />
-  if (!client) return <Navigate replace to="/auth/sign-in?next=%2Faccount" />
+  if (!session || error) {
+    if (signedOut) return <Navigate replace to="/" />
+    const next = `${location.pathname}${location.search}`
+    return (
+      <Navigate
+        replace
+        to={`/auth/sign-in?next=${encodeURIComponent(next)}`}
+      />
+    )
+  }
+  if (!client) return <Navigate replace to="/" />
   return (
     <AccountAssuranceGate
       key={session.user.id}

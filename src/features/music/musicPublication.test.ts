@@ -29,6 +29,7 @@ it.each(['spotify', 'youtube'] as const)(
       id: 'synthetic',
       title: 'Public',
       body: 'Approved writing',
+      entry_date: '2026-12-20',
       music: {
         provider,
         kind: provider === 'youtube' ? 'video' : 'track',

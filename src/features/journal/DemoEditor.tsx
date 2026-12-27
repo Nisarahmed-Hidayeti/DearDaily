@@ -4,13 +4,14 @@ import { Feather, X } from 'lucide-react'
 import { formatLocalDate } from '../../lib/dates'
 import { Modal, LoadingState } from '../../components/Shared'
 import { downloadPublicStory } from './publicExport'
-import { entryTitle, exportMarkdown, newDraft } from './journalApi'
+import { entryTitle, exportMarkdown, newDraft, publicStoryTitle } from './journalApi'
 import type { Draft } from './journalApi'
 import {
   getDeviceDraft,
   getDeviceDraftStorageRecoveryCopy,
   getDeviceDraftStorageSnapshot,
   saveDeviceDraftIfUnchanged,
+  deviceTransferId,
 } from './localDrafts'
 import type { DeviceDraft } from './localDrafts'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -84,7 +85,9 @@ function hasMeaningfulDraft(draft: Draft) {
 }
 export default function Editor() {
   const { id: routeId } = useParams()
-  return <DeviceEditor key={routeId ?? 'new'} routeId={routeId} />
+  const location = useLocation()
+  const id = routeId ?? deviceTransferId(location.search)
+  return <DeviceEditor key={id ?? 'new'} routeId={id} />
 }
 
 function DeviceEditor({ routeId }: { routeId?: string }) {
@@ -492,7 +495,10 @@ function DeviceEditor({ routeId }: { routeId?: string }) {
           <button
             className="button"
             onClick={() => {
-              downloadPublicStory(entryTitle(title, draft.entry_date), body)
+              downloadPublicStory(
+                publicStoryTitle(title, draft.entry_date),
+                body,
+              )
               setReviewPublic(false)
             }}
           >

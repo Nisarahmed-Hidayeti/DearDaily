@@ -50,7 +50,9 @@ export function PinControl({
             const updated = await updatePinnedState(client, id, !pinned, scope)
             if (!updated) {
               setError(
-                `You can pin up to six ${scope === 'journal' ? 'entries' : 'profile stories'}.`,
+                scope === 'journal'
+                  ? 'Could not update this pin. Try again.'
+                  : 'You can pin up to six profile stories.',
               )
               return
             }

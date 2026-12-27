@@ -79,10 +79,10 @@ describe('theme preferences', () => {
     await userEvent.click(primaryLink('Explore'))
     await userEvent.click(
       await screen.findByRole(
-        'link',
-        { name: /There is no hurry to become/ },
-        { timeout: 5000 },
-      ),
+          'link',
+          { name: /There is no hurry to become/ },
+          { timeout: 5000 },
+        ),
     )
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
@@ -91,7 +91,7 @@ describe('theme preferences', () => {
     expect(
       await screen.findByText(/Last Sunday, I walked without a destination/),
     ).toBeInTheDocument()
-  }, 15000)
+  })
 
   it('supports arrow-key selection with native radio semantics', async () => {
     renderApp()
@@ -175,6 +175,7 @@ describe('theme preferences', () => {
       screen.getByRole('button', { name: 'Details & share' }),
     )
     await userEvent.type(screen.getByLabelText('Tags'), 'private-tag{enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Add mood' }))
     await userEvent.click(screen.getByRole('button', { name: /Happy/ }))
     await screen.findByText('Saved in this browser only.')
     view.unmount()

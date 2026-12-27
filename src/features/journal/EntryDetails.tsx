@@ -48,6 +48,7 @@ export function EntryDetails({
         onClose={onClose}
       >
         <DetailsPages
+          key={initialPage}
           details={children}
           sharing={sharing}
           initialPage={initialPage}
@@ -73,7 +74,8 @@ export function EntryDetails({
         {splitDesktop ? (
           open && (
             <DetailsPages
-              initialPage="share"
+              key={initialPage}
+              initialPage={initialPage}
               details={children}
               sharing={sharing}
             />

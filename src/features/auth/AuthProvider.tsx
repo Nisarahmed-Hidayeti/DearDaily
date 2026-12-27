@@ -26,6 +26,7 @@ interface AuthState {
   loading: boolean
   recovery: boolean
   error: string
+  signedOut: boolean
   signOut: () => Promise<boolean>
   finishRecovery: () => void
   beginSignIn: () => void
@@ -36,6 +37,7 @@ const AuthContext = createContext<AuthState>({
   loading: false,
   recovery: false,
   error: '',
+  signedOut: false,
   signOut: async () => false,
   finishRecovery: () => {},
   beginSignIn: () => {},
@@ -55,11 +57,13 @@ export function AuthProvider({
     loading: boolean
     recovery: boolean
     error: string
+    signedOut: boolean
   }>({
     session: null,
     loading: Boolean(client),
     recovery: false,
     error: '',
+    signedOut: false,
   })
   useEffect(() => {
     if (!client) return
@@ -76,6 +80,12 @@ export function AuthProvider({
         session,
         loading: false,
         error: '',
+        signedOut:
+          event === 'SIGNED_OUT'
+            ? true
+            : event === 'SIGNED_IN'
+              ? false
+              : previous.signedOut,
         recovery:
           event === 'PASSWORD_RECOVERY' ||
           (Boolean(session) &&
@@ -101,6 +111,7 @@ export function AuthProvider({
             error: error
               ? 'Your session could not be restored. Please sign in again.'
               : '',
+            signedOut: false,
           })
         }
       })
@@ -116,6 +127,7 @@ export function AuthProvider({
             loading: false,
             recovery: false,
             error: 'Your session could not be restored. Please sign in again.',
+            signedOut: false,
           })
       })
     return () => {
@@ -151,12 +163,12 @@ export function AuthProvider({
     signedOutLocally.current = true
     const signOutIntent = ++intentVersion.current
     // Hide all account state before making a network request, even when offline.
-    setState({ session: null, loading: true, recovery: false, error: '' })
+    setState({ session: null, loading: true, recovery: false, error: '', signedOut: true })
     try {
       const { error } = await client.auth.signOut({ scope: 'local' })
       if (error) throw error
       if (signOutIntent !== intentVersion.current) return false
-      setState({ session: null, loading: false, recovery: false, error: '' })
+      setState({ session: null, loading: false, recovery: false, error: '', signedOut: true })
       return true
     } catch {
       if (signOutIntent !== intentVersion.current) return false
@@ -166,6 +178,7 @@ export function AuthProvider({
         recovery: false,
         error:
           'Sign-out could not finish. Reconnect and retry before leaving this shared device.',
+        signedOut: true,
       })
       return false
     }
@@ -174,6 +187,7 @@ export function AuthProvider({
     signedOutLocally.current = false
     lastSignOutUser.current = null
     intentVersion.current++
+    setState((previous) => ({ ...previous, signedOut: false }))
   }, [])
   return (
     <AuthContext.Provider

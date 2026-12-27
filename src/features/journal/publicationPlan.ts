@@ -62,13 +62,12 @@ export function proposedPublicationPlan(draft: {
   category: string
   tags: string[]
 }): PublicationPlan {
+  // A public copy starts without private metadata. Public choices are
+  // independent from the private category and tags.
+  void draft
   return {
-    category: allJournalCategories.some(
-      (category) => category === draft.category,
-    )
-      ? draft.category
-      : 'Uncategorized',
-    tags: draft.tags.slice(0, 5).join(','),
+    category: 'Uncategorized',
+    tags: '',
     byline: false,
     voiceNotes: false,
     shareMood: false,

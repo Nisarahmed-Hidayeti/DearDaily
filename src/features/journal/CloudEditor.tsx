@@ -4,6 +4,7 @@ import { voiceNotesEnabled, type VoiceNote } from '../audio/audio'
 import { uploadVoice } from '../audio/audioApi'
 import { MoodPicker } from './MoodPicker'
 import { journalCategories } from './entryMetadata'
+import { publicCategories } from './publicationPlan'
 import { uploadEntryPhoto } from './entryPhotoUpload'
 import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
@@ -48,16 +49,26 @@ import {
   documentText,
   type WritingDocument,
 } from '../rich-editor/document'
+import { deviceTransferId } from './localDrafts'
 
 export default function CloudEditor() {
   const { id } = useParams()
   const location = useLocation()
+  if (!id && deviceTransferId(location.search))
+    return <LegacyTransferNotice />
+  return <CloudEditorForm id={id} />
+}
+
+function CloudEditorForm({ id }: { id?: string }) {
+  const location = useLocation()
   // Adopt the saved URL without replacing the live editor or upload dialog.
   // A different existing entry still receives an independent component lifetime.
-  const [entry, setNewPage] = useState(() => ({
-    newId: crypto.randomUUID(),
-    routeKey: location.key,
-  }))
+  const [entry, setNewPage] = useState(() => {
+    return {
+      newId: crypto.randomUUID(),
+      routeKey: location.key,
+    }
+  })
   if (!id && entry.routeKey !== location.key) {
     setNewPage({
       newId: crypto.randomUUID(),
@@ -65,9 +76,29 @@ export default function CloudEditor() {
     })
   }
   return (
-    <EntryForm key={id ?? entry.newId} existingId={id} newId={entry.newId} />
+    <EntryForm
+      key={id ?? entry.newId}
+      existingId={id}
+      newId={entry.newId}
+    />
   )
 }
+
+function LegacyTransferNotice() {
+  return (
+    <section className="page" aria-labelledby="legacy-transfer-title">
+      <h1 id="legacy-transfer-title">Your local journal is still here.</h1>
+      <p role="status">
+        This old transfer link is disabled. Your local original remains in this
+        browser. Sign out to return to your local journal.
+      </p>
+      <Link className="button secondary" to="/account">
+        Go to your account
+      </Link>
+    </section>
+  )
+}
+
 function EntryForm({
   existingId,
   newId,
@@ -303,7 +334,7 @@ function EntryForm({
   }
   let invalidPublicTags = false
   try {
-    publicationTags(draft.tags.join(','))
+    publicationTags(plan.tags)
   } catch {
     invalidPublicTags = true
   }
@@ -581,9 +612,33 @@ function EntryForm({
                   className="public-story-settings"
                 >
                   <p className="muted">
-                    The public copy includes your category and tags. Your
-                    journal stays private.
+                    Choose public details separately. Your private category,
+                    tags and journal date stay private.
                   </p>
+                  <label htmlFor="public-category">Public category</label>
+                  <select
+                    id="public-category"
+                    value={plan.category}
+                    disabled={!ready || busy}
+                    onChange={(event) =>
+                      patchPlan({ category: event.target.value })
+                    }
+                  >
+                    {publicCategories.map((category) => (
+                      <option key={category}>{category}</option>
+                    ))}
+                  </select>
+                  <label htmlFor="public-tags">Public tags</label>
+                  <input
+                    id="public-tags"
+                    value={plan.tags}
+                    maxLength={154}
+                    disabled={!ready || busy}
+                    onChange={(event) =>
+                      patchPlan({ tags: event.target.value })
+                    }
+                    placeholder="Optional, up to five"
+                  />
                   {profile?.visible && (
                     <label className="publication-check">
                       <input
@@ -786,7 +841,7 @@ function EntryForm({
                 const value = tag.trim().replace(/^#/, '')
                 if (
                   value &&
-                  draft.tags.length < 100 &&
+                  draft.tags.length < 10 &&
                   !draft.tags.includes(value)
                 )
                   patch({ tags: [...draft.tags, value] })
@@ -877,7 +932,7 @@ function EntryForm({
                 </button>
                 {shareMood && (
                   <p>
-                    Public mood: <strong>{draft.mood ?? 'Not set'}</strong>
+                    Public mood: <strong>{draft.mood}</strong>
                   </p>
                 )}
               </div>
@@ -961,8 +1016,8 @@ function EntryForm({
                     ? {
                         public_username:
                           byline && profile?.visible ? profile.username : null,
-                        public_category: draft.category,
-                        public_tags: publicationTags(draft.tags.join(',')),
+                        public_category: plan.category,
+                        public_tags: publicationTags(plan.tags),
                         share_voice_notes: shareVoiceNotes,
                         share_mood: shareMood,
                       }

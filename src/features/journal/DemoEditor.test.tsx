@@ -3,14 +3,14 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DemoEditor from './DemoEditor'
-import { listDeviceDrafts } from './localDrafts'
+import { listDeviceDrafts, saveDeviceDraft } from './localDrafts'
 import { availableMoods, journalCategories } from './entryMetadata'
+import { newDraft } from './journalApi'
 
 describe('device-only writing experience', () => {
   beforeEach(() => localStorage.clear())
@@ -24,16 +24,15 @@ describe('device-only writing experience', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Details & share' }))
 
+    await user.click(screen.getByRole('button', { name: 'Add mood' }))
     const moodGroup = screen.getByRole('group', {
-      name: 'How are you feeling?',
+      name: 'Mood (optional)',
     })
-    expect(within(moodGroup).getByRole('button', { name: 'No mood' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(within(moodGroup).getAllByRole('button')).toHaveLength(
-      availableMoods.length + 1,
-    )
+    expect(
+      moodGroup.querySelectorAll('.moods button'),
+    ).toHaveLength(availableMoods.length)
+    await user.click(screen.getByRole('button', { name: 'All moods' }))
+    expect(moodGroup.querySelectorAll('.moods button')).toHaveLength(16)
     expect(
       Array.from(
         (screen.getByLabelText('Journal category') as HTMLSelectElement)
@@ -43,6 +42,25 @@ describe('device-only writing experience', () => {
     expect(screen.queryByLabelText('Entry visibility')).not.toBeInTheDocument()
     expect(screen.queryByText('Private on this device')).not.toBeInTheDocument()
     expect(screen.queryByText('Saves as you type')).not.toBeInTheDocument()
+  })
+
+  it('opens a local draft through its old bookmarked query link', async () => {
+    const id = '22000000-0000-4000-8000-000000000002'
+    await saveDeviceDraft(
+      { ...newDraft(), title: 'Opened from the old link', body: 'Still here' },
+      id,
+    )
+    render(
+      <MemoryRouter initialEntries={[`/app/write?deviceDraft=${id}`]}>
+        <DemoEditor />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByLabelText('Entry title')).toHaveValue(
+      'Opened from the old link',
+    )
+    expect(await screen.findByLabelText('Journal body')).toHaveValue(
+      'Still here',
+    )
   })
 
   it('saves real guest writing and metadata to device storage', async () => {
@@ -60,6 +78,7 @@ describe('device-only writing experience', () => {
       screen.getByLabelText('Journal body'),
       'A real private note.',
     )
+    await user.click(screen.getByRole('button', { name: 'Add mood' }))
     await user.click(screen.getByRole('button', { name: /Happy/ }))
     await user.selectOptions(
       screen.getByLabelText('Journal category'),

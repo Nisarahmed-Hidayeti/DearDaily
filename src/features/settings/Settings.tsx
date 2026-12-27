@@ -1,6 +1,5 @@
 import { OfflineAccess } from '../offline/OfflineAccess'
 import { useAppearance } from '../appearance/AppearanceProvider'
-import { AdvancedAppearance } from '../appearance/AdvancedAppearance'
 import {
   Check,
   Palette,
@@ -25,7 +24,7 @@ export default function Settings() {
     themeDisabled,
   } = useTheme()
   const { session } = useAuth()
-  const { useCustomColors, setUseCustomColors } = useAppearance()
+  const { setUseCustomColors } = useAppearance()
   const current = themes.find((preset) => preset.id === theme)!
   return (
     <div className="page settings-page">
@@ -63,10 +62,6 @@ export default function Settings() {
                 name="website-theme"
                 value={preset.id}
                 checked={theme === preset.id}
-                onClick={() => {
-                  if (theme === preset.id && useCustomColors)
-                    setUseCustomColors(false)
-                }}
                 onChange={() => {
                   setUseCustomColors(false)
                   selectTheme(preset.id)
@@ -115,7 +110,6 @@ export default function Settings() {
                     {theme === preset.id && <Check size={16} />}
                   </span>
                 </span>
-                <span className="theme-description">{preset.description}</span>
               </span>
             </label>
           ))}
@@ -124,7 +118,6 @@ export default function Settings() {
           <Check size={16} />
           <p>
             <strong>{current.name}</strong> is active.{' '}
-            {useCustomColors && 'Using custom colors on this browser. '}{' '}
             {session
               ? {
                   loading: 'Loading your private cloud preference…',
@@ -145,7 +138,6 @@ export default function Settings() {
           </button>
         )}
       </section>
-      <AdvancedAppearance />
       <p className="tiny muted">
         <a href="/covers/LICENSES.md" target="_blank" rel="noopener noreferrer">
           Cover credits & licenses ↗

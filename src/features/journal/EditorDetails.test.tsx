@@ -102,6 +102,22 @@ function show() {
     </MemoryRouter>,
   )
 }
+async function showSharing() {
+  show()
+  await screen.findByRole(
+    'button',
+    { name: 'Details & share' },
+    { timeout: 10000 },
+  )
+  await waitFor(() =>
+    expect(screen.getByLabelText('Entry title')).not.toBeDisabled(),
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
+  await screen.findByRole('button', { name: 'Close details' })
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Share & publish' }),
+  )
+}
 function showQuickPublish() {
   return render(
     <MemoryRouter
@@ -125,7 +141,7 @@ function showQuickPublish() {
   )
 }
 it('keeps import and sharing controls without a permanent voice footer', async () => {
-  show()
+  await showSharing()
   const files = await screen.findByText(
     'Import / export',
     {},
@@ -138,6 +154,19 @@ it('keeps import and sharing controls without a permanent voice footer', async (
     files.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
   expect(screen.queryByText(/^\d+ words?$/)).not.toBeInTheDocument()
+})
+it('opens private entry details before sharing controls', async () => {
+  show()
+  await screen.findByRole('button', { name: 'Details & share' })
+  await waitFor(() =>
+    expect(screen.getByLabelText('Entry title')).not.toBeDisabled(),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Details & share' }))
+  expect(screen.getByRole('button', { name: 'Page details' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(screen.queryByRole('button', { name: 'Publish story' })).toBeNull()
 })
 it('opens the existing publish consent flow from a quick action without publishing automatically', async () => {
   showQuickPublish()
@@ -165,7 +194,7 @@ it('opens the existing publish consent flow from a quick action without publishi
   expect(publishStory).not.toHaveBeenCalled()
 })
 it('reviews editable public choices once without changing private metadata or historical dates', async () => {
-  show()
+  await showSharing()
   await waitFor(() =>
     expect(screen.getByLabelText('Entry title')).not.toHaveValue(''),
   )
@@ -174,10 +203,8 @@ it('reviews editable public choices once without changing private metadata or hi
     { name: 'Journal body' },
     { timeout: 4000 },
   )
-  await userEvent.click(screen.getByRole('button', { name: /Details & share/ }))
-  expect(screen.queryByLabelText('Journal date')).toBeNull()
-  expect(screen.queryByLabelText('Public category')).toBeNull()
-  expect(screen.queryByLabelText('Public tags')).toBeNull()
+  expect(screen.getByLabelText('Public category')).toHaveValue('Travel')
+  expect(screen.getByLabelText('Public tags')).toHaveValue('public, beta')
   await userEvent.click(screen.getByRole('button', { name: 'Publish story' }))
   const dialog = screen.getByRole('dialog', { name: 'Ready to publish?' })
   expect(publishStory).not.toHaveBeenCalled()
@@ -198,8 +225,8 @@ it('reviews editable public choices once without changing private metadata or hi
       false,
       {
         public_username: 'quiet_writer',
-        public_category: 'Personal',
-        public_tags: ['private-tag'],
+        public_category: 'Travel',
+        public_tags: ['public', 'beta'],
         share_mood: false,
         share_voice_notes: false,
       },
@@ -220,18 +247,17 @@ it('reviews editable public choices once without changing private metadata or hi
   expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(editor)
 }, 15000)
 
-it('uses the journal category and tags directly in the public copy', async () => {
+it('keeps private category and tags out of the public copy by default', async () => {
   vi.mocked(loadEntry).mockResolvedValue({
     ...fixture,
     writing_document: documentFromText(fixture.body),
   })
-  show()
+  await showSharing()
   await waitFor(() =>
     expect(screen.getByLabelText('Entry title')).not.toHaveValue(''),
   )
-  await userEvent.click(screen.getByRole('button', { name: /Details & share/ }))
-  expect(screen.queryByLabelText('Public category')).toBeNull()
-  expect(screen.queryByLabelText('Public tags')).toBeNull()
+  expect(screen.getByLabelText('Public category')).toHaveValue('Uncategorized')
+  expect(screen.getByLabelText('Public tags')).toHaveValue('')
   await userEvent.click(screen.getByRole('button', { name: 'Publish story' }))
   const dialog = screen.getByRole('dialog', { name: 'Ready to publish?' })
   expect(publishStory).not.toHaveBeenCalled()
@@ -253,8 +279,8 @@ it('uses the journal category and tags directly in the public copy', async () =>
       false,
       {
         public_username: null,
-        public_category: 'Personal',
-        public_tags: ['private-tag'],
+        public_category: 'Uncategorized',
+        public_tags: [],
         share_mood: false,
         share_voice_notes: false,
       },
@@ -280,16 +306,14 @@ it('opens a compact mobile sheet, respects available keyboard space and returns 
   try {
     show()
     await waitFor(() =>
-      expect(screen.getByLabelText('Entry title')).not.toHaveValue(''),
+      expect(screen.getByLabelText('Entry title')).not.toBeDisabled(),
     )
     const editor = await screen.findByRole(
       'textbox',
       { name: 'Journal body' },
       { timeout: 4000 },
     )
-    await userEvent.click(
-      screen.getByRole('button', { name: /Details & share/ }),
-    )
+    await userEvent.click(screen.getByRole('button', { name: /Details & share/ }))
     const dialog = screen.getByRole('dialog', { name: 'Details & share' })
     expect(dialog).toHaveClass('editor-details-sheet')
     expect(dialog.style.getPropertyValue('--available-height')).toBe('420px')
@@ -326,12 +350,15 @@ it('retains legacy explicit public choices privately without copying private tag
     public_username: null,
   }
   vi.mocked(readStories).mockResolvedValue([snapshot])
-  show()
+  await showSharing()
   await waitFor(() =>
     expect(screen.getByLabelText('Entry title')).not.toHaveValue(''),
   )
-  await userEvent.click(screen.getByRole('button', { name: /Details & share/ }))
   await waitFor(() => expect(saveEntry).toHaveBeenCalled(), { timeout: 4000 })
+  await waitFor(() =>
+    expect(screen.getByLabelText('Public category')).toHaveValue('Travel'),
+  )
+  expect(screen.getByLabelText('Public tags')).toHaveValue('previous-public')
   await userEvent.click(
     screen.getByRole('button', { name: 'Update public story' }),
   )
@@ -339,8 +366,6 @@ it('retains legacy explicit public choices privately without copying private tag
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: 'Close details' })).toBeNull(),
   )
-  expect(screen.queryByLabelText('Public category')).toBeNull()
-  expect(screen.queryByLabelText('Public tags')).toBeNull()
   expect(
     screen.queryByRole('checkbox', { name: /Attribute this story/ }),
   ).toBeNull()
@@ -368,11 +393,10 @@ it('preserves legacy plaintext when adding and removing a page icon', async () =
 
 it('keeps the writing page free of focus controls while preserving old preferences', async () => {
   localStorage.setItem('deardaily.writing-focus', 'true')
-  show()
+  await showSharing()
   await waitFor(() =>
     expect(screen.getByLabelText('Entry title')).not.toHaveValue(''),
   )
-  await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
   expect(document.querySelector('.editor-page')).not.toHaveClass('writer-focus')
   expect(localStorage.getItem('deardaily.writing-focus')).toBe('true')
   expect(screen.queryByRole('button', { name: 'Enter focus mode' })).toBeNull()
@@ -380,14 +404,13 @@ it('keeps the writing page free of focus controls while preserving old preferenc
 
 it('keeps private editing available when publication lookup fails', async () => {
   vi.mocked(readStories).mockRejectedValueOnce(new Error('Unavailable'))
-  show()
+  await showSharing()
   const body = await screen.findByRole(
     'textbox',
     { name: 'Journal body' },
     { timeout: 4000 },
   )
   await waitFor(() => expect(body).toHaveTextContent(fixture.body))
-  await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
   expect(screen.getByRole('button', { name: 'Publish story' })).toBeDisabled()
   expect(publishStory).not.toHaveBeenCalled()
   await userEvent.type(screen.getByLabelText('Entry title'), ' updated')
@@ -422,9 +445,8 @@ async function openSharing(published = false) {
         published_at: 'now',
       },
     ])
-  show()
+  await showSharing()
   await screen.findByDisplayValue(fixture.title)
-  await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
 }
 async function finishPublishing(update = false) {
   const publish = screen.getByRole('button', {
