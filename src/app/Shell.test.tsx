@@ -50,8 +50,17 @@ it('keeps the signed-out workspace sidebar collapsed', async () => {
   ).toBeNull()
   expect(primaryLink('My Journal')).toBeVisible()
 })
-it('keeps navigation collapsed while moving across workspace pages', async () => {
+it('keeps navigation collapsed across Home, Explore, and writing', async () => {
   workspace('/')
+  expect(document.querySelector('.studio-shell')).toHaveAttribute(
+    'data-sidebar-state',
+    'collapsed',
+  )
+  await userEvent.click(primaryLink('Explore'))
+  expect(document.querySelector('.studio-shell')).toHaveAttribute(
+    'data-sidebar-state',
+    'collapsed',
+  )
   await userEvent.click(primaryLink('Write'))
   expect(document.querySelector('.studio-shell')).toHaveAttribute(
     'data-sidebar-state',
