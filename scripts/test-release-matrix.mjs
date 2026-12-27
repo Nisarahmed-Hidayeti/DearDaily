@@ -43,7 +43,7 @@ const profile = {
   stories_collapsed: false,
 }
 const core = ['/', '/app/write', '/app/journal', '/app/settings', '/explore', '/auth/sign-up', `/explore/published/${uuid}`]
-const widths = [320, 360, 390, 430, 768, 1024, 1440, 1920]
+const widths = [320, 360, 390, 430, 768, 1024, 1199, 1440, 1920]
 const extras = [
   '/online-journal', '/journal-prompts', '/journal-entry-examples',
   '/guides/journaling-for-students', '/guides/gratitude-journaling',
@@ -59,7 +59,7 @@ const extras = [
   `/explore/${uuid}`, '/app/entries/morning', '/u/synthetic',
   `/app/write/${guestEntry}`,
 ]
-assert.equal(core.length * widths.length * 3 + extras.length, 209)
+assert.equal(core.length * widths.length * 3 + extras.length, 230)
 
 const staticPages = new Map([
   ['/online-journal', 'online-journal.html'],
@@ -308,12 +308,25 @@ async function checkOne(browser, engine, viewport, requestedPath) {
       width: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
       bodyChars: (document.body.innerText || '').trim().length,
+      brandLabel: (() => {
+        const label = document.querySelector('.studio-sidebar .studio-brand .logo > span')
+        if (!label) return null
+        const rect = label.getBoundingClientRect()
+        const style = getComputedStyle(label)
+        return { display: style.display, visibility: style.visibility, width: rect.width }
+      })(),
       imageCount: document.images.length,
       cspEvents: window.__dearDailyCspEvents.length,
       brokenImages: [...document.images].filter((image) => !image.complete || image.naturalWidth === 0).map((image) => image.currentSrc || image.src),
     }))
     const overflow = layout.scrollWidth - layout.width
     assert.equal(overflow > 1, false, `${path} horizontal overflow ${overflow}px at ${viewport}px`)
+    if (path === '/' && viewport >= 768 && viewport <= 1199) {
+      assert.ok(
+        layout.brandLabel && layout.brandLabel.display !== 'none' && layout.brandLabel.visibility === 'visible' && layout.brandLabel.width > 0,
+        `DearDaily wordmark is hidden at ${viewport}px: ${JSON.stringify(layout.brandLabel)}`,
+      )
+    }
     assert.ok(layout.bodyChars > (spec.minChars ?? 70), `${path} unexpectedly blank: ${bodyText}`)
     assert.equal(layout.cspEvents, 0, `${path} triggered an enforced CSP violation`)
     assert.deepEqual(layout.brokenImages, [], `${path} has broken images`)
