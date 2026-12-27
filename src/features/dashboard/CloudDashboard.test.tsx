@@ -10,7 +10,7 @@ import {
 } from '../journal/journalApi'
 
 const authState = vi.hoisted(() => ({
-  userId: 'fixture',
+  userId: 'fixture' as string | null,
   client: {
     from: () => ({
       select: () => ({
@@ -23,7 +23,7 @@ const authState = vi.hoisted(() => ({
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({
     client: authState.client,
-    session: { user: { id: authState.userId } },
+    session: authState.userId ? { user: { id: authState.userId } } : null,
   }),
 }))
 vi.mock('../community/CommentsNotifications', () => ({
@@ -191,6 +191,35 @@ it('drops an old account memory immediately when the active account changes', as
   )
   expect(screen.queryByText('Old account memory')).not.toBeInTheDocument()
   expect(await screen.findByRole('link', { name: /Write from today's prompt/ })).toBeInTheDocument()
+})
+
+it('clears account memory from Home when signing out', async () => {
+  vi.mocked(readHomeOnThisDayEntry).mockResolvedValue({
+    id: 'private-account-memory',
+    title: 'Private account memory',
+    entry_date: '2025-12-01',
+  })
+  const view = render(
+    <MemoryRouter>
+      <CloudDashboard />
+    </MemoryRouter>,
+  )
+  expect(
+    await screen.findByRole('link', {
+      name: 'Revisit Private account memory, 2025',
+    }),
+  ).toBeInTheDocument()
+
+  authState.userId = null
+  view.rerender(
+    <MemoryRouter>
+      <CloudDashboard />
+    </MemoryRouter>,
+  )
+  expect(screen.queryByText('Private account memory')).not.toBeInTheDocument()
+  expect(
+    await screen.findByRole('link', { name: /Write from today's prompt/ }),
+  ).toBeInTheDocument()
 })
 
 it('places Activity on Home and not in My Journal', async () => {
