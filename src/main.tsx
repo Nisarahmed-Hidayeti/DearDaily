@@ -5,6 +5,7 @@ import './index.css'
 import App from './App.tsx'
 import './styles/desktop-scale.css'
 import './styles/ui-polish.css'
+import './styles/non-home-surfaces.css'
 
 const root = createRoot(document.getElementById('root')!)
 if (
