@@ -6,6 +6,15 @@ import {
 } from './journalApi'
 
 type Response = { data: unknown; error: null }
+type Builder = {
+  select(fields: string): Builder
+  eq(field: string, value: unknown): Builder
+  in(field: string, value: unknown): Builder
+  order(field: string, options?: { ascending?: boolean }): Builder
+  limit(value: number): Builder
+  maybeSingle(): Promise<Response>
+  then: Promise<Response>['then']
+}
 
 function journalClient(responses: Response[]) {
   const calls: Array<{
@@ -18,7 +27,7 @@ function journalClient(responses: Response[]) {
     const call = { table, filters: [] as Array<[string, string, unknown]> }
     calls.push(call)
     const response = responses.shift() ?? { data: null, error: null }
-    const query: Record<string, unknown> = {}
+    const query = {} as Builder
     query.select = (fields: string) => {
       call.select = fields
       return query
@@ -37,10 +46,8 @@ function journalClient(responses: Response[]) {
       return query
     }
     query.maybeSingle = async () => response
-    query.then = (
-      resolve: (value: Response) => unknown,
-      reject?: (reason: unknown) => unknown,
-    ) => Promise.resolve(response).then(resolve, reject)
+    const resultPromise = Promise.resolve(response)
+    query.then = resultPromise.then.bind(resultPromise)
     return query
   })
   return { client: { from } as unknown as SupabaseClient, calls, from }
