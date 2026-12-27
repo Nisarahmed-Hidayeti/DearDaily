@@ -1,7 +1,8 @@
 import { ArrowUpRight, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { useEffect, useRef, useId } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useId, useState } from 'react'
 import type { ReactNode, CSSProperties } from 'react'
+import { useSheetViewport } from './useSheetViewport'
 export function Logo() {
   return (
     <Link className="logo" to="/" aria-label="DearDaily home">
@@ -84,11 +85,38 @@ export function Modal({
 }) {
   const titleId = useId()
   const ref = useRef<HTMLDialogElement>(null)
+  const { pathname } = useLocation()
+  const isHome = pathname === '/' || pathname === '/app'
+  const { style: viewportStyle } = useSheetViewport(!isHome)
+  const [closing, setClosing] = useState(false)
+  const closeTimer = useRef<number | undefined>(undefined)
+  const modalStyle = isHome ? style : { ...viewportStyle, ...style }
+  function requestClose() {
+    if (isHome) {
+      onClose()
+      return
+    }
+    if (closeTimer.current !== undefined) return
+    const reduceMotion =
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    if (reduceMotion) {
+      onClose()
+      return
+    }
+    setClosing(true)
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = undefined
+      setClosing(false)
+      onClose()
+    }, 150)
+  }
   useEffect(() => {
     const dialog = ref.current
     const previousFocus = document.activeElement
     dialog?.showModal()
     return () => {
+      if (closeTimer.current !== undefined)
+        window.clearTimeout(closeTimer.current)
       dialog?.close()
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected)
         previousFocus.focus()
@@ -97,18 +125,18 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={`modal ${className}`}
-      style={style}
+      className={`modal ${className}${isHome ? '' : ` modal-responsive${closing ? ' is-closing' : ''}`}`}
+      style={modalStyle}
       aria-labelledby={titleId}
       onCancel={(event) => {
         // A nested file picker also emits cancel when dismissed.
         if (event.target !== event.currentTarget) return
         // The parent decides when to unmount, including during a pending save.
         event.preventDefault()
-        onClose()
+        requestClose()
       }}
       onClick={(event) => {
-        if (closeOnBackdrop && event.target === event.currentTarget) onClose()
+        if (closeOnBackdrop && event.target === event.currentTarget) requestClose()
       }}
     >
       <div className="modal-header">
@@ -117,7 +145,7 @@ export function Modal({
           autoFocus
           className="icon-button"
           aria-label="Close dialog"
-          onClick={onClose}
+          onClick={requestClose}
         >
           <X />
         </button>
