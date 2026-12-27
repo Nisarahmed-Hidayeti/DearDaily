@@ -436,7 +436,7 @@ export function ProfilePhotos({
           <input
             type="checkbox"
             disabled={
-              !publicVisible ||
+              (!publicVisible && !shareByDefault) ||
               !ready ||
               busy ||
               (!shareByDefault && !draft.avatar_asset)
@@ -450,7 +450,7 @@ export function ProfilePhotos({
           <input
             type="checkbox"
             disabled={
-              !publicVisible ||
+              (!publicVisible && !shareByDefault) ||
               !ready ||
               busy ||
               (!shareByDefault && !draft.banner_asset)
