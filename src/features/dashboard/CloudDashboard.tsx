@@ -175,20 +175,27 @@ export default function CloudDashboard({
   useEffect(() => {
     if (!client || !userId || library) return
     let active = true
-    void Promise.all([
-      readRecentHomeEntries(client, userId),
-      readHomeOnThisDayEntry(client, userId),
-    ])
-      .then(([recent, memory]) => {
-        if (!active) return
-        setHomeData({ userId, recent, memory })
-      })
-      .catch(() => {
-        if (!active) return
-        setHomeData({ userId, recent: [], memory: null })
-      })
+    let sequence = 0
+    const load = () => {
+      const request = ++sequence
+      void Promise.all([
+        readRecentHomeEntries(client, userId),
+        readHomeOnThisDayEntry(client, userId),
+      ])
+        .then(([recent, memory]) => {
+          if (!active || request !== sequence) return
+          setHomeData({ userId, recent, memory })
+        })
+        .catch(() => {
+          if (!active || request !== sequence) return
+          setHomeData({ userId, recent: [], memory: null })
+        })
+    }
+    load()
+    window.addEventListener('focus', load)
     return () => {
       active = false
+      window.removeEventListener('focus', load)
     }
   }, [client, userId, library, refresh])
   function resetPage() {
