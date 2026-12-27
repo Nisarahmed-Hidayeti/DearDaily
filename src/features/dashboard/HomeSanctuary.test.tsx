@@ -78,7 +78,7 @@ it('shows one memory card without private body text or a duplicate write hero', 
   expect(screen.queryByRole('link', { name: /Continue writing|Write today/ })).not.toBeInTheDocument()
   expect(screen.queryByText(/private body|secret text/i)).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Recent title/ })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'View My Journal' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Open My Journal' })).toHaveAttribute(
     'href',
     '/app/journal',
   )
