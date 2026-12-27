@@ -9,17 +9,20 @@ import {
   readRecentHomeEntries,
 } from '../journal/journalApi'
 
-const authState = vi.hoisted(() => ({ userId: 'fixture' }))
+const authState = vi.hoisted(() => ({
+  userId: 'fixture',
+  client: {
+    from: () => ({
+      select: () => ({
+        in: async () => ({ data: [], error: null }),
+      }),
+    }),
+  },
+}))
 
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({
-    client: {
-      from: () => ({
-        select: () => ({
-          in: async () => ({ data: [], error: null }),
-        }),
-      }),
-    },
+    client: authState.client,
     session: { user: { id: authState.userId } },
   }),
 }))
