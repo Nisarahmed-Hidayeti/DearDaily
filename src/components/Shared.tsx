@@ -1,5 +1,5 @@
 import { ArrowUpRight, X } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useInRouterContext, useLocation } from 'react-router-dom'
 import { useEffect, useRef, useId, useState } from 'react'
 import type { ReactNode, CSSProperties } from 'react'
 import { useSheetViewport } from './useSheetViewport'
@@ -68,25 +68,37 @@ export function Scene({
     </div>
   )
 }
-export function Modal({
-  title,
-  children,
-  onClose,
-  className = '',
-  style,
-  closeOnBackdrop = true,
-}: {
+type ModalProps = {
   className?: string
   closeOnBackdrop?: boolean
   style?: CSSProperties
   title: string
   children: ReactNode
   onClose: () => void
-}) {
+}
+
+export function Modal(props: ModalProps) {
+  const inRouter = useInRouterContext()
+  if (!inRouter) return <ModalContent {...props} isHome />
+  return <RoutedModal {...props} />
+}
+
+function RoutedModal(props: ModalProps) {
+  const { pathname } = useLocation()
+  return <ModalContent {...props} isHome={pathname === '/' || pathname === '/app'} />
+}
+
+function ModalContent({
+  title,
+  children,
+  onClose,
+  className = '',
+  style,
+  closeOnBackdrop = true,
+  isHome,
+}: ModalProps & { isHome: boolean }) {
   const titleId = useId()
   const ref = useRef<HTMLDialogElement>(null)
-  const { pathname } = useLocation()
-  const isHome = pathname === '/' || pathname === '/app'
   const { style: viewportStyle } = useSheetViewport(!isHome)
   const [closing, setClosing] = useState(false)
   const closeTimer = useRef<number | undefined>(undefined)
