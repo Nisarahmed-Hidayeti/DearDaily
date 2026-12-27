@@ -119,7 +119,7 @@ export default function CloudDashboard({
       window.clearTimeout(delay)
       window.removeEventListener('focus', load)
     }
-  }, [client, userId, refresh, search, mood, date, order, after, shuffleSeed])
+  }, [client, userId, library, refresh, search, mood, date, order, after, shuffleSeed])
   useEffect(() => {
     if (!library || !client || status !== 'ready') return
     const key = rows.map((row) => row.id).join('|')
