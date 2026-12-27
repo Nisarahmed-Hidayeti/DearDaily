@@ -2,7 +2,6 @@ import { Check, Image, Smile, Upload } from 'lucide-react'
 import { EmojiPicker } from './EmojiPicker'
 import { compatibleLegacyIcon, entryIcon } from './emojis'
 import { useId, useRef, useState } from 'react'
-import { useSheetViewport } from '../../components/useSheetViewport'
 import { Modal } from '../../components/Shared'
 import {
   documentFromText,
@@ -65,7 +64,6 @@ export function PageAppearance({
   const visibleCovers = showAllCovers
     ? photographicCovers
     : photographicCovers.filter((cover) => featuredCoverIds.has(cover.id))
-  const { style: sheetStyle } = useSheetViewport(open)
   const uploadHelpId = useId()
   const inFlight = useRef(false)
   let unsupported = false
@@ -167,7 +165,6 @@ export function PageAppearance({
           <Modal
             title="Make this page yours"
             className="page-style-dialog"
-            style={sheetStyle}
             onClose={() => setOpen(false)}
           >
             <div

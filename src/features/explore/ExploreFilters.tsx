@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useSheetViewport } from '../../components/useSheetViewport'
+import { useOverlayDismiss } from '../../components/useOverlayDismiss'
 import { availableMoods } from '../journal/entryMetadata'
 import type { ExploreFilters as Filters, StoryTypeFilter } from './filters'
 import { isValidDateRange } from './filters'
@@ -20,23 +22,9 @@ export function ExploreFilters({
 }) {
   const [draft, setDraft] = useState(initial)
   const [sort, setSort] = useState(initialSort)
-  const [closing, setClosing] = useState(false)
-  const closingRef = useRef(false)
-  const closeTimer = useRef<number | undefined>(undefined)
-  const panel = useRef<HTMLDivElement>(null)
-  const returnFocus = anchor
-  const requestClose = useCallback(() => {
-    if (closingRef.current) return
-    closingRef.current = true
-    setClosing(true)
-    const reduceMotion =
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    if (reduceMotion) {
-      onClose()
-      return
-    }
-    closeTimer.current = window.setTimeout(onClose, 160)
-  }, [onClose])
+  const panel = useRef<HTMLElement>(null)
+  const viewport = useSheetViewport(true, panel)
+  const { closing, requestClose } = useOverlayDismiss(panel, onClose)
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -45,10 +33,6 @@ export function ExploreFilters({
     window.history.pushState(state, '')
     const onPop = () => requestClose()
     const onKey = (event: KeyboardEvent) => {
-      if (closingRef.current) {
-        event.preventDefault()
-        return
-      }
       if (event.key === 'Escape') {
         event.preventDefault()
         requestClose()
@@ -73,17 +57,17 @@ export function ExploreFilters({
     }
     window.addEventListener('popstate', onPop)
     window.addEventListener('keydown', onKey)
-    panel.current?.querySelector<HTMLElement>('button, input, select')?.focus()
+    panel.current
+      ?.querySelector<HTMLElement>('button, input, select')
+      ?.focus({ preventScroll: true })
     return () => {
       document.body.style.overflow = previousOverflow
       window.removeEventListener('popstate', onPop)
       window.removeEventListener('keydown', onKey)
-      if (closeTimer.current !== undefined)
-        window.clearTimeout(closeTimer.current)
       if (window.history.state?.exploreFilters === marker) window.history.back()
-      returnFocus?.focus()
+      anchor?.focus({ preventScroll: true })
     }
-  }, [requestClose, returnFocus])
+  }, [requestClose, anchor])
   function update(patch: Partial<Filters>) {
     setDraft((current) => ({ ...current, ...patch }))
   }
@@ -105,8 +89,7 @@ export function ExploreFilters({
     <div
       className={`explore-filter-backdrop${closing ? ' is-closing' : ''}`}
       onMouseDown={(event) => {
-        if (!closingRef.current && event.target === event.currentTarget)
-          requestClose()
+        if (!closing && event.target === event.currentTarget) requestClose()
       }}
     >
       <section
@@ -116,7 +99,11 @@ export function ExploreFilters({
         aria-modal="true"
         aria-labelledby="explore-filter-title"
         style={
-          position ? { top: position.top, right: position.right } : undefined
+          {
+            ...viewport,
+            '--filter-top': `${position?.top ?? 12}px`,
+            '--filter-right': `${position?.right ?? 12}px`,
+          } as CSSProperties
         }
       >
         <header className="explore-filter-head">
@@ -145,9 +132,7 @@ export function ExploreFilters({
             <select
               aria-label="Sort by"
               value={sort}
-              onChange={(event) =>
-                setSort(event.target.value as typeof sort)
-              }
+              onChange={(event) => setSort(event.target.value as typeof sort)}
             >
               <option value="random">Random</option>
               <option value="latest">Latest</option>
@@ -251,12 +236,16 @@ export function ExploreFilters({
           </fieldset>
         </div>
         <footer className="explore-filter-footer">
+          <button type="button" className="text-button" onClick={requestClose}>
+            Cancel
+          </button>
           <button
             type="button"
             className="button primary"
             disabled={
-              draft.date === 'custom' &&
-              !isValidDateRange(draft.from, draft.through)
+              closing ||
+              (draft.date === 'custom' &&
+                !isValidDateRange(draft.from, draft.through))
             }
             onClick={() => {
               onApply(draft, sort)

@@ -5,7 +5,8 @@ import {
   waitFor,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import RouteFocus from '../../app/RouteFocus'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DemoEditor from './DemoEditor'
 import { listDeviceDrafts, saveDeviceDraft } from './localDrafts'
@@ -42,6 +43,35 @@ describe('device-only writing experience', () => {
     expect(screen.queryByLabelText('Entry visibility')).not.toBeInTheDocument()
     expect(screen.queryByText('Private on this device')).not.toBeInTheDocument()
     expect(screen.queryByText('Saves as you type')).not.toBeInTheDocument()
+  })
+
+  it('keeps the focused writer through its first saved URL and resets for a new page', async () => {
+    function CurrentRoute() {
+      return useLocation().pathname.startsWith('/app/write/') ? 'Saved URL' : null
+    }
+    render(
+      <MemoryRouter initialEntries={['/app/write']}>
+        <CurrentRoute />
+        <RouteFocus />
+        <Link to="/app/write">Blank page</Link>
+        <main id="main" tabIndex={-1}>
+          <Routes>
+            <Route path="/app/write" element={<DemoEditor />} />
+            <Route path="/app/write/:id" element={<DemoEditor />} />
+          </Routes>
+        </main>
+      </MemoryRouter>,
+    )
+    const body = screen.getByLabelText('Journal body')
+    body.focus()
+    fireEvent.change(body, { target: { value: 'Keep this selection' } })
+    fireEvent(window, new Event('pagehide'))
+    await screen.findByText('Saved URL')
+    expect(screen.getByLabelText('Journal body')).toBe(body)
+    expect(body).toHaveFocus()
+    await userEvent.click(screen.getByRole('link', { name: 'Blank page' }))
+    await waitFor(() => expect(screen.getByLabelText('Journal body')).toHaveValue(''))
+    expect(listDeviceDrafts()[0].body).toBe('Keep this selection')
   })
 
   it('opens a local draft through its old bookmarked query link', async () => {

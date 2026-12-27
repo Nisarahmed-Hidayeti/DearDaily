@@ -8,7 +8,7 @@ import { PublicAuthor } from '../community/PublicAuthor'
 import { PageCover } from '../rich-editor/PageCover'
 import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowRight, Search, X, SlidersHorizontal } from 'lucide-react'
 import { LoadingState } from '../../components/Shared'
@@ -60,6 +60,10 @@ import {
 } from './filters'
 import type { ExploreFilters as ExploreFilterState } from './filters'
 export { StoryDetail } from './DemoExplore'
+// Appending a batch preserves existing story objects. Keep the expensive
+// excerpt and cover work local to incoming cards, including during searches.
+const FeedCard = memo(StoryCard)
+
 export default function Explore() {
   usePublicMetadata({
     title: 'Explore stories | DearDaily',
@@ -687,29 +691,22 @@ function PublicStories() {
                 : 'No public stories yet. A good story takes its time.'}
         </p>
       )}
-      <div
-        className="story-grid editorial-story-grid"
-        aria-busy={status === 'loading' || loadingMore}
-      >
-        {status === 'loading' ? (
-          <>
-            <span className="sr-only" role="status">
-              Loading public stories…
-            </span>
-            {[0, 1, 2].map((id) => (
-              <div key={id} className="story-skeleton" aria-hidden="true">
-                <div />
-                <span />
-                <span />
-              </div>
-            ))}
-          </>
-        ) : (
-          rows.map((r, index) => (
-            <StoryCard key={r.id} story={r} editorial index={index} />
-          ))
-        )}
-      </div>
+      {status === 'loading' ? (
+        <div className="story-grid editorial-story-grid" aria-busy="true">
+          <span className="sr-only" role="status">
+            Loading public stories…
+          </span>
+          {[0, 1, 2].map((id) => (
+            <div key={id} className="story-skeleton" aria-hidden="true">
+              <div />
+              <span />
+              <span />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <StoryGrid rows={rows} loadingMore={loadingMore} />
+      )}
       {query && matches.length > 0 && (
         <section aria-labelledby="explore-people-title">
           <h2 id="explore-people-title">People</h2>
@@ -769,6 +766,38 @@ function PublicStories() {
       )}
     </div>
   )
+}
+
+// Balance columns inside each batch. A single multicolumn container
+// redistributes the stories already on screen whenever more are appended.
+function StoryGrid({
+  rows,
+  loadingMore,
+}: {
+  rows: PublicStory[]
+  loadingMore: boolean
+}) {
+  const groups = []
+  for (let start = 0; start < rows.length; start += discoveryPageSize) {
+    const batch = rows.slice(start, start + discoveryPageSize)
+    groups.push(
+      <div
+        key={batch[0].id}
+        className="story-grid editorial-story-grid"
+        aria-busy={loadingMore}
+      >
+        {batch.map((story, index) => (
+          <FeedCard
+            key={story.id}
+            story={story}
+            editorial
+            index={start + index}
+          />
+        ))}
+      </div>,
+    )
+  }
+  return groups
 }
 
 const recentSearchKey = 'deardaily.explore-recent-searches.v1'
