@@ -41,6 +41,24 @@ describe('DearDaily prototype', () => {
       await screen.findByLabelText('Entry title', {}, { timeout: 5000 }),
     ).toBeInTheDocument()
   })
+  it('opens the Home prompt in Write with the same prompt text', async () => {
+    page('/app')
+    const promptLink = screen.getByRole('link', {
+      name: /Write from today's prompt:/,
+    })
+    const promptUrl = new URL(
+      promptLink.getAttribute('href')!,
+      'https://deardaily.test',
+    )
+    const prompt = promptUrl.searchParams.get('prompt')
+    expect(prompt).toBeTruthy()
+
+    await userEvent.click(promptLink)
+    expect(await screen.findByLabelText('Reflection prompt')).toHaveTextContent(
+      prompt!,
+    )
+    expect(await screen.findByLabelText('Journal body')).toHaveValue('')
+  })
   it('renders a real-data guest home without fictional memories or statistics', async () => {
     page('/app')
     await waitFor(() =>
