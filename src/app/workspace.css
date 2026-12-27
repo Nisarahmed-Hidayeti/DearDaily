@@ -432,7 +432,7 @@
 /* Give the full DearDaily brand room on wide desktops. */
 @media (min-width: 1200px) {
   .studio-shell {
-    --nav-width: 184px;
+    --nav-width: 200px;
   }
 
   .studio-sidebar {
