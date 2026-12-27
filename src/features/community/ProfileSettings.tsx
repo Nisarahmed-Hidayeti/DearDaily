@@ -44,6 +44,10 @@ export default function ProfileSettings() {
     avatar: false,
     banner: false,
   })
+  const [writingDefaults, setWritingDefaults] = useState({
+    streak: false,
+    calendar: false,
+  })
   useEffect(() => {
     let active = true
     if (!client) return
@@ -51,8 +55,9 @@ export default function ProfileSettings() {
       myProfile(client),
       client.rpc('my_new_account_sharing_defaults'),
       client.rpc('my_new_account_photo_defaults'),
+      client.rpc('my_new_account_writing_defaults'),
     ])
-      .then(([p, defaults, photos]) => {
+      .then(([p, defaults, photos, writing]) => {
         if (active) {
           const enabledForNewAccount =
             !defaults.error && defaults.data === true
@@ -68,6 +73,19 @@ export default function ProfileSettings() {
                   }
                 : { avatar: true, banner: true }
               : { avatar: false, banner: false },
+          )
+          const writingValues = writing.data as
+            | { enabled?: boolean; streak?: boolean; calendar?: boolean }
+            | null
+          setWritingDefaults(
+            enabledForNewAccount
+              ? !writing.error && writingValues?.enabled === true
+                ? {
+                    streak: writingValues.streak === true,
+                    calendar: writingValues.calendar === true,
+                  }
+                : { streak: true, calendar: true }
+              : { streak: false, calendar: false },
           )
           setForm(
             p ??
@@ -261,6 +279,8 @@ export default function ProfileSettings() {
               saved={!!previous}
               initial={savedProfile}
               defaultOn={newAccountDefaults}
+              defaultValues={writingDefaults}
+              onDefaultsChange={setWritingDefaults}
             />
           ) : (
             <>
@@ -347,7 +367,7 @@ export default function ProfileSettings() {
           <p>
             {form.visible
               ? newAccountDefaults
-                ? `Your username, public display name and bio will be visible on your public profile. ${photoDefaults.avatar ? 'Profile photos you add will be public by default.' : 'Profile photos are set to stay private.'} ${photoDefaults.banner ? 'Banners you add will be public by default.' : 'Banners are set to stay private.'} Writing activity stays hidden until its separate confirmation. Journal entries, titles, moods and text stay private. Stories are not published by this setting, and adding a byline remains a separate choice. You can turn off any sharing setting at any time.`
+                ? `Your username, public display name and bio will be visible on your public profile. ${photoDefaults.avatar ? 'Profile photos you add will be public by default.' : 'Profile photos are set to stay private.'} ${photoDefaults.banner ? 'Banners you add will be public by default.' : 'Banners are set to stay private.'} ${writingDefaults.streak || writingDefaults.calendar ? 'Writing activity stays hidden until its separate confirmation.' : 'Writing activity is set to stay private.'} Journal entries, titles, moods and text stay private. Stories are not published by this setting, and adding a byline remains a separate choice. You can turn off any sharing setting at any time.`
                 : 'Your profile details will be public. Stories show your byline only when you choose it while publishing. Your account display name stays private.'
               : 'Your profile and story bylines will be hidden. Published story text stays public until you unpublish it. Your account display name stays private.'}
           </p>
