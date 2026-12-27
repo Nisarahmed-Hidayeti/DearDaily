@@ -39,6 +39,34 @@ it('has no separate refresh option and confirms ongoing sharing before showing a
   ).toBeChecked()
   expect(screen.queryByRole('button', { name: /Refresh/ })).toBeNull()
 })
+it('prechecks both writing visibility defaults for a new account but waits for confirmation', async () => {
+  rpc.mockResolvedValue({
+    data: {
+      public_streak: 0,
+      public_rhythm: { start: '2026-12-01', days: [] },
+    },
+    error: null,
+  })
+  render(<WritingVisibilityControl saved initial={profile} defaultOn />)
+  expect(
+    screen.getByRole('checkbox', { name: /Writing streak/ }),
+  ).toBeChecked()
+  expect(
+    screen.getByRole('checkbox', { name: /Writing calendar/ }),
+  ).toBeChecked()
+  expect(rpc).not.toHaveBeenCalled()
+
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Confirm updated sharing' }),
+  )
+  expect(screen.getByRole('dialog')).toHaveTextContent('Journal entries, titles, moods and text stay private')
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm sharing' }))
+  expect(rpc).toHaveBeenCalledWith('set_public_writing_visibility', {
+    show_streak: true,
+    show_calendar: true,
+    zone: expect.any(String),
+  })
+})
 it('retains hidden choices and does not claim failure succeeded', async () => {
   rpc.mockResolvedValue({ data: null, error: new Error('denied') })
   render(
