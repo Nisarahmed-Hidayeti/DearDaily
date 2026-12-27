@@ -112,7 +112,7 @@ export function JournalFilters({
         </label>
         <dialog
           ref={dialog}
-          className="explore-filter-panel journal-filter-dialog"
+          className={`explore-filter-panel journal-filter-dialog${pageHeading ? ' journal-library-filter-dialog' : ''}`}
           aria-labelledby={title}
           style={
             {
