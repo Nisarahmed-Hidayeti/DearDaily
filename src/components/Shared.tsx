@@ -1,7 +1,8 @@
 import { ArrowUpRight, X } from 'lucide-react'
 import { Link, useInRouterContext, useLocation } from 'react-router-dom'
-import { useEffect, useRef, useId, useState } from 'react'
+import { useEffect, useRef, useId } from 'react'
 import type { ReactNode, CSSProperties } from 'react'
+import { useOverlayDismiss } from './useOverlayDismiss'
 import { useSheetViewport } from './useSheetViewport'
 export function Logo() {
   return (
@@ -99,41 +100,20 @@ function ModalContent({
 }: ModalProps & { isHome: boolean }) {
   const titleId = useId()
   const ref = useRef<HTMLDialogElement>(null)
-  const { style: viewportStyle } = useSheetViewport(!isHome)
-  const [closing, setClosing] = useState(false)
-  const closeTimer = useRef<number | undefined>(undefined)
+  const viewportStyle = useSheetViewport(!isHome, ref)
+  const { closing, requestClose: dismiss } = useOverlayDismiss(ref, onClose)
   const modalStyle = isHome ? style : { ...viewportStyle, ...style }
-  function requestClose() {
-    if (isHome) {
-      onClose()
-      return
-    }
-    if (closeTimer.current !== undefined) return
-    const reduceMotion =
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    if (reduceMotion) {
-      onClose()
-      return
-    }
-    setClosing(true)
-    closeTimer.current = window.setTimeout(() => {
-      closeTimer.current = undefined
-      setClosing(false)
-      onClose()
-    }, 150)
-  }
+  const requestClose = isHome ? () => onClose() : dismiss
   useEffect(() => {
     const dialog = ref.current
     const previousFocus = document.activeElement
     dialog?.showModal()
     return () => {
-      if (closeTimer.current !== undefined)
-        window.clearTimeout(closeTimer.current)
       dialog?.close()
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected)
-        previousFocus.focus()
+        previousFocus.focus(isHome ? undefined : { preventScroll: true })
     }
-  }, [])
+  }, [isHome])
   return (
     <dialog
       ref={ref}

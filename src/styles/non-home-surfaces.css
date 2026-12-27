@@ -1,64 +1,39 @@
-/* Responsive polish is scoped to non-Home surfaces. */
-:root {
-  --dd-motion-quick: 120ms;
-  --dd-motion-sheet: 210ms;
-  --dd-motion-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --dd-motion-settle: cubic-bezier(0.18, 0.76, 0.24, 1);
-}
-
+/* Only routed non-Home dialogs and the two library filter surfaces opt in.
+   One transition per property lets the browser reverse an interrupted entry. */
 .modal.modal-responsive {
   width: min(600px, calc(100vw - 48px));
   max-width: 600px;
   max-height: min(760px, calc(var(--available-height, 100dvh) - 40px));
   border-radius: 22px;
   overscroll-behavior: contain;
-  animation: dd-modal-enter 210ms var(--dd-motion-settle) both;
 }
 
-.modal.modal-responsive::backdrop {
-  animation: dd-modal-veil-in 180ms ease-out both;
-  backdrop-filter: blur(2px);
+.explore-filter-backdrop {
+  background: transparent;
 }
 
-.modal.modal-responsive.is-closing {
-  animation: dd-modal-exit 150ms ease-in both;
+.explore-filter-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-.modal.modal-responsive.is-closing::backdrop {
-  animation: dd-modal-veil-out 150ms ease-in both;
+.explore-filter-backdrop .explore-filter-panel {
+  top: var(--filter-top);
+  right: var(--filter-right);
 }
 
-@keyframes dd-modal-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.992);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+:is(.explore-filter-backdrop, .journal-library-filter-dialog)
+  .explore-filter-content {
+  overscroll-behavior: contain;
 }
 
-@keyframes dd-modal-exit {
-  to {
-    opacity: 0;
-    transform: translateY(6px) scale(0.994);
-  }
-}
-
-@keyframes dd-modal-veil-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes dd-modal-veil-out {
-  to {
-    opacity: 0;
-  }
+:is(.explore-filter-backdrop, .journal-library-filter-dialog)
+  .explore-filter-footer
+  .text-button {
+  min-height: 44px;
+  padding-inline: 8px;
 }
 
 @media (min-width: 768px) {
@@ -77,30 +52,20 @@
     padding: 24px 20px max(18px, env(safe-area-inset-bottom));
     border-radius: 22px 22px 0 0;
     border-bottom: 0;
-    animation-name: dd-sheet-enter;
-    animation-duration: var(--dd-motion-sheet);
   }
 
-  .modal.modal-responsive.is-closing {
-    animation: dd-sheet-exit 150ms ease-in both;
+  .explore-filter-backdrop::before {
+    background: #0006;
   }
 
-  @keyframes dd-sheet-enter {
-    from {
-      opacity: 0.92;
-      transform: translateY(24px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes dd-sheet-exit {
-    to {
-      opacity: 0;
-      transform: translateY(18px);
-    }
+  .explore-filter-backdrop .explore-filter-panel,
+  .journal-library-filter-dialog.journal-filter-dialog {
+    inset: auto 0 var(--keyboard-inset, 0px);
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(88dvh, 760px, calc(var(--available-height, 100dvh) - 8px));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
   }
 }
 
@@ -118,167 +83,147 @@
   }
 }
 
-/* Explore uses an anchored desktop panel and a bottom sheet on compact views. */
-.explore-filter-backdrop {
-  transition: opacity 150ms ease-in;
-}
-
-.explore-filter-backdrop.is-closing {
-  opacity: 0;
-}
-
-.explore-filter-backdrop .explore-filter-panel {
-  animation: dd-filter-popover-in 180ms var(--dd-motion-enter) both;
-  transition:
-    opacity 150ms ease-in,
-    transform 170ms var(--dd-motion-enter);
-}
-
-.explore-filter-backdrop .explore-filter-panel.is-closing {
+/* Override legacy keyframes even when the editor CSS loads after the shell. */
+dialog.modal.modal-responsive[open],
+dialog.journal-library-filter-dialog[open],
+.explore-filter-backdrop .explore-filter-panel,
+dialog.modal.modal-responsive[open]::backdrop,
+dialog.journal-library-filter-dialog[open]::backdrop {
   animation: none;
-  opacity: 0;
-  transform: translateY(-5px) scale(0.99);
-  pointer-events: none;
 }
 
-@keyframes dd-filter-popover-in {
-  from {
-    opacity: 0;
-    transform: translateY(-5px) scale(0.99);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@media (max-width: 767px) {
-  .explore-filter-backdrop .explore-filter-panel {
-    animation: dd-filter-sheet-in 210ms var(--dd-motion-settle) both;
-    transition:
-      opacity 150ms ease-in,
-      transform 170ms var(--dd-motion-enter);
-  }
-
-  .explore-filter-backdrop .explore-filter-panel.is-closing {
-    transform: translateY(18px);
-  }
-
-  @keyframes dd-filter-sheet-in {
-    from {
-      opacity: 0.92;
-      transform: translateY(24px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-}
-
-/* Writing popovers use the same restrained, anchored motion language. */
 @media (prefers-reduced-motion: no-preference) {
-  .editor-popover,
-  .notion-editor .entry-settings:not([hidden]),
-  .writer-bubble {
-    transform-origin: top left;
-    animation: dd-editor-popover-in 160ms var(--dd-motion-enter) both;
-  }
-
-  .editor-popover button {
+  .modal.modal-responsive[open],
+  .journal-library-filter-dialog[open],
+  .explore-filter-backdrop .explore-filter-panel {
+    --panel-offset: 8px;
+    --panel-alpha: 0;
+    --panel-enter: 180ms;
+    --panel-exit: 140ms;
     transition:
-      color var(--dd-motion-quick, 120ms) ease,
-      background-color var(--dd-motion-quick, 120ms) ease,
-      border-color var(--dd-motion-quick, 120ms) ease,
-      transform var(--dd-motion-quick, 120ms) ease;
+      transform var(--panel-enter) cubic-bezier(0.25, 0.55, 0.25, 1),
+      opacity var(--panel-enter) ease-out;
   }
 
-  .editor-popover button:active:not(:disabled) {
-    transform: scale(0.985);
-  }
-}
-
-@keyframes dd-editor-popover-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.99);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* My Journal opts into native dialog entry and exit transitions. The Home
-   version of JournalFilters does not receive this class. */
-@supports (transition-behavior: allow-discrete) {
-  .journal-library-filter-dialog {
-    opacity: 0;
-    transform: translateY(-5px) scale(0.99);
-    transition:
-      opacity 150ms ease,
-      transform 180ms var(--dd-motion-enter),
-      display 180ms allow-discrete,
-      overlay 180ms allow-discrete;
-  }
-
-  .journal-library-filter-dialog[open] {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  .journal-library-filter-dialog::backdrop {
-    opacity: 0;
-    transition: opacity 150ms ease;
-  }
-
-  .journal-library-filter-dialog[open]::backdrop {
-    opacity: 1;
-  }
-
-  @starting-style {
-    .journal-library-filter-dialog[open] {
-      opacity: 0;
-      transform: translateY(7px) scale(0.99);
-    }
-
-    .journal-library-filter-dialog[open]::backdrop {
-      opacity: 0;
-    }
+  .journal-library-filter-dialog[open],
+  .explore-filter-backdrop .explore-filter-panel {
+    --panel-offset: -6px;
+    transform-origin: top right;
   }
 
   @media (max-width: 767px) {
-    .journal-library-filter-dialog {
-      inset: auto 0 0;
-      margin: 0;
-      width: 100%;
-      max-width: none;
-      max-height: min(88dvh, 760px);
-      border-radius: 22px 22px 0 0;
-      padding-bottom: max(16px, env(safe-area-inset-bottom));
-      transform: translateY(18px);
+    .modal.modal-responsive[open],
+    .journal-library-filter-dialog[open],
+    .explore-filter-backdrop .explore-filter-panel {
+      --panel-offset: calc(100% + 16px + env(safe-area-inset-bottom));
+      --panel-alpha: 1;
+      --panel-enter: 300ms;
+      --panel-exit: 230ms;
+    }
+  }
+
+  .modal.modal-responsive[open].is-closing,
+  .journal-library-filter-dialog[open].is-closing,
+  .explore-filter-backdrop .explore-filter-panel.is-closing {
+    opacity: var(--panel-alpha);
+    transform: translateY(var(--panel-offset));
+    transition-duration: var(--panel-exit);
+    transition-timing-function: cubic-bezier(0.4, 0, 0.75, 0.55);
+  }
+
+  /* The dimmer is independent, so it never fades the sheet twice. */
+  .modal.modal-responsive[open]::backdrop,
+  .journal-library-filter-dialog[open]::backdrop,
+  .explore-filter-backdrop::before {
+    transition: opacity 180ms ease-out;
+  }
+
+  .modal.modal-responsive.is-closing::backdrop,
+  .journal-library-filter-dialog.is-closing::backdrop,
+  .explore-filter-backdrop.is-closing::before {
+    opacity: 0;
+    transition-duration: 140ms;
+  }
+
+  @media (max-width: 767px) {
+    .modal.modal-responsive[open]::backdrop,
+    .journal-library-filter-dialog[open]::backdrop,
+    .explore-filter-backdrop::before {
+      transition-duration: 250ms;
     }
 
-    .journal-library-filter-dialog[open] {
-      transform: translateY(0);
+    .modal.modal-responsive.is-closing::backdrop,
+    .journal-library-filter-dialog.is-closing::backdrop,
+    .explore-filter-backdrop.is-closing::before {
+      transition-duration: 210ms;
+    }
+  }
+
+  @starting-style {
+    .modal.modal-responsive[open],
+    .journal-library-filter-dialog[open],
+    .explore-filter-backdrop .explore-filter-panel {
+      opacity: var(--panel-alpha);
+      transform: translateY(var(--panel-offset));
     }
 
-    @starting-style {
-      .journal-library-filter-dialog[open] {
-        transform: translateY(24px);
-      }
+    .modal.modal-responsive[open]::backdrop,
+    .journal-library-filter-dialog[open]::backdrop,
+    .explore-filter-backdrop::before {
+      opacity: 0;
     }
+  }
+
+  .editor-page .editor-popover,
+  .notion-editor .entry-settings:not([hidden]),
+  .editor-page .writer-bubble {
+    animation: dd-editor-in 140ms ease-out;
+  }
+
+  :is(
+      .modal-responsive,
+      .journal-library-filter-dialog,
+      .explore-filter-backdrop,
+      .editor-popover,
+      .page.editor-page,
+      .page.journal-library,
+      .page.explore
+    )
+    :is(
+      .icon-button,
+      .text-button,
+      .explore-filter-trigger,
+      .explore-topics button,
+      .explore-mood-options button,
+      .appearance-pages button,
+      .page-appearance-controls > button,
+      .details-summary button
+    ):not(:disabled):active {
+    scale: 0.97;
+    transition-duration: 50ms;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .modal.modal-responsive,
-  .modal.modal-responsive::backdrop,
-  .explore-filter-backdrop,
-  .explore-filter-backdrop .explore-filter-panel,
-  .journal-library-filter-dialog,
-  .journal-library-filter-dialog::backdrop {
-    animation: none !important;
-    transition: none !important;
+@keyframes dd-editor-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
   }
+}
+
+/* Keep the reading plane stationary, including when appending more rows. */
+.page:is(
+  .journal-library,
+  .editor-page,
+  .explore,
+  .settings-page,
+  .public-profile,
+  .profile-settings
+),
+.page.explore .editorial-story-grid > .editorial-story-card {
+  animation: none;
+}
+
+.editor-page .writer-bubble {
+  backdrop-filter: none;
 }

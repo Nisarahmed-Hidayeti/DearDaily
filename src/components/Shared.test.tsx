@@ -30,9 +30,21 @@ it('uses a responsive non-Home modal and lets its close animation finish', async
   )
 
   const dialog = screen.getByRole('dialog', { name: 'Journal dialog' })
+  let complete!: () => void
+  const finished = new Promise<void>((resolve) => {
+    complete = resolve
+  })
+  Object.defineProperty(dialog, 'getAnimations', {
+    value: () => [
+      { transitionProperty: 'transform', finished },
+      { animationName: 'spinner', finished: new Promise(() => {}) },
+    ],
+  })
   expect(dialog).toHaveClass('modal-responsive')
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
   expect(dialog).toHaveClass('is-closing')
   expect(onClose).not.toHaveBeenCalled()
+  fireEvent(dialog, new Event('cancel', { cancelable: true }))
+  complete()
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
 })

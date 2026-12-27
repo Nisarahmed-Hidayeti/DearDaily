@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useSheetViewport } from '../../components/useSheetViewport'
 import { Modal } from '../../components/Shared'
 export function EntryDetails({
   open,
@@ -19,7 +18,6 @@ export function EntryDetails({
   const [mobile, setMobile] = useState(
     () => window.matchMedia?.('(max-width: 1100px)').matches ?? false,
   )
-  const { height, style } = useSheetViewport(open && mobile)
   useEffect(() => {
     const media = window.matchMedia?.('(max-width: 1100px)')
     if (!media) return
@@ -27,24 +25,11 @@ export function EntryDetails({
     media.addEventListener('change', changed)
     return () => media.removeEventListener('change', changed)
   }, [])
-  useEffect(() => {
-    if (!open || !mobile) return
-    const frame = requestAnimationFrame(() => {
-      const focused = document.activeElement
-      if (
-        focused instanceof HTMLElement &&
-        focused.closest('.editor-details-sheet')
-      )
-        focused.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [height, open, mobile])
   if (mobile)
     return open ? (
       <Modal
         title="Details & share"
         className="editor-details-sheet"
-        style={style}
         onClose={onClose}
       >
         <DetailsPages
