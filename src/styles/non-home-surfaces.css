@@ -1,7 +1,5 @@
 /* Responsive polish is scoped to non-Home surfaces. */
 :root {
-  --dd-motion-quick: 120ms;
-  --dd-motion-panel: 180ms;
   --dd-motion-sheet: 210ms;
   --dd-motion-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dd-motion-settle: cubic-bezier(0.18, 0.76, 0.24, 1);
@@ -120,7 +118,6 @@
 
 .explore-filter-backdrop.is-closing {
   opacity: 0;
-  pointer-events: none;
 }
 
 .explore-filter-backdrop .explore-filter-panel {
@@ -238,7 +235,9 @@
   .modal.modal-responsive,
   .modal.modal-responsive::backdrop,
   .explore-filter-backdrop,
-  .explore-filter-backdrop .explore-filter-panel {
+  .explore-filter-backdrop .explore-filter-panel,
+  .journal-library-filter-dialog,
+  .journal-library-filter-dialog::backdrop {
     animation: none !important;
     transition: none !important;
   }
