@@ -331,7 +331,7 @@ async function checkOne(browser, engine, viewport, requestedPath) {
     const overflow = layout.scrollWidth - layout.width
     assert.equal(overflow > 1, false, `${path} horizontal overflow ${overflow}px at ${viewport}px`)
     if (viewport >= 768 && layout.sidebar && layout.sidebar.display !== 'none') {
-      assert.equal(layout.sidebar.width, 60, `Workspace sidebar should stay collapsed at ${viewport}px`)
+      assert.equal(layout.sidebar.width, 80, `Workspace sidebar should stay collapsed at ${viewport}px`)
       assert.equal(layout.sidebar.brandAccessibleName, 'DearDaily home', 'Collapsed rail keeps the accessible DearDaily brand link')
       assert.ok(
         layout.brandLabel && layout.brandLabel.display === 'none',
