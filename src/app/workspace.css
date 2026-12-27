@@ -390,7 +390,7 @@
   }
 }
 
-/* The desktop rail is always compact, independently of route or preferences. */
+/* Keep the desktop rail collapsed across every route and wide viewport. */
 @media (min-width: 768px) {
   .studio-sidebar {
     padding-inline: 9px;
@@ -429,55 +429,3 @@
   }
 }
 
-/* Give the full DearDaily brand room on wide desktops. */
-@media (min-width: 1200px) {
-  .studio-shell {
-    --nav-width: 200px;
-  }
-
-  .studio-sidebar {
-    padding-inline: 14px;
-  }
-
-  .studio-sidebar .studio-brand {
-    justify-content: flex-start;
-  }
-
-  .studio-sidebar .studio-brand .logo {
-    justify-content: flex-start;
-    gap: 8px;
-  }
-
-  .studio-sidebar .studio-brand .logo img {
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-  }
-
-  .studio-sidebar .studio-brand .logo > span,
-  .studio-sidebar > nav .nav-label {
-    display: inline;
-  }
-
-  .studio-sidebar .account-caption {
-    display: block;
-  }
-
-  .studio-sidebar .account-chevron {
-    display: inline-block;
-  }
-
-  .studio-sidebar > nav {
-    inset-inline: 14px;
-  }
-
-  .studio-sidebar > nav a {
-    justify-content: flex-start;
-    padding-inline: 10px;
-  }
-
-  .studio-sidebar .studio-account > summary {
-    justify-content: flex-start;
-    padding-inline: 6px;
-  }
-}
