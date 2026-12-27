@@ -39,15 +39,43 @@ export default function ProfileSettings() {
   const [message, setMessage] = useState('')
   const [confirm, setConfirm] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [newAccountDefaults, setNewAccountDefaults] = useState(false)
+  const [photoDefaults, setPhotoDefaults] = useState({
+    avatar: false,
+    banner: false,
+  })
   useEffect(() => {
     let active = true
     if (!client) return
-    void myProfile(client)
-      .then((p) => {
+    void Promise.all([
+      myProfile(client),
+      client.rpc('my_new_account_sharing_defaults'),
+      client.rpc('my_new_account_photo_defaults'),
+    ])
+      .then(([p, defaults, photos]) => {
         if (active) {
-          setForm(p ?? empty)
+          const enabledForNewAccount =
+            !defaults.error && defaults.data === true
+          const photoValues = photos.data as
+            | { enabled?: boolean; avatar?: boolean; banner?: boolean }
+            | null
+          setPhotoDefaults(
+            enabledForNewAccount
+              ? !photos.error && photoValues?.enabled === true
+                ? {
+                    avatar: photoValues.avatar === true,
+                    banner: photoValues.banner === true,
+                  }
+                : { avatar: true, banner: true }
+              : { avatar: false, banner: false },
+          )
+          setForm(
+            p ??
+              (enabledForNewAccount ? { ...empty, visible: true } : empty),
+          )
           setSavedProfile(p ?? empty)
           setPrevious(p?.username ?? null)
+          setNewAccountDefaults(enabledForNewAccount)
           setReady(true)
         }
       })
@@ -57,7 +85,7 @@ export default function ProfileSettings() {
     return () => {
       active = false
     }
-  }, [client])
+  }, [client, session?.user.id])
   const patch = (p: Partial<PublicProfile>) => setForm((f) => ({ ...f, ...p }))
   async function save() {
     if (!client || busy) return
@@ -214,10 +242,13 @@ export default function ProfileSettings() {
           <div className="profile-sharing-group profile-photo-settings">
             <h3>Photos</h3>
             <ProfilePhotos
-              key={session?.user.id}
+              key={`${session?.user.id}:${newAccountDefaults}`}
               fallback={avatars[form.avatar]}
               preset={profileCovers.find((c) => c.id === form.cover_id)?.src}
               publicVisible={savedProfile.visible}
+              shareByDefault={newAccountDefaults}
+              shareDefaults={photoDefaults}
+              onShareDefaultsChange={setPhotoDefaults}
               compact
             />
           </div>
@@ -229,6 +260,7 @@ export default function ProfileSettings() {
               key={`${previous}:visibility`}
               saved={!!previous}
               initial={savedProfile}
+              defaultOn={newAccountDefaults}
             />
           ) : (
             <>
@@ -314,7 +346,9 @@ export default function ProfileSettings() {
         >
           <p>
             {form.visible
-              ? 'Your profile details will be public. Stories show your byline only when you choose it while publishing. Your account display name stays private.'
+              ? newAccountDefaults
+                ? `Your username, public display name and bio will be visible on your public profile. ${photoDefaults.avatar ? 'Profile photos you add will be public by default.' : 'Profile photos are set to stay private.'} ${photoDefaults.banner ? 'Banners you add will be public by default.' : 'Banners are set to stay private.'} Writing activity stays hidden until its separate confirmation. Journal entries, titles, moods and text stay private. Stories are not published by this setting, and adding a byline remains a separate choice. You can turn off any sharing setting at any time.`
+                : 'Your profile details will be public. Stories show your byline only when you choose it while publishing. Your account display name stays private.'
               : 'Your profile and story bylines will be hidden. Published story text stays public until you unpublish it. Your account display name stays private.'}
           </p>
           <button
