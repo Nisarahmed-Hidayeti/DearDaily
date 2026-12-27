@@ -61,8 +61,8 @@ export default function CloudDashboard({
     recent: HomeMemory[]
     memory: HomeMemory | null
   } | null>(null)
-  const homeRows = homeData?.userId === userId ? homeData.recent : []
-  const onThisDay = homeData?.userId === userId ? homeData.memory : null
+  const homeRows = homeData && homeData.userId === userId ? homeData.recent : []
+  const onThisDay = homeData && homeData.userId === userId ? homeData.memory : null
   const [cursors, setCursors] = useState<(JournalCursor | null)[]>([null])
   const [nextCursor, setNextCursor] = useState<JournalCursor | null>(null)
   const page = cursors.length - 1
@@ -72,7 +72,7 @@ export default function CloudDashboard({
     value: Awaited<ReturnType<typeof readJournalOverview>>
   } | null>(null)
   const overview =
-    overviewState?.userId === userId ? overviewState.value : null
+    overviewState && overviewState.userId === userId ? overviewState.value : null
   const [activityWindow] = useState(() => journalStats([]).activity)
   const scrollRestored = useRef(false)
   useLayoutEffect(() => {
