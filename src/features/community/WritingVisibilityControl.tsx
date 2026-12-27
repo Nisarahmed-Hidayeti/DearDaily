@@ -7,10 +7,14 @@ export default function WritingVisibilityControl({
   saved,
   initial,
   defaultOn = false,
+  defaultValues,
+  onDefaultsChange,
 }: {
   saved: boolean
   initial: PublicProfile
   defaultOn?: boolean
+  defaultValues?: { streak: boolean; calendar: boolean }
+  onDefaultsChange?: (values: { streak: boolean; calendar: boolean }) => void
 }) {
   const { client } = useAuth()
   const timeZone =
@@ -21,10 +25,12 @@ export default function WritingVisibilityControl({
     initial.public_streak == null &&
     !rhythmActivity(initial.public_rhythm)
   const [streak, setStreak] = useState(
-      initial.public_streak != null || useDefaults,
+      initial.public_streak != null ||
+        (useDefaults && (defaultValues?.streak ?? true)),
     ),
     [calendar, setCalendar] = useState(
-      !!rhythmActivity(initial.public_rhythm) || useDefaults,
+      !!rhythmActivity(initial.public_rhythm) ||
+        (useDefaults && (defaultValues?.calendar ?? true)),
     ),
     [live, setLive] = useState(!!initial.public_activity_live),
     [pending, setPending] = useState<{
@@ -33,11 +39,24 @@ export default function WritingVisibilityControl({
     } | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
+  async function rememberDefaults(next: {
+    streak: boolean
+    calendar: boolean
+  }) {
+    if (!client) throw Error()
+    const result = await client.rpc('set_my_new_account_writing_defaults', {
+      show_streak: next.streak,
+      show_calendar: next.calendar,
+    })
+    if (result.error || result.data !== true) throw Error()
+    onDefaultsChange?.(next)
+  }
   async function apply(next: { streak: boolean; calendar: boolean }) {
     if (!client || busy) return
     setBusy(true)
     setError('')
     try {
+      if (defaultOn) await rememberDefaults(next)
       const result = await client.rpc('set_public_writing_visibility', {
         show_streak: next.streak,
         show_calendar: next.calendar,
@@ -65,6 +84,24 @@ export default function WritingVisibilityControl({
       setBusy(false)
     }
   }
+  async function turnOffBeforeFirstShare(next: {
+    streak: boolean
+    calendar: boolean
+  }) {
+    if (!client || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await rememberDefaults(next)
+      setStreak(next.streak)
+      setCalendar(next.calendar)
+      setPending(null)
+    } catch {
+      setError('Could not save your sharing choice. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <div className="writing-visibility">
       <p className="tiny muted">Updates automatically.</p>
@@ -79,7 +116,9 @@ export default function WritingVisibilityControl({
           disabled={!saved || busy}
           onChange={(e) => {
             const next = { streak: e.target.checked, calendar }
-            if (e.target.checked || (!live && calendar)) setPending(next)
+            if (useDefaults && !live && !e.target.checked)
+              void turnOffBeforeFirstShare(next)
+            else if (e.target.checked || (!live && calendar)) setPending(next)
             else void apply(next)
           }}
         />
@@ -95,7 +134,9 @@ export default function WritingVisibilityControl({
           disabled={!saved || busy}
           onChange={(e) => {
             const next = { streak, calendar: e.target.checked }
-            if (e.target.checked || (!live && streak)) setPending(next)
+            if (useDefaults && !live && !e.target.checked)
+              void turnOffBeforeFirstShare(next)
+            else if (e.target.checked || (!live && streak)) setPending(next)
             else void apply(next)
           }}
         />
