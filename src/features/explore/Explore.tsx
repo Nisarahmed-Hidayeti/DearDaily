@@ -102,6 +102,11 @@ function PublicStories() {
   )
   const loadMoreSentinel = useRef<HTMLDivElement>(null)
   const loadingMoreRef = useRef(false)
+  function resetFeedPagination() {
+    loadingMoreRef.current = false
+    setLoadingMore(false)
+    setLoadMoreError(false)
+  }
   const query = search.trim()
   const activeFilters = activeFilterLabels(filters)
   const hasFilters = activeFilters.length > 0
@@ -111,6 +116,7 @@ function PublicStories() {
   const viewKey = `${snapshotKey}.${sort}`
   function changeSearch(value: string) {
     if (value.trim() !== query) setPeople(undefined)
+    resetFeedPagination()
     setRows([])
     setPage(0)
     setSearch(value)
@@ -411,12 +417,6 @@ function PublicStories() {
     filters,
     hasFilters,
   ])
-  useEffect(() => {
-    if (status !== 'loading') return
-    loadingMoreRef.current = false
-    setLoadingMore(false)
-    setLoadMoreError(false)
-  }, [status])
   const loadNextPage = useCallback(() => {
     if (
       !communityEnabled ||
@@ -432,7 +432,13 @@ function PublicStories() {
     setPage((current) => current + 1)
   }, [loadMoreError, more, status])
   useEffect(() => {
-    if (!communityEnabled || status !== 'ready' || !more || loadingMore || loadMoreError)
+    if (
+      !communityEnabled ||
+      status !== 'ready' ||
+      !more ||
+      loadingMore ||
+      loadMoreError
+    )
       return
     const sentinel = loadMoreSentinel.current
     if (!sentinel || typeof IntersectionObserver === 'undefined') return
@@ -447,6 +453,7 @@ function PublicStories() {
   }, [loadMoreError, more, status, loadingMore, loadNextPage])
   const closeFilters = useCallback(() => setFiltersOpen(false), [])
   function removeFilter(label: string) {
+    resetFeedPagination()
     setFilters((current) => {
       if (label === 'Only unseen stories') return { ...current, unseen: false }
       if (current.moods.includes(label as ExploreFilterState['moods'][number]))
@@ -587,6 +594,7 @@ function PublicStories() {
             saveSortPreference('deardaily.explore-sort', nextSort)
             setFiltersOpen(false)
             if (next === filters && nextSort === sort) return
+            resetFeedPagination()
             setFilters(next)
             setSort(nextSort)
             setRows([])
@@ -640,8 +648,9 @@ function PublicStories() {
               className={!category ? 'is-active' : ''}
               aria-pressed={!category}
               onClick={() => {
+                resetFeedPagination()
                 setRows([])
-                            setCategory('')
+                setCategory('')
                 setPage(0)
                 setStatus('loading')
               }}
@@ -655,8 +664,9 @@ function PublicStories() {
                 className={category === item ? 'is-active' : ''}
                 aria-pressed={category === item}
                 onClick={() => {
+                  resetFeedPagination()
                   setRows([])
-                                setCategory(category === item ? '' : item)
+                  setCategory(category === item ? '' : item)
                   setPage(0)
                   setStatus('loading')
                 }}
