@@ -112,7 +112,7 @@ export function OfflineDashboard({ library }: { library: boolean }) {
     )
   const pending = entries.filter(({ copy }) => copy.dirty).length
   return (
-    <div className="page journal-library">
+    <div className={`page journal-library${library ? '' : ' offline-home'}`}>
       {library ? (
         <>
           <PageHeading eyebrow="Your journal / Library" title="My Journal" />
@@ -122,7 +122,9 @@ export function OfflineDashboard({ library }: { library: boolean }) {
         <HomeSanctuary
           onThisDay={findOnThisDay(savedHomeEntries, localDay())}
           recentEntries={savedHomeEntries.slice(0, 3)}
-          activeDates={[...new Set(savedHomeEntries.map((entry) => entry.entry_date))]}
+          activeDates={[
+            ...new Set(savedHomeEntries.map((entry) => entry.entry_date)),
+          ]}
         />
       )}
       <p role="status">
@@ -148,64 +150,66 @@ export function OfflineDashboard({ library }: { library: boolean }) {
       {failed && <p role="alert">Could not read all downloaded entries.</p>}
       {library && (
         <>
-        <div className="row">
-          <Link to="/app/write" className="button">
-            Write a page
-          </Link>
-          <Link to="/app/settings" className="button secondary">
-            Offline settings
-          </Link>
-        </div>
-        <JournalFilters
-          {...toolbar}
-          defaultOrder={library ? 'newest' : 'random'}
-        />
-        <EntryQuickActionsProvider>
-          <div className="journal-gallery">
-            {matching.map(({ id, copy, stamp }) => (
-              <article className="journal-offline-action-card" key={id}>
-                <Link to={'/app/write/' + id} className="entry-row">
-                  <h2 className="journal-card-title-spacer">
-                    {entryTitle(copy.draft.title, copy.draft.entry_date)}
-                  </h2>
-                  <time>{copy.draft.entry_date}</time>
-                  {copy.conflict && <p>Review conflicting versions</p>}
-                </Link>
-                <div className="journal-list-actions">
-                  <EntryQuickActions
-                    id={id}
-                    draft={copy.draft}
-                    storage="offline"
-                    pinned={!!copy.pinnedAt}
-                    onPin={async (next) => {
-                      await journal.write(
-                        id,
-                        {
-                          ...copy,
-                          pinnedAt: next ? new Date().toISOString() : null,
-                        },
-                        stamp,
-                      )
-                      offline.notifySaved()
-                    }}
-                    onDelete={async () => {
-                      await journal.removeEntry(id, stamp)
-                      offline.notifySaved()
-                    }}
-                  />
-                </div>
-              </article>
-            ))}
+          <div className="row">
+            <Link to="/app/write" className="button">
+              Write a page
+            </Link>
+            <Link to="/app/settings" className="button secondary">
+              Offline settings
+            </Link>
           </div>
-        </EntryQuickActionsProvider>
-        {!matching.length && (
-          <p>
-            {entries.length ? 'No matching pages.' : 'No downloaded pages found.'}
-          </p>
-        )}
-  
+          <JournalFilters
+            {...toolbar}
+            defaultOrder="newest"
+          />
+          <EntryQuickActionsProvider>
+            <div className="journal-gallery">
+              {matching.map(({ id, copy, stamp }) => (
+                <article className="journal-offline-action-card" key={id}>
+                  <Link to={'/app/write/' + id} className="entry-row">
+                    <h2 className="journal-card-title-spacer">
+                      {entryTitle(copy.draft.title, copy.draft.entry_date)}
+                    </h2>
+                    <time>{copy.draft.entry_date}</time>
+                    {copy.conflict && <p>Review conflicting versions</p>}
+                  </Link>
+                  <div className="journal-list-actions">
+                    <EntryQuickActions
+                      id={id}
+                      draft={copy.draft}
+                      storage="offline"
+                      pinned={!!copy.pinnedAt}
+                      onPin={async (next) => {
+                        await journal.write(
+                          id,
+                          {
+                            ...copy,
+                            pinnedAt: next ? new Date().toISOString() : null,
+                          },
+                          stamp,
+                        )
+                        offline.notifySaved()
+                      }}
+                      onDelete={async () => {
+                        await journal.removeEntry(id, stamp)
+                        offline.notifySaved()
+                      }}
+                    />
+                  </div>
+                </article>
+              ))}
+            </div>
+          </EntryQuickActionsProvider>
+          {!matching.length && (
+            <p>
+              {entries.length
+                ? 'No matching pages.'
+                : 'No downloaded pages found.'}
+            </p>
+          )}
         </>
-      )}    </div>
+      )}
+    </div>
   )
 }
 
