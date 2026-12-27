@@ -17,25 +17,38 @@ export function ProfilePhotos({
   fallback,
   preset,
   publicVisible,
+  shareByDefault = false,
+  shareDefaults,
+  onShareDefaultsChange,
   compact = false,
 }: {
   fallback: React.ReactNode
   preset?: string
   publicVisible: boolean
+  shareByDefault?: boolean
+  shareDefaults?: { avatar: boolean; banner: boolean }
+  onShareDefaultsChange?: (defaults: { avatar: boolean; banner: boolean }) => void
   compact?: boolean
 }) {
   const { client, session } = useAuth(),
     who = session?.user.id
+  const initialPhotoDefaults =
+    shareDefaults ??
+    (shareByDefault
+      ? { avatar: true, banner: true }
+      : { avatar: false, banner: false })
   const [draft, setDraft] = useState<ProfileImages>(emptyImages),
     [saved, setSaved] = useState<ProfileImages>(emptyImages),
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
+    [photoDefaults, setPhotoDefaults] = useState(initialPhotoDefaults),
     [attempt, setAttempt] = useState(0),
     [file, setFile] = useState<{ file: File; slot: ImageSlot } | null>(null),
     [reconciliationConflict, setReconciliationConflict] = useState(false)
   const draftRef = useRef(draft),
     savedRef = useRef(saved),
+    photoDefaultsRef = useRef(photoDefaults),
     saveTask = useRef<Promise<void> | null>(null),
     visibilityRef = useRef<boolean | null>(null),
     previousVisibility = useRef<boolean | null>(null),
@@ -63,9 +76,16 @@ export function ProfilePhotos({
     void ownImages(client)
       .then((v) => {
         if (active) {
-          setDraft(v)
+          const next = shareByDefault
+            ? {
+                ...v,
+                share_avatar: photoDefaultsRef.current.avatar,
+                share_banner: photoDefaultsRef.current.banner,
+              }
+            : v
+          setDraft(next)
           setSaved(v)
-          draftRef.current = v
+          draftRef.current = next
           savedRef.current = v
           previousVisibility.current = initialVisibility.current
           setReady(true)
@@ -81,7 +101,7 @@ export function ProfilePhotos({
     return () => {
       active = false
     }
-  }, [client, who, attempt])
+  }, [client, who, attempt, shareByDefault, initialPhotoDefaults.avatar, initialPhotoDefaults.banner])
   useEffect(() => {
     draftRef.current = draft
     savedRef.current = saved
@@ -133,15 +153,23 @@ export function ProfilePhotos({
             ? remote.banner_position
             : local.banner_position,
         share_avatar: publicVisible
-          ? local.share_avatar === baseline.share_avatar
-            ? remote.share_avatar
-            : local.share_avatar
-          : false,
+          ? local.share_avatar !== baseline.share_avatar
+            ? local.share_avatar
+            : shareByDefault
+              ? photoDefaultsRef.current.avatar
+              : remote.share_avatar
+          : shareByDefault
+            ? photoDefaultsRef.current.avatar
+            : false,
         share_banner: publicVisible
-          ? local.share_banner === baseline.share_banner
-            ? remote.share_banner
-            : local.share_banner
-          : false,
+          ? local.share_banner !== baseline.share_banner
+            ? local.share_banner
+            : shareByDefault
+              ? photoDefaultsRef.current.banner
+              : remote.share_banner
+          : shareByDefault
+            ? photoDefaultsRef.current.banner
+            : false,
       }
       savedRef.current = remote
       setSaved(remote)
@@ -158,7 +186,7 @@ export function ProfilePhotos({
       reconciliationInProgress.current = false
       setBusy(false)
     }
-  }, [client, publicVisible, ready])
+  }, [client, publicVisible, ready, shareByDefault])
   useEffect(() => {
     if (!ready || previousVisibility.current === visibilityRef.current) return
     previousVisibility.current = visibilityRef.current
@@ -183,9 +211,13 @@ export function ProfilePhotos({
             ...current,
             version: previous.version,
             share_avatar:
-              visibilityRef.current === true && current.share_avatar,
+              visibilityRef.current === true &&
+              !!current.avatar_asset &&
+              current.share_avatar,
             share_banner:
-              visibilityRef.current === true && current.share_banner,
+              visibilityRef.current === true &&
+              !!current.banner_asset &&
+              current.share_banner,
           }
           if (JSON.stringify(next) === JSON.stringify(previous)) break
 
@@ -195,8 +227,14 @@ export function ProfilePhotos({
           const latest = draftRef.current
           const latestWithConsent = {
             ...latest,
-            share_avatar: visibilityRef.current === true && latest.share_avatar,
-            share_banner: visibilityRef.current === true && latest.share_banner,
+            share_avatar:
+              visibilityRef.current === true
+                ? !!latest.avatar_asset && latest.share_avatar
+                : shareByDefault && photoDefaultsRef.current.avatar,
+            share_banner:
+              visibilityRef.current === true
+                ? !!latest.banner_asset && latest.share_banner
+                : shareByDefault && photoDefaultsRef.current.banner,
           }
           if (JSON.stringify(latestWithConsent) === JSON.stringify(next)) {
             draftRef.current = confirmed
@@ -226,19 +264,47 @@ export function ProfilePhotos({
       saveTask.current = null
     })
     return task
-  }, [client, ready])
+  }, [client, ready, shareByDefault])
   useEffect(() => {
     if (!ready) return
     const current = {
       ...draft,
-      share_avatar: publicVisible && draft.share_avatar,
-      share_banner: publicVisible && draft.share_banner,
+      share_avatar:
+        publicVisible && !!draft.avatar_asset && draft.share_avatar,
+      share_banner:
+        publicVisible && !!draft.banner_asset && draft.share_banner,
     }
     if (reconciliationInProgress.current || reconciliationFailed.current) return
     if (JSON.stringify(current) === JSON.stringify(saved)) return
     const timer = window.setTimeout(() => void synchronize(), 650)
     return () => window.clearTimeout(timer)
   }, [draft, saved, ready, publicVisible, synchronize])
+  const updatePhotoSharing = async (slot: ImageSlot, enabled: boolean) => {
+    const next = {
+      ...photoDefaultsRef.current,
+      [slot === 'avatar' ? 'avatar' : 'banner']: enabled,
+    }
+    if (shareByDefault) {
+      if (!client) return
+      const result = await client.rpc('set_my_new_account_photo_defaults', {
+        show_avatar: next.avatar,
+        show_banner: next.banner,
+      })
+      if (result.error || result.data !== true) {
+        setMessage('Could not save your photo-sharing choice. Try again.')
+        return
+      }
+      photoDefaultsRef.current = next
+      setPhotoDefaults(next)
+      onShareDefaultsChange?.(next)
+    }
+    setMessage('')
+    patch(
+      slot === 'avatar'
+        ? { share_avatar: enabled }
+        : { share_banner: enabled },
+    )
+  }
   if (!profileImagesEnabled) return null
   return (
     <section
@@ -365,27 +431,36 @@ export function ProfilePhotos({
         </div>
       )}
       <fieldset disabled={busy || !ready} className="profile-photo-consent">
-        {draft.avatar_asset && (
-          <label>
-            <span>Show my photo publicly</span>
-            <input
-              type="checkbox"
-              disabled={!publicVisible}
-              checked={publicVisible && draft.share_avatar}
-              onChange={(e) => patch({ share_avatar: e.target.checked })}
-            />
-          </label>
-        )}
-        {draft.banner_asset && (
-          <label>
-            <span>Show my banner publicly</span>
-            <input
-              type="checkbox"
-              disabled={!publicVisible}
-              checked={publicVisible && draft.share_banner}
-              onChange={(e) => patch({ share_banner: e.target.checked })}
-            />
-          </label>
+        <label>
+          <span>Show my photo publicly</span>
+          <input
+            type="checkbox"
+            disabled={
+              !publicVisible ||
+              !ready ||
+              busy ||
+              (!shareByDefault && !draft.avatar_asset)
+            }
+            checked={draft.share_avatar}
+            onChange={(e) => void updatePhotoSharing('avatar', e.target.checked)}
+          />
+        </label>
+        <label>
+          <span>Show my banner publicly</span>
+          <input
+            type="checkbox"
+            disabled={
+              !publicVisible ||
+              !ready ||
+              busy ||
+              (!shareByDefault && !draft.banner_asset)
+            }
+            checked={draft.share_banner}
+            onChange={(e) => void updatePhotoSharing('banner', e.target.checked)}
+          />
+        </label>
+        {!draft.avatar_asset && !draft.banner_asset && (
+          <small>These choices apply when you add a photo or banner.</small>
         )}
         {!publicVisible && (draft.avatar_asset || draft.banner_asset) && (
           <small>Make your profile public to share photos.</small>
@@ -420,16 +495,29 @@ export function ProfilePhotos({
         <ImageCropDialog
           file={file.file}
           slot={file.slot}
+          publicByDefault={
+            shareByDefault &&
+            (file.slot === 'avatar'
+              ? photoDefaults.avatar
+              : photoDefaults.banner)
+          }
           onClose={() => setFile(null)}
           onUse={async (blob) => {
             if (!client) throw Error('Sign in again before uploading')
             const id = await uploadProfileImage(client, file.slot, blob)
             patch(
               file.slot === 'avatar'
-                ? { avatar_asset: id, share_avatar: false }
+                ? {
+                    avatar_asset: id,
+                    share_avatar: shareByDefault
+                      ? photoDefaultsRef.current.avatar
+                      : draftRef.current.share_avatar,
+                  }
                 : {
                     banner_asset: id,
-                    share_banner: false,
+                    share_banner: shareByDefault
+                      ? photoDefaultsRef.current.banner
+                      : draftRef.current.share_banner,
                     banner_position: 50,
                   },
             )
