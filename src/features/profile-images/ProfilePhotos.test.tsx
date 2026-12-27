@@ -195,6 +195,22 @@ it('preserves the photo default across upload before profile confirmation', asyn
     share_avatar: true,
   })
 })
+it('lets a new account turn off photo sharing before confirming profile visibility', async () => {
+  const user = userEvent.setup()
+  render(<ProfilePhotos fallback="☾" publicVisible={false} shareByDefault />)
+  const photo = await screen.findByRole('checkbox', {
+    name: 'Show my photo publicly',
+  })
+  expect(photo).toBeChecked()
+  expect(photo).toBeEnabled()
+  await user.click(photo)
+  expect(mocks.client.rpc).toHaveBeenCalledWith(
+    'set_my_new_account_photo_defaults',
+    { show_avatar: false, show_banner: true },
+  )
+  expect(photo).not.toBeChecked()
+  expect(mocks.save).not.toHaveBeenCalled()
+})
 it('cannot share private photos while the public profile is hidden', async () => {
   mocks.own.mockResolvedValue({ ...empty, avatar_asset: avatar })
   const user = userEvent.setup()
