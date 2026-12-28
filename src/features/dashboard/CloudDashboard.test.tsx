@@ -3,7 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import CloudDashboard from './CloudDashboard'
 import {
-  readHomeOnThisDayEntry,
+  readHomeMemoryCandidates,
+  readHomePublishedStories,
   readJournalOverview,
   readJournalPage,
   readRecentHomeEntries,
@@ -23,22 +24,32 @@ const authState = vi.hoisted(() => ({
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({
     client: authState.client,
-    session: authState.userId ? { user: { id: authState.userId } } : null,
+    session: authState.userId
+      ? { user: { id: authState.userId, is_anonymous: false } }
+      : null,
   }),
 }))
 vi.mock('../community/CommentsNotifications', () => ({
-  default: () => <button type="button" aria-label="Activity" />,
+  default: () => <a href="/app/notifications" aria-label="Activity" />,
 }))
 vi.mock('../journal/journalApi', async (original) => ({
   ...(await original<typeof import('../journal/journalApi')>()),
   readJournalPage: vi.fn(),
   readJournalOverview: vi.fn(),
   readRecentHomeEntries: vi.fn(),
-  readHomeOnThisDayEntry: vi.fn(),
+  readHomeMemoryCandidates: vi.fn(),
+  readHomePublishedStories: vi.fn(),
 }))
 
 beforeEach(() => {
   authState.userId = 'fixture'
+  authState.client = {
+    from: () => ({
+      select: () => ({
+        in: async () => ({ data: [], error: null }),
+      }),
+    }),
+  }
   vi.clearAllMocks()
   vi.mocked(readJournalOverview).mockResolvedValue({
     total: 1,
@@ -53,43 +64,67 @@ beforeEach(() => {
       updated_at: '2026-12-01T12:00:00.000Z',
     },
   ])
-  vi.mocked(readHomeOnThisDayEntry).mockResolvedValue(null)
+  vi.mocked(readHomeMemoryCandidates).mockResolvedValue([])
+  vi.mocked(readHomePublishedStories).mockResolvedValue([])
 })
 
-it('keeps Home focused on the prompt and recent titles, without journal filters or body text', async () => {
+it('keeps Home focused on memory, prompt, recent titles and no journal filters/body text', async () => {
   render(
     <MemoryRouter>
       <CloudDashboard />
     </MemoryRouter>,
   )
-
-  expect(await screen.findByRole('link', { name: /Write from today's prompt/ })).toBeInTheDocument()
-  const recent = await screen.findByRole('link', { name: /Synthetic entry/ })
-  expect(recent).toHaveAttribute('href', '/app/write/fixture')
+  expect(
+    await screen.findByRole('link', { name: /Write this reflection/ }),
+  ).toBeInTheDocument()
+  expect(
+    await screen.findByRole('link', { name: /Synthetic entry/ }),
+  ).toHaveAttribute('href', '/app/write/fixture')
   expect(screen.queryByText('A test page.')).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Filters and sorting' })).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Filters and sorting' }),
+  ).not.toBeInTheDocument()
   expect(readJournalPage).not.toHaveBeenCalled()
   expect(readRecentHomeEntries).toHaveBeenCalled()
-  expect(readHomeOnThisDayEntry).toHaveBeenCalled()
+  expect(readHomeMemoryCandidates).toHaveBeenCalledWith(
+    authState.client,
+    expect.any(String),
+    expect.any(String),
+  )
 })
 
-it('shows a past private memory instead of the prompt when one is available', async () => {
-  vi.mocked(readHomeOnThisDayEntry).mockResolvedValue({
-    id: 'memory',
-    title: 'Synthetic memory',
-    entry_date: '2025-12-01',
-    updated_at: '2025-12-01T12:00:00.000Z',
-  })
+it('shows a private past memory and a published stories section when present', async () => {
+  vi.mocked(readHomeMemoryCandidates).mockResolvedValue([
+    {
+      id: 'memory',
+      title: 'Synthetic memory',
+      entry_date: '2025-12-01',
+      updated_at: '2025-12-01T12:00:00.000Z',
+    },
+  ])
+  vi.mocked(readHomePublishedStories).mockResolvedValue([
+    {
+      id: 'story',
+      title: 'Synthetic story',
+      entry_date: '2026-12-01',
+      published_at: '2026-12-01T12:00:00.000Z',
+      updated_at: '2026-12-01T12:00:00.000Z',
+    },
+  ])
   render(
     <MemoryRouter>
       <CloudDashboard />
     </MemoryRouter>,
   )
-  expect(await screen.findByRole('link', { name: 'Revisit Synthetic memory, 2025' })).toHaveAttribute(
-    'href',
-    '/app/write/memory',
-  )
-  expect(screen.queryByRole('link', { name: /Write from today's prompt/ })).not.toBeInTheDocument()
+  expect(
+    await screen.findByRole('link', { name: /Synthetic memory/ }),
+  ).toHaveAttribute('href', '/app/write/memory')
+  expect(
+    await screen.findByRole('link', { name: /Synthetic story/ }),
+  ).toHaveAttribute('href', '/explore/published/story')
+  expect(
+    screen.queryByRole('link', { name: /Write this reflection/ }),
+  ).not.toBeInTheDocument()
 })
 
 it('keeps the gallery and filters in My Journal', async () => {
@@ -103,7 +138,7 @@ it('keeps the gallery and filters in My Journal', async () => {
         updated_at: '2026-12-01T12:00:00.000Z',
         status: 'saved',
         tags: [],
-        mood: 'Calm',
+        mood: null,
         writing_document: null,
       },
     ],
@@ -114,31 +149,34 @@ it('keeps the gallery and filters in My Journal', async () => {
       <CloudDashboard library />
     </MemoryRouter>,
   )
-  expect(await screen.findByRole('heading', { name: 'My Journal' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Filters and sorting' })).toBeInTheDocument()
-  expect(await screen.findByRole('link', { name: /Synthetic entry/ })).toHaveAttribute(
-    'href',
-    '/app/write/fixture',
-  )
+  expect(
+    await screen.findByRole('heading', { name: 'My Journal' }),
+  ).toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: 'Filters and sorting' }),
+  ).toBeInTheDocument()
+  expect(
+    await screen.findByRole('link', { name: /Synthetic entry/ }),
+  ).toHaveAttribute('href', '/app/write/fixture')
+  expect(readHomeMemoryCandidates).not.toHaveBeenCalled()
 })
 
-it('defaults My Journal to Newest without marking its filters as active', async () => {
+it('defaults My Journal to Newest and preserves a saved Random preference', async () => {
   localStorage.removeItem('deardaily.journal-sort')
   vi.mocked(readJournalPage).mockResolvedValue({ rows: [], next: null })
-  render(
+  const view = render(
     <MemoryRouter>
       <CloudDashboard library />
     </MemoryRouter>,
   )
   const trigger = screen.getByRole('button', { name: 'Filters and sorting' })
-  expect(trigger.querySelector('[aria-label="Journal options active"]')).toBeNull()
+  expect(
+    trigger.querySelector('[aria-label="Journal options active"]'),
+  ).toBeNull()
   fireEvent.click(trigger)
   expect(await screen.findByLabelText('Sort by')).toHaveValue('newest')
-})
-
-it('preserves an explicitly saved Random preference in My Journal', async () => {
+  view.unmount()
   localStorage.setItem('deardaily.journal-sort', 'random')
-  vi.mocked(readJournalPage).mockResolvedValue({ rows: [], next: null })
   render(
     <MemoryRouter>
       <CloudDashboard library />
@@ -147,12 +185,33 @@ it('preserves an explicitly saved Random preference in My Journal', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Filters and sorting' }))
   expect(await screen.findByLabelText('Sort by')).toHaveValue('random')
 })
-it('shows no more than three recent Home titles', async () => {
+
+it('shows at most three recent entries', async () => {
   vi.mocked(readRecentHomeEntries).mockResolvedValue([
-    { id: 'one', title: 'One', entry_date: '2026-12-04', updated_at: '2026-12-04' },
-    { id: 'two', title: 'Two', entry_date: '2026-12-03', updated_at: '2026-12-03' },
-    { id: 'three', title: 'Three', entry_date: '2026-12-02', updated_at: '2026-12-02' },
-    { id: 'four', title: 'Four', entry_date: '2026-12-01', updated_at: '2026-12-01' },
+    {
+      id: 'one',
+      title: 'One',
+      entry_date: '2026-12-04',
+      updated_at: '2026-12-04',
+    },
+    {
+      id: 'two',
+      title: 'Two',
+      entry_date: '2026-12-03',
+      updated_at: '2026-12-03',
+    },
+    {
+      id: 'three',
+      title: 'Three',
+      entry_date: '2026-12-02',
+      updated_at: '2026-12-02',
+    },
+    {
+      id: 'four',
+      title: 'Four',
+      entry_date: '2026-12-01',
+      updated_at: '2026-12-01',
+    },
   ])
   render(
     <MemoryRouter>
@@ -164,78 +223,69 @@ it('shows no more than three recent Home titles', async () => {
   expect(screen.queryByRole('link', { name: /Four/ })).not.toBeInTheDocument()
 })
 
-it('drops an old account memory immediately when the active account changes', async () => {
-  vi.mocked(readHomeOnThisDayEntry).mockImplementation((_client, userId) =>
-    Promise.resolve(
-      userId === 'fixture'
-        ? {
-            id: 'private-old-account',
-            title: 'Old account memory',
-            entry_date: '2025-12-01',
-            updated_at: '2025-12-01T12:00:00.000Z',
-          }
-        : null,
-    ),
-  )
-  const view = render(
-    <MemoryRouter>
-      <CloudDashboard />
-    </MemoryRouter>,
-  )
-  expect(await screen.findByRole('link', { name: 'Revisit Old account memory, 2025' })).toBeInTheDocument()
-  authState.userId = 'second-account'
-  view.rerender(
-    <MemoryRouter>
-      <CloudDashboard />
-    </MemoryRouter>,
-  )
-  expect(screen.queryByText('Old account memory')).not.toBeInTheDocument()
-  expect(await screen.findByRole('link', { name: /Write from today's prompt/ })).toBeInTheDocument()
-})
-
-it('clears account memory from Home when signing out', async () => {
-  vi.mocked(readHomeOnThisDayEntry).mockResolvedValue({
-    id: 'private-account-memory',
-    title: 'Private account memory',
-    entry_date: '2025-12-01',
-  })
+it('does not show stale memory when the signed-in account changes or signs out', async () => {
+  const firstClient = authState.client
+  vi.mocked(readHomeMemoryCandidates).mockImplementation(async (client) => [
+    {
+      id: 'memory',
+      title:
+        (client as unknown) === firstClient
+          ? 'Current account memory'
+          : 'Other account memory',
+      entry_date: '2025-12-01',
+    },
+  ])
   const view = render(
     <MemoryRouter>
       <CloudDashboard />
     </MemoryRouter>,
   )
   expect(
-    await screen.findByRole('link', {
-      name: 'Revisit Private account memory, 2025',
-    }),
+    await screen.findByRole('link', { name: /Current account memory/ }),
   ).toBeInTheDocument()
-
+  authState.userId = 'second-account'
+  authState.client = {
+    from: () => ({
+      select: () => ({
+        in: async () => ({ data: [], error: null }),
+      }),
+    }),
+  }
+  view.rerender(
+    <MemoryRouter>
+      <CloudDashboard />
+    </MemoryRouter>,
+  )
+  expect(screen.queryByText('Current account memory')).not.toBeInTheDocument()
+  expect(
+    await screen.findByRole('link', { name: /Other account memory/ }),
+  ).toBeInTheDocument()
   authState.userId = null
   view.rerender(
     <MemoryRouter>
       <CloudDashboard />
     </MemoryRouter>,
   )
-  expect(screen.queryByText('Private account memory')).not.toBeInTheDocument()
-  expect(
-    await screen.findByRole('link', { name: /Write from today's prompt/ }),
-  ).toBeInTheDocument()
+  expect(screen.queryByText(/account memory/)).not.toBeInTheDocument()
 })
 
-it('places Activity on Home and not in My Journal', async () => {
+it('puts Activity on Home only and sends it to the full inbox', async () => {
   const home = render(
     <MemoryRouter>
       <CloudDashboard />
     </MemoryRouter>,
   )
-  expect(await screen.findByRole('button', { name: 'Activity' })).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: 'Activity' })).toHaveAttribute(
+    'href',
+    '/app/notifications',
+  )
   home.unmount()
-
   render(
     <MemoryRouter>
       <CloudDashboard library />
     </MemoryRouter>,
   )
-  expect(screen.queryByRole('button', { name: 'Activity' })).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('link', { name: 'Activity' }),
+  ).not.toBeInTheDocument()
 })
-

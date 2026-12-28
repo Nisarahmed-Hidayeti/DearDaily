@@ -23,7 +23,6 @@ vi.mock('../journal/journalApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../journal/journalApi')>()),
   localDay: () => '2026-12-27',
   readRecentHomeEntries: remote.recent,
-  readHomeOnThisDayEntry: remote.memory,
 }))
 
 function guestEntry(
@@ -61,12 +60,18 @@ it('uses only browser-local saved guest drafts and never fetches or uploads them
   )
 
   expect(
-    screen.getByRole('link', { name: 'Revisit past-memory, 2025' }),
-  ).toHaveAttribute('href', '/app/write/past-memory')
-  expect(screen.getByText('today-entry')).toBeInTheDocument()
+    screen
+      .getAllByRole('link', { name: /past-memory/ })
+      .every((link) => link.getAttribute('href') === '/app/write/past-memory'),
+  ).toBe(true)
+  expect(screen.getAllByText('today-entry')).toHaveLength(2)
   expect(screen.queryByText('unsaved-same-day')).not.toBeInTheDocument()
-  expect(screen.queryByText(/Synthetic private body|synthetic-private-tag/)).not.toBeInTheDocument()
+  expect(
+    screen.queryByText(/Synthetic private body|synthetic-private-tag/),
+  ).not.toBeInTheDocument()
   expect(remote.recent).not.toHaveBeenCalled()
   expect(remote.memory).not.toHaveBeenCalled()
-  expect(screen.queryByRole('button', { name: /Activity/ })).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('link', { name: /Activity/ }),
+  ).not.toBeInTheDocument()
 })

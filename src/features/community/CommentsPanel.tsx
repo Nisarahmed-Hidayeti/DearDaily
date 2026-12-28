@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MoreHorizontal } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Modal } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import { RequirePrivateAssurance } from '../auth/AuthPages'
@@ -24,6 +24,7 @@ import type {
   StoryComment,
 } from './commentsApi'
 import './comments.css'
+import { loadActivityTarget, type ActivityTarget } from './notificationApi'
 
 type Props = { storyId: string }
 type ReplyPage = {
@@ -64,6 +65,8 @@ export default function CommentsPanel({ storyId }: Props) {
 
 function CommentsPanelView({ storyId }: Props) {
   const { client, session } = useAuth()
+  const [searchParams] = useSearchParams()
+  const requestedComment = searchParams.get('comment')
   const permanent = Boolean(session && !session.user.is_anonymous)
   const [rollout, setRollout] = useState(false)
   const [available, setAvailable] = useState(false)
@@ -94,6 +97,63 @@ function CommentsPanelView({ storyId }: Props) {
   const viewGeneration = useRef(0)
   const modeRef = useRef<CommentMode>('off')
   const permanentId = permanent ? session?.user.id : null
+  const [activityTargetState, setActivityTargetState] = useState<{
+    commentId: string
+    target: ActivityTarget | null
+    status: 'loading' | 'missing' | 'error' | 'ready'
+  } | null>(null)
+  const activityTarget =
+    activityTargetState?.commentId === requestedComment
+      ? activityTargetState.target
+      : null
+  const activityTargetStatus = !requestedComment
+    ? 'ready'
+    : !client || !permanent
+      ? 'missing'
+      : activityTargetState?.commentId === requestedComment
+        ? activityTargetState.status
+        : 'loading'
+
+  useEffect(() => {
+    if (!requestedComment || !client || !permanent) return
+    let active = true
+    let scrollTimer: number | null = null
+    void loadActivityTarget(client, requestedComment)
+      .then((target) => {
+        if (!active) return
+        if (!target || target.story_id !== storyId) {
+          setActivityTargetState({
+            commentId: requestedComment,
+            target: null,
+            status: 'missing',
+          })
+          return
+        }
+        setActivityTargetState({
+          commentId: requestedComment,
+          target,
+          status: 'ready',
+        })
+        scrollTimer = window.setTimeout(() => {
+          if (active)
+            document
+              .getElementById('comment-notification-target')
+              ?.scrollIntoView?.({ block: 'center' })
+        }, 0)
+      })
+      .catch(() => {
+        if (active)
+          setActivityTargetState({
+            commentId: requestedComment,
+            target: null,
+            status: 'error',
+          })
+      })
+    return () => {
+      active = false
+      if (scrollTimer !== null) window.clearTimeout(scrollTimer)
+    }
+  }, [client, permanent, requestedComment, storyId])
 
   const refresh = useCallback(
     async (append = false, immediatePost?: ConfirmedComment) => {
@@ -493,6 +553,39 @@ function CommentsPanelView({ storyId }: Props) {
               </select>
             </label>
           </div>
+          {requestedComment && activityTargetStatus === 'loading' && (
+            <p role="status">Opening the selected comment…</p>
+          )}
+          {requestedComment && activityTargetStatus === 'error' && (
+            <p role="status">
+              That comment could not be confirmed. Refresh the story to retry.
+            </p>
+          )}
+          {requestedComment && activityTargetStatus === 'missing' && (
+            <p role="status">That comment is no longer available.</p>
+          )}
+          {activityTarget && activityTarget.story_id === storyId && (
+            <article
+              id="comment-notification-target"
+              className="comment-notification-target"
+              aria-label={`Comment on ${activityTarget.story_title}`}
+            >
+              <span className="comment-notification-target-story">
+                From {activityTarget.story_title}
+              </span>
+              <p>“{activityTarget.body}”</p>
+              <span className="comment-notification-target-meta">
+                {activityTarget.author.kind === 'named'
+                  ? activityTarget.author.display_name
+                  : 'Anonymous'}
+                {' · '}
+                {new Intl.DateTimeFormat(undefined, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                }).format(new Date(activityTarget.created_at))}
+              </span>
+            </article>
+          )}
           {mode !== 'off' && mode !== 'paused' && permanent && writeAllowed && (
             <form className="comments-composer" onSubmit={(event) => void sendComment(event)}>
               {replyTo && (

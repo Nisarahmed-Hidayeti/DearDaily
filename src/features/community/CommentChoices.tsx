@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Bell, ChevronDown, MessageCircle } from 'lucide-react'
+import { ChevronDown, MessageCircle } from 'lucide-react'
 import type { CommentMode } from './commentsApi'
 import './comment-choices.css'
 
@@ -16,16 +16,12 @@ export function isCommentMode(value: unknown): value is CommentMode {
 
 export function CommentChoices({
   mode,
-  notifications,
   disabled,
   onMode,
-  onNotifications,
 }: {
   mode: CommentMode
-  notifications: boolean
   disabled: boolean
   onMode: (mode: CommentMode) => void
-  onNotifications: (enabled: boolean) => void
 }) {
   const helpId = useId()
   return (
@@ -62,18 +58,6 @@ export function CommentChoices({
           'Existing comments stay visible. New replies are paused.'}
         {mode === 'off' && 'Hides the conversation and stops new comments.'}
       </p>
-      <label className="comment-alerts">
-        <Bell size={16} aria-hidden="true" />
-        In-app notifications
-        <input
-          className="share-switch"
-          type="checkbox"
-          aria-label="Send me in-app notifications about new comments"
-          checked={notifications}
-          disabled={disabled}
-          onChange={(e) => onNotifications(e.currentTarget.checked)}
-        />
-      </label>
     </div>
   )
 }

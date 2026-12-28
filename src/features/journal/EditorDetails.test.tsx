@@ -161,7 +161,10 @@ it('opens private entry details before sharing controls', async () => {
   await waitFor(() =>
     expect(screen.getByLabelText('Entry title')).not.toBeDisabled(),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Details & share' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Page details' }),
+  )
   expect(screen.getByRole('button', { name: 'Page details' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -178,8 +181,8 @@ it('opens the existing publish consent flow from a quick action without publishi
     await within(confirmation).findByLabelText('Who can comment'),
   ).toHaveValue('both')
   expect(
-    within(confirmation).getByLabelText(/Send me in-app notifications/),
-  ).not.toBeChecked()
+    within(confirmation).queryByLabelText(/Send me in-app notifications/),
+  ).not.toBeInTheDocument()
   expect(publishStory).not.toHaveBeenCalled()
   expect(
     within(confirmation).getByRole('button', {
@@ -237,7 +240,7 @@ it('reviews editable public choices once without changing private metadata or hi
       auth.client,
       fixture.id,
       'both',
-      false,
+      true,
       false,
     ),
   )
@@ -313,7 +316,9 @@ it('opens a compact mobile sheet, respects available keyboard space and returns 
       { name: 'Journal body' },
       { timeout: 4000 },
     )
-    await userEvent.click(screen.getByRole('button', { name: /Details & share/ }))
+    await userEvent.click(
+      screen.getByRole('button', { name: /Details & share/ }),
+    )
     const dialog = screen.getByRole('dialog', { name: 'Details & share' })
     expect(dialog).toHaveClass('editor-details-sheet')
     expect(dialog.style.getPropertyValue('--available-height')).toBe('420px')
@@ -491,7 +496,7 @@ it('requires confirmation to reopen a closed story and saves without republishin
       auth.client,
       fixture.id,
       'named',
-      false,
+      true,
       true,
     ),
   )
@@ -507,7 +512,9 @@ it.each(['off', 'paused', 'named', 'both'] as const)(
     })
     await openSharing(true)
     expect(await screen.findByLabelText('Who can comment')).toHaveValue(mode)
-    expect(screen.getByLabelText(/Send me in-app notifications/)).toBeChecked()
+    expect(
+      screen.queryByLabelText(/Send me in-app notifications/),
+    ).not.toBeInTheDocument()
     await finishPublishing(true)
     expect(saveStoryCommentSettings).not.toHaveBeenCalled()
   },
@@ -567,7 +574,7 @@ it('can close an active discussion without publishing private edits', async () =
     auth.client,
     fixture.id,
     'off',
-    false,
+    true,
     false,
   )
   expect(screen.getByLabelText('Who can comment')).toHaveValue('off')
@@ -587,7 +594,6 @@ it('reconciles a lost response against the new story without resending the prefe
     await screen.findByLabelText('Who can comment'),
     'named',
   )
-  await userEvent.click(screen.getByLabelText(/Send me in-app notifications/))
   await userEvent.click(screen.getByRole('button', { name: 'Publish now' }))
   expect(await screen.findByText('Returned to My Journal')).toBeVisible()
   expect(saveStoryCommentSettings).toHaveBeenCalledWith(

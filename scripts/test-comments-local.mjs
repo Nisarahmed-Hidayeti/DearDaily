@@ -216,7 +216,7 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
       return { context, page, pageErrors }
     }
 
-    async function saveWriterMode(session, value, notifications) {
+    async function saveWriterMode(session, value) {
       const page = session.page
       const settings = page.locator('.comments-owner-settings details')
       if (!(await settings.evaluate((details) => details.open))) {
@@ -225,11 +225,6 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
       const select = page.getByLabel('Who can comment')
       await select.waitFor()
       await select.selectOption(value)
-      const notificationChoice = page.getByLabel('Send me in-app notifications about new comments')
-      if (await notificationChoice.isChecked() !== notifications) {
-        if (notifications) await notificationChoice.check()
-        else await notificationChoice.uncheck()
-      }
       await page.getByRole('button', { name: 'Save choices' }).click()
       if (value !== 'off' && session.savedMode === 'off') {
         const dialog = page.getByRole('dialog', { name: 'Reopen this conversation?' })
@@ -241,18 +236,18 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
       await page.getByText('Comments on this story', { exact: true }).click()
       await page.getByLabel('Who can comment').waitFor()
       check(await page.getByLabel('Who can comment').inputValue() === value, `writer's ${value} setting persists through reload`)
-      check(await page.getByLabel('Send me in-app notifications about new comments').isChecked() === notifications, `writer notification setting ${notifications ? 'on' : 'off'} persists through reload`)
+      check(await page.getByLabel('Send me in-app notifications about new comments').count() === 0, 'comment notifications have no per-story opt-out control')
     }
 
     const writer = await signIn(owner, 'Synthetic writer')
     writer.savedMode = 'off'
     await pageWait(writer.page, 'Comments on this story')
-    await saveWriterMode(writer, 'both', true)
+    await saveWriterMode(writer, 'both')
     check(await writer.page.getByLabel('Write a comment').isVisible(), 'writer can reopen comments for named and anonymous replies')
-    await saveWriterMode(writer, 'paused', true)
+    await saveWriterMode(writer, 'paused')
     check(await writer.page.getByText('This conversation is read only.', { exact: true }).isVisible(), 'paused story is visibly read only')
     check(await writer.page.getByLabel('Write a comment').count() === 0, 'paused story hides the composer')
-    await saveWriterMode(writer, 'named', true)
+    await saveWriterMode(writer, 'named')
 
     const commenter = await signIn(reader, 'Synthetic reader')
     const profileRequirement = commenter.page.getByText(/^This story accepts comments from a visible public profile\./)
@@ -262,7 +257,7 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
     await namedOnlyComposer.fill('Synthetic named-only draft without a profile')
     check(await commenter.page.getByRole('button', { name: 'Post', exact: true }).isDisabled(), 'account without a public profile cannot post to a named-only story')
     check(await commenter.page.getByRole('link', { name: 'Set up a public profile', exact: true }).isVisible(), 'named-only story offers a voluntary public-profile setup link')
-    await saveWriterMode(writer, 'both', true)
+    await saveWriterMode(writer, 'both')
     await commenter.page.reload()
     const composer = commenter.page.getByLabel('Write a comment')
     await composer.waitFor()
@@ -322,23 +317,41 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
       'account controls no longer duplicate the Home Activity entry point',
     )
 
+    const activityApi = await rpc(owner.client, 'dd_my_comment_notification_page')
+    const activityUnread = await rpc(owner.client, 'dd_comment_notifications_unread_count')
+    const activityItems = Array.isArray(activityApi.items) ? activityApi.items : []
+    console.log(
+      `Synthetic Activity API: items=${activityItems.length}, unread_count=${activityUnread}, unread_items=${activityItems.filter((item) => !item.read_at).length}`,
+    )
+    check(
+      activityUnread > 0 && activityItems.some((item) => !item.read_at),
+      'synthetic comments create unread Activity items for the story owner',
+    )
+
     await writer.page.goto(origin)
-    const activity = writer.page.getByRole('button', { name: /^Activity/ })
+    const activity = writer.page.getByRole('link', { name: /^Activity/ })
     await activity.waitFor()
     await activity.click()
-    const openNotice = writer.page.getByRole('button', { name: 'Open story' }).first()
-    await openNotice.waitFor()
-    await writer.page.getByRole('button', { name: 'Mark read' }).first().click()
-    await writer.page.getByText('Marked as read.', { exact: true }).waitFor()
-    await writer.page.goto(`${origin}/account/privacy`)
-    await writer.page.goto(origin)
-    const reopenedActivity = writer.page.getByRole('button', { name: /^Activity/ })
-    await reopenedActivity.waitFor()
-    await reopenedActivity.click()
-    const destination = writer.page.getByRole('button', { name: 'Open story' }).first()
+    await writer.page.getByRole('heading', { name: 'Activity', exact: true }).waitFor()
+    const activityUi = await writer.page.locator('.activity-page').evaluate((root) => ({
+      cards: root.querySelectorAll('.activity-card').length,
+      unreadDots: root.querySelectorAll('.activity-unread-dot').length,
+      empty: root.querySelector('.activity-empty') !== null,
+      status: root.querySelector('[role="status"]')?.textContent?.trim() ?? null,
+      alert: root.querySelector('[role="alert"]')?.textContent?.trim() ?? null,
+    }))
+    console.log(`Synthetic Activity UI: ${JSON.stringify(activityUi)}`)
+    const markRead = writer.page
+      .locator('.activity-card')
+      .first()
+      .getByRole('button', { name: 'Mark read' })
+    await markRead.waitFor()
+    await markRead.click()
+    await markRead.waitFor({ state: 'detached' })
+    const destination = writer.page.getByRole('button', { name: 'Open conversation' }).first()
     await destination.waitFor()
     await destination.click()
-    await writer.page.waitForURL((url) => url.pathname === storyPath)
+    await writer.page.waitForURL((url) => url.pathname === storyPath && url.searchParams.has('comment'))
     check(true, 'writer opens Activity from Home, marks a private notification read, and reopens its story')
 
     await namedCommenter.page.reload()
@@ -377,11 +390,10 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
 
     await writer.page.goto(`${origin}/account/privacy`)
     await writer.page.getByRole('heading', { name: 'Comments and public identity' }).waitFor()
-    const mute = writer.page.getByRole('button', { name: 'Mute notifications' }).first()
-    await mute.waitFor()
-    await mute.click()
-    await writer.page.getByText('Story notifications muted.', { exact: true }).waitFor()
-    check(true, 'writer can mute future story notifications through account privacy controls')
+    check(
+      await writer.page.getByRole('button', { name: 'Mute notifications' }).count() === 0,
+      'account privacy no longer offers a comment notification opt-out',
+    )
 
     for (const session of [writer, commenter, namedCommenter, reporter]) {
       check(session.pageErrors.length === 0, 'account-backed comments UI emitted no browser exceptions')

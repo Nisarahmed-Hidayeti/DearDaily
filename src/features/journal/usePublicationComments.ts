@@ -10,7 +10,7 @@ import {
   type OwnerCommentSettings,
 } from '../community/commentsApi'
 
-type Choices = { mode: CommentMode; notifications: boolean }
+type Choices = { mode: CommentMode }
 type Preferences = {
   key: string
   saved: Choices
@@ -18,13 +18,13 @@ type Preferences = {
   confirmed: boolean
 }
 
-const closed: Choices = { mode: 'off', notifications: false }
+const closed: Choices = { mode: 'off' }
 
 function matches(settings: OwnerCommentSettings, choices: Choices) {
   return (
     settings.is_owner === true &&
     settings.mode === choices.mode &&
-    settings.notifications_enabled === choices.notifications
+    settings.notifications_enabled === true
   )
 }
 
@@ -57,7 +57,7 @@ export function usePublicationComments(
         return {
           key,
           saved: closed,
-          selected: { mode: 'both' as const, notifications: false },
+          selected: { mode: 'both' as const },
           confirmed: false,
         }
       }
@@ -68,10 +68,7 @@ export function usePublicationComments(
         typeof settings.notifications_enabled !== 'boolean'
       )
         return
-      const saved = {
-        mode: settings.mode,
-        notifications: settings.notifications_enabled,
-      }
+      const saved = { mode: settings.mode }
       return { key, selected: saved, saved, confirmed: false }
     }
     void read()
@@ -99,10 +96,7 @@ export function usePublicationComments(
     loadedPublished,
   ])
 
-  const changed =
-    !!current &&
-    (current.saved.mode !== current.selected.mode ||
-      current.saved.notifications !== current.selected.notifications)
+  const changed = !!current && current.saved.mode !== current.selected.mode
   const reopening =
     !!current &&
     published &&
@@ -133,7 +127,7 @@ export function usePublicationComments(
         client,
         storyId,
         selected.mode,
-        selected.notifications,
+        true,
         reopening && current.confirmed,
       )
       verified = matches(result, selected)

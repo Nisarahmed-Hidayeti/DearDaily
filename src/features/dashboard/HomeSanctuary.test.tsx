@@ -1,112 +1,210 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { findOnThisDay, HomeSanctuary } from './HomeSanctuary'
+import type { HomeMemory } from './homeMemories'
 
 afterEach(() => {
   vi.useRealTimers()
+  localStorage.clear()
 })
 
-it('finds the most recent previous-year entry for the local calendar date', () => {
+function memory(id: string, entry_date: string, title = id): HomeMemory {
+  return { id, title, entry_date, updated_at: `${entry_date}T12:00:00.000Z` }
+}
+
+it('finds the newest previous-year entry for the local calendar date', () => {
   expect(
     findOnThisDay(
       [
-        {
-          id: 'older',
-          title: 'Older memory',
-          entry_date: '2022-12-27',
-          updated_at: '2022-12-27T12:00:00.000Z',
-        },
-        {
-          id: 'newer',
-          title: 'Newer memory',
-          entry_date: '2025-12-27',
-          updated_at: '2025-12-27T12:00:00.000Z',
-        },
-        {
-          id: 'today',
-          title: 'Today',
-          entry_date: '2026-12-27',
-        },
-        {
-          id: 'other-day',
-          title: 'Different day',
-          entry_date: '2025-12-26',
-        },
+        memory('older', '2022-12-27'),
+        memory('newer', '2025-12-27'),
+        memory('today', '2026-12-27'),
+        memory('other-day', '2025-12-26'),
       ],
       '2026-12-27',
     )?.id,
   ).toBe('newer')
 })
 
-it('handles leap-day memories and returns no match when there is no prior same day', () => {
+it('handles leap day and has a clean no-match state', () => {
+  expect(findOnThisDay([memory('leap', '2024-02-29')], '2028-02-29')?.id).toBe(
+    'leap',
+  )
   expect(
-    findOnThisDay(
-      [
-        { id: 'leap', title: 'Leap day', entry_date: '2024-02-29' },
-        { id: 'nearby', title: 'Nearby day', entry_date: '2023-02-28' },
-      ],
-      '2028-02-29',
-    )?.id,
-  ).toBe('leap')
+    findOnThisDay([memory('nearby', '2023-02-28')], '2028-02-29'),
+  ).toBeNull()
   expect(findOnThisDay([], '2026-12-27')).toBeNull()
 })
 
-it('shows one memory card without private body text or a duplicate write hero', () => {
+it('shows a memory carousel without exposing private body, mood, or tags', async () => {
   render(
     <MemoryRouter>
       <HomeSanctuary
-        onThisDay={{
-          id: 'memory-1',
-          title: 'A private memory',
-          entry_date: '2025-12-27',
-        }}
-        recentEntries={[
-          {
-            id: 'recent-1',
-            title: 'Recent title',
-            entry_date: '2026-12-26',
-          },
-        ]}
+        memories={[memory('memory-1', '2025-12-27', 'Private title')]}
+        recentEntries={[memory('recent-1', '2026-12-26', 'Recent title')]}
         activeDates={['2026-12-26']}
       />
     </MemoryRouter>,
   )
-  expect(
-    screen.getByRole('link', { name: 'Revisit A private memory, 2025' }),
-  ).toHaveAttribute('href', '/app/write/memory-1')
-  expect(screen.queryByRole('link', { name: /Continue writing|Write today/ })).not.toBeInTheDocument()
-  expect(screen.queryByText(/private body|secret text/i)).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /Recent title/ })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Open My Journal' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: /Private title/ })).toHaveAttribute(
     'href',
-    '/app/journal',
+    '/app/write/memory-1',
   )
+  expect(screen.getByRole('link', { name: /Recent title/ })).toBeInTheDocument()
+  expect(
+    screen.queryByText(/private body|secret tag|private mood/i),
+  ).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('link', { name: /Continue writing|Write today/ }),
+  ).not.toBeInTheDocument()
 })
 
-it('uses the prompt in the same card when no past memory exists', () => {
+it('keeps primary memories distinct from recent pages when enough alternatives exist', () => {
+  const entries = Array.from({ length: 10 }, (_, index) =>
+    memory(`entry-${index}`, `2026-12-${String(27 - index).padStart(2, '0')}`),
+  )
+  const { container } = render(
+    <MemoryRouter>
+      <HomeSanctuary memories={entries} recentEntries={entries.slice(0, 3)} />
+    </MemoryRouter>,
+  )
+  const idFromLink = (link: Element) => link.getAttribute('href')?.split('/').at(-1)
+  const memoryIds = Array.from(container.querySelectorAll('.home-memory-title')).map(idFromLink)
+  const recentIds = Array.from(container.querySelectorAll('.home-recent-card')).map(idFromLink)
+  expect(memoryIds.some((id) => recentIds.includes(id))).toBe(false)
+})
+
+it('supports horizontal memory selection with the controls and scroll snapping', async () => {
+  render(
+    <MemoryRouter>
+      <HomeSanctuary
+        memories={[
+          memory('first', '2026-12-24', 'First memory'),
+          memory('second', '2026-12-20', 'Second memory'),
+        ]}
+      />
+    </MemoryRouter>,
+  )
+  const track = screen.getByLabelText('Your memories')
+  expect(track).toHaveClass('home-memory-track')
+  expect(track.querySelectorAll('[data-memory-index]')).toHaveLength(2)
+  const cards = track.querySelectorAll<HTMLElement>('[data-memory-index]')
+  vi.spyOn(cards[0], 'getBoundingClientRect').mockReturnValue({
+    left: -260,
+  } as DOMRect)
+  vi.spyOn(cards[1], 'getBoundingClientRect').mockReturnValue({
+    left: 0,
+  } as DOMRect)
+  vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({
+    left: 0,
+  } as DOMRect)
+  fireEvent.scroll(track)
+  expect(await screen.findByText('2 / 2')).toBeInTheDocument()
+  expect(
+    await screen.findByRole('link', { name: /Second memory/ }),
+  ).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Previous memory' }))
+  expect(screen.getByRole('link', { name: /First memory/ })).toBeInTheDocument()
+})
+
+it('opens the prompt in Write with the selected prompt text when there is no memory', () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 27, 12))
   render(
     <MemoryRouter>
-      <HomeSanctuary onThisDay={null} />
+      <HomeSanctuary memories={[]} />
     </MemoryRouter>,
   )
-  const promptLink = screen.getByRole('link', { name: /Write from today's prompt/ })
-  const target = new URL(promptLink.getAttribute('href')!, 'https://deardaily.test')
+  const promptLink = screen.getByRole('link', { name: /Write this reflection/ })
+  const target = new URL(
+    promptLink.getAttribute('href')!,
+    'https://deardaily.test',
+  )
   expect(target.pathname).toBe('/app/write')
-  expect(target.searchParams.get('prompt')).toBe('What can you let be unfinished for now?')
-  expect(screen.getByText('What can you let be unfinished for now?')).toBeInTheDocument()
+  expect(target.searchParams.get('prompt')).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+    target.searchParams.get('prompt')!,
+  )
 })
-it('keeps the My Journal route available with no recent entries', () => {
+
+it('shows no more than three recent entries and keeps the full journal route', () => {
   render(
     <MemoryRouter>
-      <HomeSanctuary recentEntries={[]} />
+      <HomeSanctuary
+        recentEntries={[
+          memory('one', '2026-12-26', 'One'),
+          memory('two', '2026-12-25', 'Two'),
+          memory('three', '2026-12-24', 'Three'),
+          memory('four', '2026-12-23', 'Four'),
+        ]}
+      />
     </MemoryRouter>,
   )
-  expect(screen.getByRole('link', { name: 'Open My Journal' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: /One/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Three/ })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Four/ })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /My Journal/ })).toHaveAttribute(
     'href',
     '/app/journal',
   )
 })
 
+it('lets the user preview and apply suggested artwork without adding public text', async () => {
+  const undoArtwork = vi.fn().mockResolvedValue(true)
+  const useArtwork = vi.fn().mockResolvedValue(undoArtwork)
+  render(
+    <MemoryRouter>
+      <HomeSanctuary
+        memories={[memory('no-cover', '2026-12-20', 'Istanbul')]}
+        onUseArtwork={useArtwork}
+      />
+    </MemoryRouter>,
+  )
+  await userEvent.click(
+    screen.getByRole('button', {
+      name: /Preview suggested artwork for Istanbul/,
+    }),
+  )
+  expect(screen.getByRole('dialog', { name: 'Istanbul' })).toBeInTheDocument()
+  expect(
+    screen.getByText('Only your private entry will change.'),
+  ).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Use as cover' }))
+  await waitFor(() =>
+    expect(useArtwork).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'no-cover' }),
+      expect.any(String),
+    ),
+  )
+  expect(await screen.findByRole('status')).toHaveTextContent('Cover added')
+  expect(
+    screen.queryByRole('button', {
+      name: /Preview suggested artwork for Istanbul/,
+    }),
+  ).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  await waitFor(() => expect(undoArtwork).toHaveBeenCalledOnce())
+  expect(
+    screen.getByRole('button', {
+      name: /Preview suggested artwork for Istanbul/,
+    }),
+  ).toBeInTheDocument()
+})
+
+it('hides a memory from Home and supports undo', async () => {
+  render(
+    <MemoryRouter>
+      <HomeSanctuary memories={[memory('hide-me', '2026-12-20', 'Hide me')]} />
+    </MemoryRouter>,
+  )
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Hide Hide me from Home' }),
+  )
+  expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(
+    await screen.findByRole('link', { name: /Hide me/ }),
+  ).toBeInTheDocument()
+})
