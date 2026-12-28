@@ -100,7 +100,7 @@ function ActivityHeart({
     }
   }, [client, permanent, refresh])
 
-  if (!commentsFeatureEnabled || !permanent || !client) return null
+  if (!permanent || !client) return null
   const hasUnread = unread !== null && unread > 0
   return (
     <>
