@@ -75,3 +75,13 @@ it('uses only browser-local saved guest drafts and never fetches or uploads them
     screen.queryByRole('link', { name: /Activity/ }),
   ).not.toBeInTheDocument()
 })
+
+it('opens only the selected writing day in the guest journal', () => {
+  render(
+    <MemoryRouter initialEntries={['/app/journal?date=2026-12-26']}>
+      <Dashboard library />
+    </MemoryRouter>,
+  )
+  expect(screen.getByText('today-entry')).toBeInTheDocument()
+  expect(screen.queryByText('past-memory')).not.toBeInTheDocument()
+})

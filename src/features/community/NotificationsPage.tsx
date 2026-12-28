@@ -27,7 +27,11 @@ function authorLabel(author: ActivityNotice['author']) {
   return author.kind === 'named' ? author.display_name : 'Anonymous'
 }
 
-export default function NotificationsPage() {
+export default function NotificationsPage({
+  embedded = false,
+}: {
+  embedded?: boolean
+}) {
   const { client, session } = useAuth()
   const permanent = Boolean(session && !session.user.is_anonymous)
   const accountKey = permanent ? session!.user.id : 'guest'
@@ -40,12 +44,20 @@ export default function NotificationsPage() {
       </main>
     )
   }
-  return <NotificationsForAccount key={accountKey} client={client} />
+  return (
+    <NotificationsForAccount
+      key={accountKey}
+      client={client}
+      embedded={embedded}
+    />
+  )
 }
 
 function NotificationsForAccount({
   client,
+  embedded,
 }: {
+  embedded: boolean
   client: NonNullable<ReturnType<typeof useAuth>['client']>
 }) {
   const navigate = useNavigate()
@@ -164,14 +176,23 @@ function NotificationsForAccount({
     }
   }
 
+  const Container = embedded ? 'section' : 'main'
   return (
-    <main className="page activity-page">
+    <Container className="page activity-page">
       <div className="activity-page-top">
-        <Link to="/" aria-label="Back to Home">
-          <ArrowLeft size={18} aria-hidden="true" /> Home
-        </Link>
+        {embedded ? (
+          <Link to="/app/notifications">
+            Open full page <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        ) : (
+          <Link to="/" aria-label="Back to Home">
+            <ArrowLeft size={18} aria-hidden="true" /> Home
+          </Link>
+        )}
       </div>
-      <PageHeading eyebrow="Your published stories" title="Activity" />
+      {!embedded && (
+        <PageHeading eyebrow="Your published stories" title="Activity" />
+      )}
       {unread !== null && unread > 0 && (
         <p className="activity-unread-summary">
           <Heart size={15} aria-hidden="true" /> {unread} unread
@@ -267,6 +288,6 @@ function NotificationsForAccount({
           {loadingMore ? 'Loading…' : 'Load more'}
         </button>
       )}
-    </main>
+    </Container>
   )
 }

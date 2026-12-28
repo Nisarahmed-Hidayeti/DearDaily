@@ -14,6 +14,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -88,15 +89,27 @@ export default function CloudDashboard({
   const [nextCursor, setNextCursor] = useState<JournalCursor | null>(null)
   const page = cursors.length - 1
   const after = cursors[page] ?? null
+  const [weekOffset, setWeekOffset] = useState(0)
+  const windowOffset = Math.ceil(weekOffset / 12)
+  const activityWindow = useMemo(() => {
+    const activityEnd = new Date()
+    activityEnd.setDate(activityEnd.getDate() + windowOffset * 84)
+    return journalStats([], activityEnd).activity
+  }, [windowOffset])
+  const startDay = activityWindow[0].date
+  const endDay = activityWindow.at(-1)!.date
   const [overviewState, setOverviewState] = useState<{
     userId: string
+    endDay: string
     value: Awaited<ReturnType<typeof readJournalOverview>>
   } | null>(null)
   const overview =
-    overviewState && overviewState.userId === userId
+    overviewState &&
+    overviewState.userId === userId &&
+    overviewState.endDay === endDay
       ? overviewState.value
       : null
-  const [activityWindow] = useState(() => journalStats([]).activity)
+  const [calendarError, setCalendarError] = useState(false)
   const scrollRestored = useRef(false)
   useLayoutEffect(() => {
     const locationState = window.history.state?.usr as
@@ -189,61 +202,69 @@ export default function CloudDashboard({
   useEffect(() => {
     if (library || !client || !userId) return
     let active = true
-    const load = () =>
-      void readJournalOverview(
-        client,
-        activityWindow[0].date,
-        activityWindow.at(-1)!.date,
-      )
-        .then((result) => {
-          if (active) setOverviewState({ userId, value: result })
-        })
-        .catch(() => {
-          if (active) setOverviewState(null)
-        })
-    load()
+    let sequence = 0
+    const load = async () => {
+      const request = ++sequence
+      try {
+        const value = await readJournalOverview(client, startDay, endDay)
+        if (active && request === sequence) {
+          setOverviewState({ userId, value, endDay })
+          setCalendarError(false)
+        }
+      } catch {
+        if (active && request === sequence) setCalendarError(true)
+      }
+    }
+    void load()
     window.addEventListener('focus', load)
     return () => {
       active = false
       window.removeEventListener('focus', load)
     }
-  }, [client, userId, library, refresh, activityWindow])
+  }, [client, userId, library, refresh, startDay, endDay])
   useEffect(() => {
     if (!client || !userId || library) return
     let active = true
     let sequence = 0
     const load = () => {
       const request = ++sequence
-      void Promise.all([
-        readRecentHomeEntries(client, userId),
-        readHomeMemoryCandidates(client, localDay(), shuffleSeed),
-        readHomePublishedStories(client, userId),
-      ])
-        .then(([recent, memories, published]) => {
-          if (!active || request !== sequence) return
-          const map = (row: (typeof recent)[number]): HomeMemory => ({
-            id: row.id,
-            title: row.title,
-            entry_date: row.entry_date,
-            updated_at: row.updated_at,
-            cover: row.cover,
-            cover_preset: row.cover_preset,
-            page_icon: row.icon,
-          })
-          setHomeData({
-            userId,
-            recent: recent.map(map),
-            memories: memories.map(map),
-            published: published.map((row) => ({
+      const update = (data: Partial<NonNullable<typeof homeData>>) => {
+        if (!active || request !== sequence) return
+        setHomeData((previous) => ({
+          ...(previous?.userId === userId
+            ? previous
+            : { userId, recent: [], memories: [], published: [] }),
+          ...data,
+        }))
+      }
+      const map = (
+        row: Awaited<ReturnType<typeof readRecentHomeEntries>>[number],
+      ): HomeMemory => ({
+        id: row.id,
+        title: row.title,
+        entry_date: row.entry_date,
+        updated_at: row.updated_at,
+        cover: row.cover,
+        cover_preset: row.cover_preset,
+        page_icon: row.icon,
+      })
+      // A slow or unavailable section must not block the other Home reads.
+      void readRecentHomeEntries(client, userId)
+        .then((rows) => update({ recent: rows.map(map) }))
+        .catch(() => update({ recent: [] }))
+      void readHomeMemoryCandidates(client, localDay(), shuffleSeed)
+        .then((rows) => update({ memories: rows.map(map) }))
+        .catch(() => update({ memories: [] }))
+      void readHomePublishedStories(client, userId)
+        .then((rows) =>
+          update({
+            published: rows.map((row) => ({
               ...map(row),
               published_at: row.published_at,
             })),
-          })
-        })
-        .catch(() => {
-          if (!active || request !== sequence) return
-          setHomeData({ userId, recent: [], memories: [], published: [] })
-        })
+          }),
+        )
+        .catch(() => update({ published: [] }))
     }
     load()
     window.addEventListener('focus', load)
@@ -367,7 +388,22 @@ export default function CloudDashboard({
               publishedStories={publishedStories}
               workspaceKey={userId ?? 'guest'}
               onUseArtwork={useSuggestedArtwork}
-              activeDates={overview ? Object.keys(overview.activity) : []}
+              activeDates={
+                overview
+                  ? Object.keys(overview.activity).filter(
+                      (key) => overview.activity[key] > 0,
+                    )
+                  : []
+              }
+              onWeekChange={setWeekOffset}
+              calendarState={
+                calendarError ? 'error' : overview ? 'ready' : 'loading'
+              }
+              onSaveThought={async (id, draft) => {
+                if (!client || !userId) throw new Error('Sign in required')
+                await saveEntry(client, userId, id, draft, null)
+                setRefresh((n) => n + 1)
+              }}
               activity={<CommentsNotifications />}
             />
           )}

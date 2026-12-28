@@ -1,12 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
+import Dashboard from './Dashboard'
 import CloudDashboard from './CloudDashboard'
 import {
   readHomeMemoryCandidates,
   readHomePublishedStories,
   readJournalOverview,
   readJournalPage,
+  localDay,
   readRecentHomeEntries,
 } from '../journal/journalApi'
 
@@ -21,6 +23,10 @@ const authState = vi.hoisted(() => ({
   },
 }))
 
+vi.mock('../offline/OfflineProvider', () => ({ useOffline: () => null }))
+vi.mock('../auth/AuthPages', () => ({
+  RequireAccount: ({ children }: { children: React.ReactNode }) => children,
+}))
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({
     client: authState.client,
@@ -34,6 +40,7 @@ vi.mock('../community/CommentsNotifications', () => ({
 }))
 vi.mock('../journal/journalApi', async (original) => ({
   ...(await original<typeof import('../journal/journalApi')>()),
+  journalEnabled: true,
   readJournalPage: vi.fn(),
   readJournalOverview: vi.fn(),
   readRecentHomeEntries: vi.fn(),
@@ -288,4 +295,30 @@ it('puts Activity on Home only and sends it to the full inbox', async () => {
   expect(
     screen.queryByRole('link', { name: 'Activity' }),
   ).not.toBeInTheDocument()
+})
+
+it('opens the selected day on a client-side switch from Home to the signed-in journal', async () => {
+  const today = localDay()
+  vi.mocked(readJournalOverview).mockResolvedValue({
+    total: 1,
+    words: 2,
+    activity: { [today]: 1 },
+  })
+  vi.mocked(readJournalPage).mockResolvedValue({ rows: [], next: null })
+  render(
+    <MemoryRouter>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/app/journal" element={<Dashboard library />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  fireEvent.click(
+    await screen.findByRole('link', { name: /open saved entries, today/ }),
+  )
+  await screen.findByText('No matching pages.')
+  expect(readJournalPage).toHaveBeenCalledWith(
+    authState.client,
+    expect.objectContaining({ date: today, order: 'newest' }),
+  )
 })
