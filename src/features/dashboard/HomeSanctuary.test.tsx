@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { findOnThisDay, HomeSanctuary } from './HomeSanctuary'
+import { homeCoverIds, sampleWritingIdeas, writingIdeas } from './HomeWriting'
+import { photographicCovers } from '../rich-editor/covers'
 import type { HomeMemory } from './homeMemories'
 
 afterEach(() => {
@@ -223,7 +225,11 @@ it('shows no more than three recent entries and keeps the full journal route', (
     </MemoryRouter>,
   )
   expect(screen.getByRole('link', { name: /One/ })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /Three/ })).toBeInTheDocument()
+  expect(
+    screen
+      .getByRole('region', { name: /Recent pages/ })
+      .querySelector('a[href="/app/write/three"]'),
+  ).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /Four/ })).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: /My Journal/ })).toHaveAttribute(
     'href',
@@ -335,6 +341,29 @@ it('offers new illustrated ideas without creating pages and keeps the question i
   expect(
     new URL(href!, 'https://deardaily.test').searchParams.get('prompt'),
   ).toBe(screen.getByRole('heading', { level: 1 }).textContent)
+})
+
+it('has 25 unique writing ideas and samples three different ideas, covers, and colors', () => {
+  expect(writingIdeas).toHaveLength(25)
+  expect(new Set(writingIdeas.map(([name]) => name)).size).toBe(25)
+  const sampled = sampleWritingIdeas(() => 0.37)
+  expect(sampled).toHaveLength(3)
+  expect(new Set(sampled.map(({ name }) => name)).size).toBe(3)
+  expect(new Set(sampled.map(({ cover }) => cover)).size).toBe(3)
+  expect(new Set(sampled.map(({ color }) => color)).size).toBe(3)
+  for (const { cover, thumbnail } of sampled) {
+    expect(
+      photographicCovers.some(
+        (item) => item.id === cover && item.thumbnail === thumbnail,
+      ),
+    ).toBe(true)
+  }
+})
+
+it('keeps every featured Home cover available in the Write cover picker', () => {
+  const pickerIds = new Set(photographicCovers.map(({ id }) => id))
+  for (const cover of homeCoverIds)
+    expect(pickerIds.has(cover), cover).toBe(true)
 })
 
 it('keeps a failed thought editable and retries a private save with the same insert id', async () => {

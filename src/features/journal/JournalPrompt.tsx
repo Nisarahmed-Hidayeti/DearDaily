@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 
@@ -10,28 +10,14 @@ export function JournalPrompt() {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 200)
-  const [open, setOpen] = useState(Boolean(prompt))
-  const dialogRef = useRef<HTMLDialogElement>(null)
-
-  useEffect(() => {
-    if (!prompt || !open) return
-    const dialog = dialogRef.current
-    if (dialog && !dialog.open) dialog.showModal()
-    return () => {
-      if (dialog?.open) dialog.close()
-    }
-  }, [open, prompt])
-
+  const [dismissedPrompt, setDismissedPrompt] = useState('')
+  const open = Boolean(prompt && prompt !== dismissedPrompt)
   if (!prompt || !open) return null
   return (
-    <dialog
-      ref={dialogRef}
+    <aside
       className="journal-reflection-popover"
+      role="region"
       aria-labelledby="journal-reflection-title"
-      onClose={() => setOpen(false)}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) setOpen(false)
-      }}
     >
       <div className="journal-reflection-popover-content">
         <div>
@@ -44,11 +30,11 @@ export function JournalPrompt() {
           type="button"
           className="journal-reflection-close"
           aria-label="Close reflection prompt"
-          onClick={() => setOpen(false)}
+          onClick={() => setDismissedPrompt(prompt)}
         >
           <X size={18} aria-hidden="true" />
         </button>
       </div>
-    </dialog>
+    </aside>
   )
 }
