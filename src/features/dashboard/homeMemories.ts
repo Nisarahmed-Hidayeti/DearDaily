@@ -92,6 +92,17 @@ export function selectHomeMemories(
   return chosen
 }
 
+/** Rotates a selected set so consecutive Home visits do not lead with the same entry. */
+export function rotateHomeMemories(
+  memories: readonly HomeMemory[],
+  previousLeadId: string | null,
+): HomeMemory[] {
+  const previousIndex = memories.findIndex((entry) => entry.id === previousLeadId)
+  if (memories.length < 2 || previousIndex < 0) return [...memories]
+  const nextIndex = (previousIndex + 1) % memories.length
+  return [...memories.slice(nextIndex), ...memories.slice(0, nextIndex)]
+}
+
 export function memoryAgeLabel(entryDate: string, today: string) {
   const days = daysBetween(entryDate, today)
   if (!Number.isFinite(days) || days < 1) return 'A past page'
