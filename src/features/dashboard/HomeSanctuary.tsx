@@ -34,6 +34,24 @@ import {
 } from './HomeWriting'
 import './home.css'
 
+function useMobileActivityLink() {
+  const query = '(max-width: 767px)'
+  const matchesMobile = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia?.(query).matches === true
+  const [mobile, setMobile] = useState(matchesMobile)
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const media = window.matchMedia(query)
+    const update = () => setMobile(media.matches)
+    media.addEventListener?.('change', update)
+    return () => media.removeEventListener?.('change', update)
+  }, [])
+
+  return mobile
+}
+
 function clock() {
   const now = new Date()
   const hour = now.getHours()
@@ -209,6 +227,7 @@ export function HomeSanctuary({
   workspaceKey = 'guest',
 }: HomeSanctuaryProps) {
   const { today, period } = useLocalTime()
+  const showGuestActivity = useMobileActivityLink()
   const PeriodIcon = [Sunrise, Sun, Sunset, Moon][period]
   const [seed] = useState(() => crypto.randomUUID())
   const hiddenKey = `deardaily.home-hidden.v1:${workspaceKey}`
@@ -417,7 +436,7 @@ export function HomeSanctuary({
           </time>
         </div>
         {activity ??
-          (workspaceKey === 'guest' ? (
+          (workspaceKey === 'guest' && showGuestActivity ? (
             <Link
               className="home-activity-trigger home-activity-guest"
               to="/app/notifications"
