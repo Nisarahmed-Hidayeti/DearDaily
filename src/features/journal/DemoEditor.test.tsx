@@ -194,8 +194,10 @@ describe('device-only writing experience', () => {
       </MemoryRouter>,
     )
     expect(
-      await screen.findByRole('complementary', { name: 'Reflection prompt' }),
+      await screen.findByRole('dialog', { name: 'A moment to reflect' }),
     ).toHaveTextContent('What felt quietly good today?')
+    fireEvent.click(screen.getByRole('button', { name: 'Close reflection prompt' }))
+    expect(screen.queryByRole('dialog', { name: 'A moment to reflect' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Journal body')).toHaveValue('')
   })
 
