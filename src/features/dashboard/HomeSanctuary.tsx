@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
+  Heart,
   Sun,
   Sunrise,
   Sunset,
@@ -18,6 +18,7 @@ import { entryTitle, localDay } from '../journal/journalApi'
 import { PageCover } from '../rich-editor/PageCover'
 import type { PhotoCoverId } from '../rich-editor/covers'
 import type { HomeMemory } from './homeMemories'
+import { WritingDays, type WritingCalendarState } from './WritingDays'
 import {
   memoryAgeLabel,
   chooseNextHomeMemory,
@@ -100,7 +101,8 @@ type HomeSanctuaryProps = {
   publishedStories?: HomePublishedStory[]
   activeDates?: string[]
   onSaveThought?: SaveThought
-  calendarState?: 'ready' | 'loading' | 'error'
+  calendarState?: WritingCalendarState
+  streak?: number
   activity?: ReactNode
   onWeekChange?: (offset: number) => void
   onUseArtwork?: (
@@ -108,21 +110,6 @@ type HomeSanctuaryProps = {
     coverId: PhotoCoverId,
   ) => Promise<(() => Promise<boolean>) | null>
   workspaceKey?: string
-}
-
-function weekDates(today: string, offset: number) {
-  const start = parseLocalDate(today)
-  start.setDate(start.getDate() - ((start.getDay() + 6) % 7) + offset * 7)
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(start)
-    date.setDate(start.getDate() + index)
-    const key = [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, '0'),
-      String(date.getDate()).padStart(2, '0'),
-    ].join('-')
-    return { date, key }
-  })
 }
 
 function hasCover(entry: HomeMemory) {
@@ -215,6 +202,7 @@ export function HomeSanctuary({
   activeDates = [],
   onSaveThought,
   calendarState = 'ready',
+  streak = 0,
   activity,
   onWeekChange,
   onUseArtwork,
@@ -274,11 +262,10 @@ export function HomeSanctuary({
     undo: () => Promise<boolean>
   } | null>(null)
   const memoryTrack = useRef<HTMLDivElement>(null)
-  const days = weekDates(today, weekOffset)
-  const written = new Set([
+  const writtenDates = [...new Set([
     ...activeDates,
-    ...recentEntries.map((e) => e.entry_date),
-  ])
+    ...recentEntries.map((entry) => entry.entry_date),
+  ])]
   const shownIndex = Math.min(activeIndex, Math.max(0, selected.length - 1))
   const current = selected[shownIndex]
 
@@ -429,7 +416,17 @@ export function HomeSanctuary({
             }).format(parseLocalDate(today))}
           </time>
         </div>
-        {activity}
+        {activity ??
+          (workspaceKey === 'guest' ? (
+            <Link
+              className="home-activity-trigger home-activity-guest"
+              to="/app/notifications"
+              aria-label="Activity"
+              title="Activity"
+            >
+              <Heart size={20} aria-hidden="true" />
+            </Link>
+          ) : null)}
       </header>
       <div className="home-lead">
         {current ? (
@@ -583,94 +580,13 @@ export function HomeSanctuary({
           <DailyScene today={today} period={period} />
         )}
         <div className="home-aside">
-          <section className="home-week-panel" aria-label="Writing calendar">
-            <div className="home-section-heading">
-              <h2>Writing days</h2>
-              <nav className="home-week-nav" aria-label="Change week">
-                <button
-                  type="button"
-                  aria-label="Previous week"
-                  onClick={() => changeWeek(weekOffset - 1)}
-                >
-                  <ArrowLeft size={16} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Current week"
-                  disabled={weekOffset === 0}
-                  onClick={() => changeWeek(0)}
-                >
-                  Today
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next week"
-                  disabled={weekOffset >= 0}
-                  onClick={() => changeWeek(weekOffset + 1)}
-                >
-                  <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              </nav>
-            </div>
-            <ol
-              className="home-week-days"
-              aria-busy={calendarState === 'loading'}
-              aria-label="Seven local calendar days"
-            >
-              {days.map(({ date, key }) => {
-                const active = written.has(key)
-                const currentDay = key === today
-                const label = new Intl.DateTimeFormat(undefined, {
-                  weekday: 'long',
-                  month: 'long',
-                  day: 'numeric',
-                }).format(date)
-                return (
-                  <li key={key}>
-                    {active ? (
-                      <Link
-                        aria-current={currentDay ? 'date' : undefined}
-                        className={`home-week-day is-written${currentDay ? ' is-today' : ''}`}
-                        to={`/app/journal?date=${key}`}
-                        aria-label={`${label}, open saved entries${currentDay ? ', today' : ''}`}
-                      >
-                        <span aria-hidden="true">
-                          {new Intl.DateTimeFormat(undefined, {
-                            weekday: 'short',
-                          }).format(date)}
-                        </span>
-                        <strong>{date.getDate()}</strong>
-                        <span className="day-check" aria-hidden="true">
-                          <Check size={15} strokeWidth={3.4} />
-                        </span>
-                      </Link>
-                    ) : (
-                      <span
-                        aria-current={currentDay ? 'date' : undefined}
-                        className={`home-week-day${currentDay ? ' is-today' : ''}`}
-                        aria-label={`${label}${currentDay ? ', today' : ''}`}
-                      >
-                        <span aria-hidden="true">
-                          {new Intl.DateTimeFormat(undefined, {
-                            weekday: 'short',
-                          }).format(date)}
-                        </span>
-                        <strong>{date.getDate()}</strong>
-                        <span className="day-check" aria-hidden="true" />
-                      </span>
-                    )}
-                  </li>
-                )
-              })}
-            </ol>
-            {calendarState !== 'ready' && (
-              <small role="status">
-                {calendarState === 'loading'
-                  ? 'Checking writing days…'
-                  : 'Some writing days may be missing.'}
-              </small>
-            )}
-          </section>
+          <WritingDays
+            activeDates={writtenDates}
+            streak={streak}
+            calendarState={calendarState}
+            weekOffset={weekOffset}
+            onWeekChange={changeWeek}
+          />
           {onSaveThought ? (
             <QuickEntry
               key={workspaceKey}
