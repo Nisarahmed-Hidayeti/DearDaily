@@ -97,12 +97,11 @@ dialog.journal-library-filter-dialog[open]::backdrop {
   .journal-library-filter-dialog[open],
   .explore-filter-backdrop .explore-filter-panel {
     --panel-offset: 8px;
-    --panel-alpha: 0;
     --panel-enter: 180ms;
     --panel-exit: 140ms;
-    transition:
-      transform var(--panel-enter) cubic-bezier(0.25, 0.55, 0.25, 1),
-      opacity var(--panel-enter) ease-out;
+    /* Move the panel on the compositor. Fading a large sheet also rasterizes
+       its text and controls on every frame, which stutters on mobile GPUs. */
+    transition: transform var(--panel-enter) cubic-bezier(0.25, 0.55, 0.25, 1);
   }
 
   .journal-library-filter-dialog[open],
@@ -116,7 +115,6 @@ dialog.journal-library-filter-dialog[open]::backdrop {
     .journal-library-filter-dialog[open],
     .explore-filter-backdrop .explore-filter-panel {
       --panel-offset: calc(100% + 16px + env(safe-area-inset-bottom));
-      --panel-alpha: 1;
       --panel-enter: 300ms;
       --panel-exit: 230ms;
     }
@@ -125,7 +123,6 @@ dialog.journal-library-filter-dialog[open]::backdrop {
   .modal.modal-responsive[open].is-closing,
   .journal-library-filter-dialog[open].is-closing,
   .explore-filter-backdrop .explore-filter-panel.is-closing {
-    opacity: var(--panel-alpha);
     transform: translateY(var(--panel-offset));
     transition-duration: var(--panel-exit);
     transition-timing-function: cubic-bezier(0.4, 0, 0.75, 0.55);
@@ -163,7 +160,6 @@ dialog.journal-library-filter-dialog[open]::backdrop {
     .modal.modal-responsive[open],
     .journal-library-filter-dialog[open],
     .explore-filter-backdrop .explore-filter-panel {
-      opacity: var(--panel-alpha);
       transform: translateY(var(--panel-offset));
     }
 
