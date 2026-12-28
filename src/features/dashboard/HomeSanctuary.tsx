@@ -287,12 +287,16 @@ export function HomeSanctuary({
     startY: number
     horizontal: boolean
   } | null>(null)
+  const programmaticScrollTimer = useRef<number | null>(null)
+  const programmaticScroll = useRef(false)
   const suppressMemoryClick = useRef(false)
   const suppressMemoryClickTimer = useRef<number | null>(null)
   useEffect(
     () => () => {
       if (suppressMemoryClickTimer.current !== null)
         window.clearTimeout(suppressMemoryClickTimer.current)
+      if (programmaticScrollTimer.current !== null)
+        window.clearTimeout(programmaticScrollTimer.current)
     },
     [],
   )
@@ -333,14 +337,22 @@ export function HomeSanctuary({
       `[data-memory-index="${bounded}"]`,
     )
     if (track && card && typeof track.scrollTo === 'function') {
+      programmaticScroll.current = true
+      if (programmaticScrollTimer.current !== null)
+        window.clearTimeout(programmaticScrollTimer.current)
+      programmaticScrollTimer.current = window.setTimeout(() => {
+        programmaticScroll.current = false
+        programmaticScrollTimer.current = null
+      }, 420)
       track.scrollTo({
         left: card.offsetLeft - track.offsetLeft,
-        behavior: 'instant',
+        behavior: 'smooth',
       })
     }
   }
 
   function syncActiveMemory() {
+    if (programmaticScroll.current) return
     const track = memoryTrack.current
     if (!track) return
     const cards = Array.from(
