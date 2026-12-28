@@ -25,8 +25,9 @@ values
 select is(public.private_journal_streak('2026-12-28'::date),100,'multiple entries count once and future entries are excluded');
 select is(public.private_journal_streak('2026-12-29'::date),100,'a saved entry yesterday keeps the streak alive');
 
-insert into public.journal_entries(id,title,body,entry_date,status,mood)
-values (gen_random_uuid(),'Gap day','A saved page.','2026-12-26','saved','Calm');
+update public.journal_entries
+set status = 'draft'
+where user_id = auth.uid() and entry_date = '2026-12-27'::date;
 select is(public.private_journal_streak('2026-12-28'::date),1,'a missed date ends the streak');
 
 select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
