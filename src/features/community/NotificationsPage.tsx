@@ -12,6 +12,10 @@ import {
   type ActivityCursor,
   type ActivityNotice,
 } from './notificationApi'
+import { deviceDraftsChangedEvent, listDeviceDrafts } from '../journal/localDrafts'
+import { localDay } from '../journal/journalApi'
+import { calculateWritingStreak, WritingDays } from '../dashboard/WritingDays'
+import { useCloudWritingDays } from '../dashboard/useCloudWritingDays'
 import './comments.css'
 
 function localTime(value: string) {
@@ -27,6 +31,23 @@ function authorLabel(author: ActivityNotice['author']) {
   return author.kind === 'named' ? author.display_name : 'Anonymous'
 }
 
+function useMobileActivityLayout() {
+  const matchesMobile = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(max-width: 767px)').matches === true
+  const [mobile, setMobile] = useState(matchesMobile)
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia('(max-width: 767px)')
+    const update = () => setMobile(query.matches)
+    query.addEventListener?.('change', update)
+    return () => query.removeEventListener?.('change', update)
+  }, [])
+
+  return mobile
+}
+
 export default function NotificationsPage({
   embedded = false,
 }: {
@@ -35,6 +56,18 @@ export default function NotificationsPage({
   const { client, session } = useAuth()
   const permanent = Boolean(session && !session.user.is_anonymous)
   const accountKey = permanent ? session!.user.id : 'guest'
+  const mobile = useMobileActivityLayout()
+
+  if (mobile) {
+    return (
+      <MobileActivityPage
+        key={accountKey}
+        client={client}
+        userId={permanent ? session!.user.id : null}
+        permanent={permanent}
+      />
+    )
+  }
   if (!permanent) return <Navigate replace to="/" />
   if (!commentsFeatureEnabled || !client) {
     return (
@@ -53,11 +86,90 @@ export default function NotificationsPage({
   )
 }
 
+function MobileActivityPage({
+  client,
+  userId,
+  permanent,
+}: {
+  client: ReturnType<typeof useAuth>['client']
+  userId: string | null
+  permanent: boolean
+}) {
+  const [weekOffset, setWeekOffset] = useState(0)
+  const accountCalendar = useCloudWritingDays(
+    client,
+    userId,
+    weekOffset,
+    permanent && Boolean(client && userId),
+  )
+  const [guestDates, setGuestDates] = useState(() =>
+    listDeviceDrafts()
+      .filter((draft) => draft.status === 'saved')
+      .map((draft) => draft.entry_date),
+  )
+
+  useEffect(() => {
+    if (permanent) return
+    const refresh = () =>
+      setGuestDates(
+        listDeviceDrafts()
+          .filter((draft) => draft.status === 'saved')
+          .map((draft) => draft.entry_date),
+      )
+    window.addEventListener('focus', refresh)
+    window.addEventListener('storage', refresh)
+    window.addEventListener(deviceDraftsChangedEvent, refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener(deviceDraftsChangedEvent, refresh)
+    }
+  }, [permanent])
+
+  const today = localDay()
+  const activeDates = permanent ? accountCalendar.activeDates : guestDates
+  const streak = permanent
+    ? accountCalendar.streak
+    : calculateWritingStreak(guestDates, today)
+
+  return (
+    <main className="page activity-page activity-page-mobile">
+      <header className="activity-mobile-heading">
+        <Link to="/" aria-label="Back to Home">
+          <ArrowLeft size={18} aria-hidden="true" />
+          <span>Home</span>
+        </Link>
+        <h1>Activity</h1>
+      </header>
+      <WritingDays
+        activeDates={activeDates}
+        streak={streak}
+        calendarState={permanent ? accountCalendar.calendarState : 'ready'}
+        weekOffset={weekOffset}
+        onWeekChange={setWeekOffset}
+      />
+      {permanent && commentsFeatureEnabled && client ? (
+        <NotificationsForAccount
+          client={client}
+          embedded
+          mobile
+        />
+      ) : permanent ? (
+        <p className="activity-mobile-note" role="status">
+          Story activity is unavailable right now.
+        </p>
+      ) : null}
+    </main>
+  )
+}
+
 function NotificationsForAccount({
   client,
   embedded,
+  mobile = false,
 }: {
   embedded: boolean
+  mobile?: boolean
   client: NonNullable<ReturnType<typeof useAuth>['client']>
 }) {
   const navigate = useNavigate()
@@ -106,30 +218,6 @@ function NotificationsForAccount({
     }
   }, [loadFirst])
 
-  async function setRead(notice: ActivityNotice) {
-    if (busyId) return
-    setBusyId(notice.id)
-    try {
-      await markActivityRead(client, notice.id)
-      setItems((current) =>
-        current.map((item) =>
-          item.id === notice.id
-            ? { ...item, read_at: item.read_at ?? new Date().toISOString() }
-            : item,
-        ),
-      )
-      setUnread((current) =>
-        current === null
-          ? current
-          : Math.max(0, current - (notice.read_at ? 0 : 1)),
-      )
-    } catch {
-      setStatus('error')
-    } finally {
-      setBusyId(null)
-    }
-  }
-
   async function openNotice(notice: ActivityNotice) {
     if (busyId) return
     setBusyId(notice.id)
@@ -176,21 +264,25 @@ function NotificationsForAccount({
     }
   }
 
-  const Container = embedded ? 'section' : 'main'
+  const Container = embedded || mobile ? 'section' : 'main'
   return (
-    <Container className="page activity-page">
-      <div className="activity-page-top">
-        {embedded ? (
-          <Link to="/app/notifications">
-            Open full page <ChevronRight size={16} aria-hidden="true" />
-          </Link>
-        ) : (
-          <Link to="/" aria-label="Back to Home">
-            <ArrowLeft size={18} aria-hidden="true" /> Home
-          </Link>
-        )}
-      </div>
-      {!embedded && (
+    <Container
+      className={`page activity-page${mobile ? ' activity-page-feed' : ''}`}
+    >
+      {!mobile && (
+        <div className="activity-page-top">
+          {embedded ? (
+            <Link to="/app/notifications">
+              Open full page <ChevronRight size={16} aria-hidden="true" />
+            </Link>
+          ) : (
+            <Link to="/" aria-label="Back to Home">
+              <ArrowLeft size={18} aria-hidden="true" /> Home
+            </Link>
+          )}
+        </div>
+      )}
+      {!embedded && !mobile && (
         <PageHeading eyebrow="Your published stories" title="Activity" />
       )}
       {unread !== null && unread > 0 && (
@@ -254,24 +346,15 @@ function NotificationsForAccount({
                 </span>
               )}
               <div className="activity-card-actions">
-                {!notice.read_at && (
-                  <button
-                    type="button"
-                    className="text-link"
-                    disabled={busyId === notice.id}
-                    onClick={() => void setRead(notice)}
-                  >
-                    Mark read
-                  </button>
-                )}
                 <button
                   type="button"
-                  className="button secondary"
+                  className="activity-card-open"
+                  aria-label={`View comment on ${notice.story_title}`}
+                  title="View comment"
                   disabled={busyId === notice.id}
                   onClick={() => void openNotice(notice)}
                 >
-                  Open conversation{' '}
-                  <ChevronRight size={15} aria-hidden="true" />
+                  <ChevronRight size={17} aria-hidden="true" />
                 </button>
               </div>
             </article>
