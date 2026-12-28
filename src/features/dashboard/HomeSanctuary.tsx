@@ -649,6 +649,7 @@ export function HomeSanctuary({
       <div
         className={'home-shelf' + (recentEntries.length ? ' with-pages' : '')}
       >
+        <WritingIdeas today={today} />
         {!!recentEntries.length && (
           <section
             className="home-content-section home-recent-section"
@@ -691,8 +692,6 @@ export function HomeSanctuary({
             </div>
           </section>
         )}
-
-        <WritingIdeas today={today} />
       </div>
       {!!publishedStories.length && (
         <section
