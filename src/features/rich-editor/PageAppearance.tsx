@@ -12,21 +12,6 @@ import {
 import { photographicCovers, coverThumbnail, type PhotoCoverId } from './covers'
 import { PageCover } from './PageCover'
 
-const featuredCoverIds = new Set([
-  'met-oxbow',
-  'met-lake-george',
-  'met-landers-peak',
-  'met-beeches',
-  'forest-light',
-  'pacific-dusk',
-  'cafe-memory',
-  'quiet-lake',
-  'golden-hour',
-  'soft-blossoms',
-  'city-after-dark',
-  'star-road',
-])
-
 export function PageAppearance({
   document,
   preset,
@@ -60,10 +45,6 @@ export function PageAppearance({
     [error, setError] = useState(''),
     [success, setSuccess] = useState(false)
   const [panel, setPanel] = useState<'cover' | 'emoji'>('cover')
-  const [showAllCovers, setShowAllCovers] = useState(false)
-  const visibleCovers = showAllCovers
-    ? photographicCovers
-    : photographicCovers.filter((cover) => featuredCoverIds.has(cover.id))
   const uploadHelpId = useId()
   const inFlight = useRef(false)
   let unsupported = false
@@ -113,7 +94,6 @@ export function PageAppearance({
   }
   const openAppearance = (section: 'cover' | 'emoji') => {
     setPanel(section)
-    setShowAllCovers(false)
     setDraft(document ?? documentFromText(''))
     setCover(preset ?? null)
     setEmoji(entryIcon(document, icon) ?? '')
@@ -201,7 +181,7 @@ export function PageAppearance({
                       <input
                         type="file"
                         accept="image/*"
-                        aria-describedby={uploadHelpId}
+                        aria-describedby={offline || !onUpload ? uploadHelpId : undefined}
                         disabled={disabled || !onUpload || uploading || offline}
                         onChange={async (e) => {
                           const f = e.target.files?.[0]
@@ -257,13 +237,13 @@ export function PageAppearance({
                       </button>
                     )}
                   </div>
-                  <small id={uploadHelpId} className="cover-upload-hint">
-                    {offline
-                      ? 'Reconnect to upload a private cover.'
-                      : !onUpload
-                        ? 'The gallery contains shared DearDaily cover images. Private cover uploads are not enabled here.'
-                        : 'Private upload · JPEG, PNG or WebP · Up to 20 MiB, 24 MP'}
-                  </small>
+                  {(offline || !onUpload) && (
+                    <small id={uploadHelpId} className="cover-upload-hint">
+                      {offline
+                        ? 'Reconnect to upload a private cover.'
+                        : 'The gallery contains shared DearDaily cover images. Private cover uploads are not enabled here.'}
+                    </small>
+                  )}
                   {uploading && (
                     <p role="status" className="cover-upload-message">
                       Preparing and uploading private cover…
@@ -313,69 +293,58 @@ export function PageAppearance({
                       </label>
                     </div>
                   )}
-                  <fieldset className="cover-browser">
-                    <legend className="sr-only">Cover gallery</legend>
-                    <button
-                      type="button"
-                      className="quiet"
-                      aria-expanded={showAllCovers}
-                      onClick={() => setShowAllCovers((current) => !current)}
-                    >
-                      {showAllCovers ? 'Show selected covers' : 'Browse all covers'}
-                    </button>
-                    <div
-                      className="cover-collections"
-                      role="region"
-                      aria-label="Cover collections"
-                      tabIndex={0}
-                    >
-                      {[
-                        ...new Set(
-                          visibleCovers.map((cover) => cover.collection),
-                        ),
-                      ].map((group) => {
-                        const covers = visibleCovers.filter(
-                          (cover) => cover.collection === group,
-                        )
-                        return (
-                          <section
-                            className="cover-collection"
-                            key={group}
-                            aria-label={group}
-                          >
-                            <h4>{group}</h4>
-                            <div className="cover-gallery">
-                              {covers.map((c) => (
-                                <button
-                                  type="button"
-                                  key={c.id}
-                                  disabled={uploading}
-                                  title={`${c.name} · ${c.credit}`}
-                                  aria-label={c.name}
-                                  aria-pressed={draft.page?.cover === c.id}
-                                  onClick={() => choosePhoto(c.id)}
-                                >
-                                  <img
-                                    src={coverThumbnail(c)}
-                                    alt=""
-                                    loading="lazy"
-                                  />
-                                  {draft.page?.cover === c.id && (
-                                    <span
-                                      className="cover-selected"
-                                      aria-hidden="true"
-                                    >
-                                      <Check size={13} strokeWidth={3} />
-                                    </span>
-                                  )}
-                                </button>
-                              ))}
-                            </div>
-                          </section>
-                        )
-                      })}
-                    </div>
-                  </fieldset>
+                  <div
+                    className="cover-collections"
+                    role="region"
+                    aria-label="Cover collections"
+                    tabIndex={0}
+                  >
+                    {[
+                      ...new Set(
+                        photographicCovers.map((cover) => cover.collection),
+                      ),
+                    ].map((group) => {
+                      const covers = photographicCovers.filter(
+                        (cover) => cover.collection === group,
+                      )
+                      return (
+                        <section
+                          className="cover-collection"
+                          key={group}
+                          aria-label={group}
+                        >
+                          <h4>{group}</h4>
+                          <div className="cover-gallery">
+                            {covers.map((c) => (
+                              <button
+                                type="button"
+                                key={c.id}
+                                disabled={uploading}
+                                title={`${c.name} · ${c.credit}`}
+                                aria-label={c.name}
+                                aria-pressed={draft.page?.cover === c.id}
+                                onClick={() => choosePhoto(c.id)}
+                              >
+                                <img
+                                  src={coverThumbnail(c)}
+                                  alt=""
+                                  loading="lazy"
+                                />
+                                {draft.page?.cover === c.id && (
+                                  <span
+                                    className="cover-selected"
+                                    aria-hidden="true"
+                                  >
+                                    <Check size={13} strokeWidth={3} />
+                                  </span>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      )
+                    })}
+                  </div>
                 </>
               ) : (
                 <section

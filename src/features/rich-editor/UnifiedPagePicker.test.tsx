@@ -6,42 +6,28 @@ import { documentFromText } from './document'
 it('switches between icons and all cover collections without losing writing', () => {
   const original = documentFromText('Preserve these synthetic words')
   const apply = vi.fn()
-  render(<PageAppearance document={original} onApply={apply} />)
+  render(<PageAppearance document={original} onApply={apply} onUpload={vi.fn()} />)
   fireEvent.click(screen.getByRole('button', { name: /Cover & page icon/ }))
   expect(
     screen.queryByRole('combobox', { name: 'Cover collection' }),
   ).toBeNull()
-  expect(screen.queryByRole('button', { name: /^Page icon$/ })).toBeNull()
+  expect(screen.queryByText('Page icon', { selector: 'button' })).toBeNull()
   const covers = screen.getByRole('region', { name: 'Cover collections' })
   expect(covers).toHaveAttribute('tabindex', '0')
-  const visibleButtons = [...covers.querySelectorAll('.cover-gallery button')]
-  const visibleNames = visibleButtons.map((button) =>
-    button.getAttribute('aria-label'),
+  expect(covers.querySelectorAll('.cover-gallery button')).toHaveLength(
+    photographicCovers.length,
   )
-  const featuredCollections = [
-    ...new Set(
-      photographicCovers
-        .filter((cover) => visibleNames.includes(cover.name))
-        .map((cover) => cover.collection),
-    ),
-  ]
-  expect(visibleButtons).toHaveLength(12)
-  expect(
-    within(covers)
-      .getAllByRole('heading')
-      .map((heading) => heading.textContent),
-  ).toEqual(featuredCollections)
-  fireEvent.click(screen.getByRole('button', { name: 'Emoji' }))
+  expect(screen.queryByText(/Private upload ·|^Cover gallery$|^Show selected covers$/)).toBeNull()
+  const tabs = screen.getByRole('group', { name: 'Choose page style' })
+  fireEvent.click(within(tabs).getByRole('button', { name: 'Emoji' }))
   expect(screen.queryByRole('region', { name: 'Cover collections' })).toBeNull()
   const icons = screen.getByRole('group', { name: 'Choose a page icon' })
   const cat = within(icons).getByRole('button', { name: 'Use 🐱' })
   fireEvent.click(cat)
   const last = photographicCovers.at(-1)!
   expect(cat).toHaveAttribute('aria-pressed', 'true')
-  fireEvent.click(screen.getByRole('button', { name: 'Cover' }))
+  fireEvent.click(within(tabs).getByRole('button', { name: 'Cover' }))
   const gallery = screen.getByRole('region', { name: 'Cover collections' })
-  expect(gallery.querySelectorAll('.cover-gallery button')).toHaveLength(12)
-  fireEvent.click(screen.getByRole('button', { name: 'Browse all covers' }))
   expect(gallery.querySelectorAll('.cover-gallery button')).toHaveLength(
     photographicCovers.length,
   )
