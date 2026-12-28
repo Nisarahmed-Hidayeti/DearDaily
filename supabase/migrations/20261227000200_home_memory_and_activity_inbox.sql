@@ -70,7 +70,7 @@ begin
   from deardaily_private.comment_discussions d
   where d.id = new.discussion_id and d.active_publication;
   if not found or v_mode not in ('both', 'named')
-     or new.author_id is null or new.author_id = v_owner then
+     or (new.author_id is not null and new.author_id = v_owner) then
     return new;
   end if;
   if exists (
