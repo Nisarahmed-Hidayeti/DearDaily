@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { useId, useRef, type TouchEvent } from 'react'
 import { ArrowLeft, ArrowRight, Check, Flame } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { parseLocalDate } from '../../lib/dates'
@@ -87,7 +87,7 @@ export function WritingDays({
     onWeekChange?.(next)
   }
 
-  function onTouchEnd(event: React.TouchEvent<HTMLOListElement>) {
+  function onTouchEnd(event: TouchEvent<HTMLOListElement>) {
     const startTouch = touchStart.current
     touchStart.current = null
     if (!startTouch || event.changedTouches.length === 0) return
@@ -195,7 +195,7 @@ export function WritingDays({
         })}
       </ol>
       {calendarState !== 'ready' && (
-        <small role={calendarState === 'error' ? 'status' : 'status'}>
+        <small role="status">
           {calendarState === 'loading'
             ? 'Checking writing days…'
             : 'Some writing days may be missing.'}
