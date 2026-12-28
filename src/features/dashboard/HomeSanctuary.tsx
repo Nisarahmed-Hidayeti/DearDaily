@@ -187,8 +187,10 @@ export function HomeSanctuary({
       rows.filter((entry) => !hidden.includes(entry.id)),
       today,
       seed,
+      5,
+      recentEntries.map((entry) => entry.id),
     )
-  }, [memories, onThisDay, seed, today, hidden])
+  }, [memories, onThisDay, recentEntries, seed, today, hidden])
   const [activeIndex, setActiveIndex] = useState(0)
   const [weekOffset, setWeekOffset] = useState(0)
   const [prompt, setPrompt] = useState(() => promptFor(today))

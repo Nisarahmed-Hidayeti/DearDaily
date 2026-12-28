@@ -61,6 +61,21 @@ it('shows a memory carousel without exposing private body, mood, or tags', async
   ).not.toBeInTheDocument()
 })
 
+it('keeps primary memories distinct from recent pages when enough alternatives exist', () => {
+  const entries = Array.from({ length: 10 }, (_, index) =>
+    memory(`entry-${index}`, `2026-12-${String(27 - index).padStart(2, '0')}`),
+  )
+  const { container } = render(
+    <MemoryRouter>
+      <HomeSanctuary memories={entries} recentEntries={entries.slice(0, 3)} />
+    </MemoryRouter>,
+  )
+  const idFromLink = (link: Element) => link.getAttribute('href')?.split('/').at(-1)
+  const memoryIds = Array.from(container.querySelectorAll('.home-memory-title')).map(idFromLink)
+  const recentIds = Array.from(container.querySelectorAll('.home-recent-card')).map(idFromLink)
+  expect(memoryIds.some((id) => recentIds.includes(id))).toBe(false)
+})
+
 it('supports horizontal memory selection with the controls and scroll snapping', async () => {
   render(
     <MemoryRouter>

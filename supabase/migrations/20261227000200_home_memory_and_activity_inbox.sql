@@ -81,8 +81,8 @@ begin
     return new;
   end if;
   insert into deardaily_private.comment_notifications(
-    recipient_id, discussion_id, comment_id
-  ) values (v_owner, new.discussion_id, new.id)
+    recipient_id, discussion_id, comment_id, created_at
+  ) values (v_owner, new.discussion_id, new.id, pg_catalog.clock_timestamp())
   on conflict (recipient_id, comment_id) do nothing;
   return new;
 end;

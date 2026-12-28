@@ -34,11 +34,15 @@ export function selectHomeMemories(
   today: string,
   seed: string,
   limit = 5,
+  excludedIds: readonly string[] = [],
 ): HomeMemory[] {
   const valid = entries.filter(
     (entry) =>
       entry.entry_date < today && Number.isFinite(dayNumber(entry.entry_date)),
   )
+  const excluded = new Set(excludedIds)
+  const preferred = valid.filter((entry) => !excluded.has(entry.id))
+  const candidates = preferred.length >= limit ? preferred : valid
   const chosen: HomeMemory[] = []
   const used = new Set<string>()
   const add = (entry?: HomeMemory) => {
@@ -47,7 +51,7 @@ export function selectHomeMemories(
     chosen.push(entry)
   }
 
-  const anniversaries = valid
+  const anniversaries = candidates
     .filter((entry) => entry.entry_date.slice(5) === today.slice(5))
     .sort((a, b) => b.entry_date.localeCompare(a.entry_date))
   add(anniversaries[0])
@@ -62,7 +66,7 @@ export function selectHomeMemories(
     { days: 365, tolerance: 45 },
   ]
   for (const target of ageTargets) {
-    const candidates = valid
+    const ageCandidates = candidates
       .filter((entry) => {
         const age = daysBetween(entry.entry_date, today)
         return (
@@ -75,11 +79,11 @@ export function selectHomeMemories(
           Math.abs(daysBetween(b.entry_date, today) - target.days)
         return distance || rank(seed, a.id) - rank(seed, b.id)
       })
-    add(candidates[0])
+    add(ageCandidates[0])
     if (chosen.length >= limit) break
   }
 
-  for (const entry of valid
+  for (const entry of candidates
     .filter((candidate) => !used.has(candidate.id))
     .sort((a, b) => rank(seed, a.id) - rank(seed, b.id))) {
     add(entry)
