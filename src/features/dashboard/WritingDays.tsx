@@ -103,7 +103,11 @@ export function WritingDays({
       : `${streak} day${streak === 1 ? '' : 's'} in a row${todayWritten ? ', written today' : ', today is still open'}`
 
   return (
-    <section className="home-week-panel writing-days" aria-labelledby={`writing-days-${id}`}>
+    <section
+      className="home-week-panel writing-days"
+      role="region"
+      aria-labelledby={`writing-days-${id}`}
+    >
       <div className="home-section-heading writing-days-heading">
         <h2 id={`writing-days-${id}`}>Writing days</h2>
         <span
