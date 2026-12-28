@@ -1,14 +1,14 @@
 /* Home owns its grid so that the legacy week and gallery rules cannot size it. */
 .page .home-dashboard {
   --home-radius: 21px;
-  --home-gap: clamp(16px, 2vw, 26px);
+  --home-gap: clamp(14px, 1.65vw, 22px);
   --home-ui: system-ui, sans-serif;
   --home-paper: color-mix(in srgb, var(--elevated) 85%, var(--surface));
   container: journal-home / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--home-gap);
-  width: min(100%, 1160px);
+  width: min(100%, 1392px);
   margin: 0 auto;
   padding: 0;
   color: var(--text);
