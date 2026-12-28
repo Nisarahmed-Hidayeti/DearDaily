@@ -22,6 +22,7 @@ export function useCloudWritingDays(
   userId: string | null,
   weekOffset: number,
   enabled: boolean,
+  refreshToken?: unknown,
 ) {
   const today = localDay()
   const range = useMemo(
@@ -72,7 +73,7 @@ export function useCloudWritingDays(
       window.removeEventListener('focus', load)
       window.removeEventListener('online', load)
     }
-  }, [client, enabled, range.end, range.start, today, userId])
+  }, [client, enabled, range.end, range.start, refreshToken, today, userId])
 
   return {
     activeDates: current
