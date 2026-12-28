@@ -993,13 +993,13 @@
 /* On wide desktop, let the two lower Home shelves use the viewport height
    left after the header and featured memory area. Keep phone layouts compact. */
 @media (min-width: 1200px) {
-  .page .home-dashboard:has(.home-shelf.with-pages) {
+  .page .home-dashboard {
     min-height: calc(100dvh - 124px);
     grid-template-rows: auto auto minmax(260px, 1fr) auto;
   }
 
-  .home-shelf.with-pages > .writing-ideas,
-  .home-shelf.with-pages > .home-recent-section {
+  .home-shelf > .writing-ideas,
+  .home-shelf > .home-recent-section {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;
