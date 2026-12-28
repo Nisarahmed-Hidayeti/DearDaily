@@ -460,3 +460,10 @@
     padding-inline: max(12px, min(4vw, 16px));
   }
 }
+
+/* Home has its own inner cap; expand that grid with the shared canvas too. */
+.studio-shell .studio-main > main > .page .home-dashboard {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
