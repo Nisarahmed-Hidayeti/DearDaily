@@ -1,6 +1,8 @@
 import { Search, SlidersHorizontal } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useSheetViewport } from '../../components/useSheetViewport'
+import { useOverlayDismiss } from '../../components/useOverlayDismiss'
 import { PageHeading } from '../../components/Shared'
 import { availableMoods } from '../journal/entryMetadata'
 
@@ -33,8 +35,12 @@ export function JournalFilters({
   onApply: (order: JournalSort, mood: string, date: string) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const close = () => dialog.current?.close()
+  const { closing, requestClose } = useOverlayDismiss(dialog, close)
+  const dismiss = pageHeading ? requestClose : close
   const title = useId()
   const [open, setOpen] = useState(false)
+  const viewport = useSheetViewport(Boolean(pageHeading && open), dialog)
   const defaultOrder: JournalSort =
     defaultOrderProp ?? (pageHeading ? 'newest' : 'random')
   const [draft, setDraft] = useState({ order, mood, date })
@@ -114,10 +120,19 @@ export function JournalFilters({
           ref={dialog}
           className={`explore-filter-panel journal-filter-dialog${
             pageHeading ? ' journal-library-filter-dialog' : ''
-          }`}
+          }${closing ? ' is-closing' : ''}`}
           aria-labelledby={title}
+          onCancel={
+            pageHeading
+              ? (event) => {
+                  event.preventDefault()
+                  requestClose()
+                }
+              : undefined
+          }
           style={
             {
+              ...(pageHeading && open ? viewport : {}),
               '--journal-filter-top': `${position.top}px`,
               '--journal-filter-right': `${position.right}px`,
             } as React.CSSProperties
@@ -132,7 +147,7 @@ export function JournalFilters({
               event.clientY < rect.top ||
               event.clientY > rect.bottom
             )
-              dialog.current?.close()
+              dismiss()
           }}
         >
           <header className="explore-filter-head">
@@ -201,12 +216,18 @@ export function JournalFilters({
             </fieldset>
           </div>
           <footer className="explore-filter-footer">
+            {pageHeading && (
+              <button type="button" className="text-button" onClick={dismiss}>
+                Cancel
+              </button>
+            )}
             <button
               type="button"
               className="button"
               onClick={() => {
+                if (closing) return
                 onApply(draft.order, draft.mood, draft.date)
-                dialog.current?.close()
+                dismiss()
               }}
             >
               Apply filters and sort

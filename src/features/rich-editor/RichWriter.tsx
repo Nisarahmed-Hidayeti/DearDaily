@@ -18,7 +18,7 @@ import {
 import { parseMarkdown, serializeMarkdown } from './markdownBridge'
 import { writingExtensions } from './extensions'
 import { LoadingState } from '../../components/Shared'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { BubbleMenu } from '@tiptap/react/menus'
@@ -260,8 +260,9 @@ function ValidatedRichWriter({
   const [importText, setImportText] = useState<string | null>(null)
   const [link, setLink] = useState<string | null>(null)
   const editorRef = useRef<import('@tiptap/core').Editor | null>(null)
+  const extensions = useMemo(() => writingExtensions(), [])
   const editor = useEditor({
-    extensions: writingExtensions(),
+    extensions,
     content: value.content,
     editable: !disabled,
     editorProps: {
@@ -705,7 +706,15 @@ function ValidatedRichWriter({
           !(state.selection instanceof NodeSelection) &&
           !state.selection.empty
         }
-        options={{ placement: 'top', offset: 8 }}
+        options={{
+          placement: 'top',
+          offset: 8,
+          // The fixed navigation rail is outside the usable writing area.
+          shift: ({ elements }) => ({
+            boundary: elements.floating.closest('.studio-main') ?? 'clippingAncestors',
+            padding: 8,
+          }),
+        }}
       >
         <div
           className="writer-toolbar writer-bubble"
