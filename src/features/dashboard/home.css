@@ -988,3 +988,31 @@
   backdrop-filter: none;
   background: #08051488;
 }
+
+
+/* On wide desktop, let the two lower Home shelves use the viewport height
+   left after the header and featured memory area. Keep phone layouts compact. */
+@media (min-width: 1200px) {
+  .page .home-dashboard:has(.home-shelf.with-pages) {
+    min-height: calc(100dvh - 124px);
+    grid-template-rows: auto auto minmax(260px, 1fr) auto;
+  }
+
+  .home-shelf.with-pages > .writing-ideas,
+  .home-shelf.with-pages > .home-recent-section {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .home-shelf.with-pages .ideas-grid,
+  .home-shelf.with-pages .home-recent-grid {
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    min-height: 0;
+  }
+
+  .home-shelf.with-pages .idea,
+  .home-shelf.with-pages .home-recent-card {
+    min-height: 96px;
+  }
+}
