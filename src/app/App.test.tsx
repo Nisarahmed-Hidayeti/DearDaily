@@ -54,7 +54,7 @@ describe('DearDaily prototype', () => {
     expect(prompt).toBeTruthy()
 
     await userEvent.click(promptLink)
-    expect(await screen.findByLabelText('Reflection prompt')).toHaveTextContent(
+    expect(await screen.findByRole('dialog', { name: 'A moment to reflect' })).toHaveTextContent(
       prompt!,
     )
     expect(await screen.findByLabelText('Journal body')).toHaveValue('')
