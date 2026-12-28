@@ -434,3 +434,29 @@
     left: 0;
   }
 }
+
+
+/* Let every workspace page use the available canvas instead of a narrow centered
+   column. Reading and writing components keep their own inner text measures. */
+.studio-shell .studio-main > main > .page:not(.editor-page) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: clamp(16px, 2vw, 40px);
+}
+
+.studio-shell .studio-main > main > .editor-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: clamp(16px, 2vw, 40px);
+}
+
+@media (max-width: 767px) {
+  .studio-shell .studio-main > main > .page:not(.editor-page),
+  .studio-shell .studio-main > main > .editor-page {
+    padding-inline: max(12px, min(4vw, 16px));
+  }
+}
