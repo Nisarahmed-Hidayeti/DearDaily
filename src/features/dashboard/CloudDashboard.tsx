@@ -90,7 +90,7 @@ export default function CloudDashboard({
   const [weekOffset, setWeekOffset] = useState(0)
   const { activeDates, streak, calendarState } = useCloudWritingDays(
     client,
-    userId,
+    userId ?? null,
     weekOffset,
     !library && Boolean(client && userId),
   )
