@@ -4,7 +4,7 @@ import {
   localDay,
   readJournalOverview,
   readJournalStreak,
-} from './journalApi'
+} from '../journal/journalApi'
 import type { WritingCalendarState } from './WritingDays'
 import { parseLocalDate } from '../../lib/dates'
 
