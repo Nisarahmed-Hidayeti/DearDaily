@@ -1042,6 +1042,7 @@
   background: color-mix(in srgb, var(--accent) 12%, var(--home-paper));
 }
 .writing-days .home-week-nav {
+  display: grid;
   width: 100%;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   margin: 0;
