@@ -23,7 +23,7 @@ export function ExploreFilters({
   const [draft, setDraft] = useState(initial)
   const [sort, setSort] = useState(initialSort)
   const panel = useRef<HTMLElement>(null)
-  const viewport = useSheetViewport(true, panel)
+  useSheetViewport(true, panel)
   const { closing, requestClose } = useOverlayDismiss(panel, onClose)
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -100,7 +100,6 @@ export function ExploreFilters({
         aria-labelledby="explore-filter-title"
         style={
           {
-            ...viewport,
             '--filter-top': `${position?.top ?? 12}px`,
             '--filter-right': `${position?.right ?? 12}px`,
           } as CSSProperties

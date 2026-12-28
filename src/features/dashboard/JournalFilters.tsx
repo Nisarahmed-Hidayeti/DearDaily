@@ -40,7 +40,7 @@ export function JournalFilters({
   const dismiss = pageHeading ? requestClose : close
   const title = useId()
   const [open, setOpen] = useState(false)
-  const viewport = useSheetViewport(Boolean(pageHeading && open), dialog)
+  useSheetViewport(Boolean(pageHeading && open), dialog)
   const defaultOrder: JournalSort =
     defaultOrderProp ?? (pageHeading ? 'newest' : 'random')
   const [draft, setDraft] = useState({ order, mood, date })
@@ -132,7 +132,6 @@ export function JournalFilters({
           }
           style={
             {
-              ...(pageHeading && open ? viewport : {}),
               '--journal-filter-top': `${position.top}px`,
               '--journal-filter-right': `${position.right}px`,
             } as React.CSSProperties
