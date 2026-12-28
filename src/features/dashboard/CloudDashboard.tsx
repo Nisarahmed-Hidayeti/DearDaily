@@ -93,6 +93,7 @@ export default function CloudDashboard({
     userId ?? null,
     weekOffset,
     !library && Boolean(client && userId),
+    refresh,
   )
   const scrollRestored = useRef(false)
   useLayoutEffect(() => {
