@@ -785,8 +785,8 @@
   .home-memory-copy {
     flex-direction: column;
     align-items: flex-start;
-    padding: 66px 18px 70px;
-    gap: 10px;
+    padding: 52px 18px 54px;
+    gap: 6px;
   }
   .home-memory-card .home-memory-title {
     font-size: clamp(1.28rem, 4.6cqi, 1.5rem);
@@ -806,14 +806,14 @@
     flex-basis: 100%;
   }
   .memory-stage {
-    min-height: 340px;
+    min-height: 230px;
   }
   .home-memory-track {
-    height: 340px;
+    height: 230px;
   }
   .home-memory-track:has(.home-memory-card + .home-memory-card)
     .home-memory-copy {
-    padding-top: 76px;
+    padding-top: 52px;
   }
   .home-carousel-controls {
     inset-inline: 0 22px;
