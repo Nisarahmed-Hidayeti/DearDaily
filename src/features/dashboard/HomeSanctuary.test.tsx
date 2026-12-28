@@ -261,7 +261,7 @@ it('marks saved days, keeps today distinct, and opens the correct date across we
   expect(
     screen.getByRole('link', { name: /open saved entries/ }),
   ).toHaveAttribute('href', '/app/journal?date=2026-12-27')
-  fireEvent.click(screen.getByRole('button', { name: 'Current week' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Return to this week' }))
   expect(
     screen.getByRole('link', { name: /open saved entries, today/ }),
   ).toBeVisible()
