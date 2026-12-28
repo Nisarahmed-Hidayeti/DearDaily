@@ -169,7 +169,7 @@ select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-00000000
 reset role;
 select is((select count(*)::int from deardaily_private.comment_notifications n where n.recipient_id='c1000000-0000-4000-8000-000000000001' and n.comment_id=current_setting('test.activity_comment_id')::uuid),1,'anonymous-attribution comment is persisted in the owner inbox');
 set local role authenticated;
-select lives_ok($select public.dd_set_comment_subscription('c2000000-0000-4000-8000-000000000001',false)$,'legacy notification API cannot disable the always-on inbox');
+select lives_ok($tap$select public.dd_set_comment_subscription('c2000000-0000-4000-8000-000000000001',false)$tap$,'legacy notification API cannot disable the always-on inbox');
 select is(public.dd_owner_comment_settings('c2000000-0000-4000-8000-000000000001')->>'notifications_enabled','true','comment notifications remain enabled after a legacy opt-out request');
 select is((select x->>'body' from jsonb_array_elements(public.dd_my_comment_notification_page()->'items') x where x->>'comment_id'=current_setting('test.activity_comment_id')),'A synthetic inbox comment.','activity shows the visible public comment text');
 select is((select x->'author'->>'kind' from jsonb_array_elements(public.dd_my_comment_notification_page()->'items') x where x->>'comment_id'=current_setting('test.activity_comment_id')),'anonymous','anonymous comments remain anonymous in activity');
