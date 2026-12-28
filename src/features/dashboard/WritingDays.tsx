@@ -27,7 +27,7 @@ function datesForWeek(today: string, offset: number) {
 function weekLabel(today: string, offset: number, start: Date, end: Date) {
   if (offset === 0) return 'This week'
   if (offset === -1) return 'Last week'
-  if (offset < -1 && offset >= -4) return \`\${Math.abs(offset)} weeks ago\`
+  if (offset < -1 && offset >= -4) return `${Math.abs(offset)} weeks ago`
 
   const currentYear = parseLocalDate(today).getFullYear()
   const sameYear = start.getFullYear() === end.getFullYear()
@@ -38,13 +38,13 @@ function weekLabel(today: string, offset: number, start: Date, end: Date) {
       day: 'numeric',
     }).format(value)
 
-  if (sameMonth) return \`\${date(start, true)}–\${date(end, false)}\`
-  if (sameYear) return \`\${date(start, true)}–\${date(end, true)}\`
-  const first = \`\${date(start, true)}, \${start.getFullYear()}\`
-  const last = \`\${date(end, true)}, \${end.getFullYear()}\`
+  if (sameMonth) return `${date(start, true)}–${date(end, false)}`
+  if (sameYear) return `${date(start, true)}–${date(end, true)}`
+  const first = `${date(start, true)}, ${start.getFullYear()}`
+  const last = `${date(end, true)}, ${end.getFullYear()}`
   if (start.getFullYear() === currentYear && end.getFullYear() === currentYear)
-    return \`\${date(start, true)}–\${date(end, true)}\`
-  return \`\${first}–\${last}\`
+    return `${date(start, true)}–${date(end, true)}`
+  return `${first}–${last}`
 }
 
 export function calculateWritingStreak(activeDates: Iterable<string>, today = localDay()) {
@@ -100,14 +100,15 @@ export function WritingDays({
   const streakLabel =
     streak === 0
       ? 'No current writing streak'
-      : \`\${streak} day\${streak === 1 ? '' : 's'} in a row\${todayWritten ? ', written today' : ', today is still open'}\`
+      : `${streak} day${streak === 1 ? '' : 's'} in a row${todayWritten ? ', written today' : ', today is still open'}`
 
   return (
-    <section className="home-week-panel writing-days" aria-labelledby={\`writing-days-\${id}\`}>
+    <section className="home-week-panel writing-days" aria-labelledby={`writing-days-${id}`}>
       <div className="home-section-heading writing-days-heading">
-        <h2 id={\`writing-days-\${id}\`}>Writing days</h2>
+        <h2 id={`writing-days-${id}`}>Writing days</h2>
         <span
-          className={\`writing-streak\${streak ? ' is-active' : ''}\`}
+          className={`writing-streak${streak ? ' is-active' : ''}`}
+          role="img"
           aria-label={streakLabel}
           title={streakLabel}
         >
@@ -144,7 +145,7 @@ export function WritingDays({
       <ol
         className="home-week-days"
         aria-busy={calendarState === 'loading'}
-        aria-label={\`\${label}, Monday through Sunday\`}
+        aria-label={`${label}, Monday through Sunday`}
         onTouchStart={(event) => {
           touchStart.current = {
             x: event.touches[0]?.clientX ?? 0,
@@ -169,9 +170,9 @@ export function WritingDays({
               {active ? (
                 <Link
                   aria-current={currentDay ? 'date' : undefined}
-                  className={\`home-week-day is-written\${currentDay ? ' is-today' : ''}\`}
-                  to={\`/app/journal?date=\${key}\`}
-                  aria-label={\`\${dayLabel}, open saved entries\${currentDay ? ', today' : ''}\`}
+                  className={`home-week-day is-written${currentDay ? ' is-today' : ''}`}
+                  to={`/app/journal?date=${key}`}
+                  aria-label={`${dayLabel}, open saved entries${currentDay ? ', today' : ''}`}
                 >
                   <span aria-hidden="true">{dayName}</span>
                   <strong>{date.getDate()}</strong>
@@ -182,8 +183,8 @@ export function WritingDays({
               ) : (
                 <span
                   aria-current={currentDay ? 'date' : undefined}
-                  className={\`home-week-day\${currentDay ? ' is-today' : ''}\`}
-                  aria-label={\`\${dayLabel}\${currentDay ? ', today' : ''}\`}
+                  className={`home-week-day${currentDay ? ' is-today' : ''}`}
+                  aria-label={`${dayLabel}${currentDay ? ', today' : ''}`}
                 >
                   <span aria-hidden="true">{dayName}</span>
                   <strong>{date.getDate()}</strong>
