@@ -366,7 +366,7 @@ export default function CloudDashboard({
               {status === 'ready' && !rows.length && (
                 <div className="empty-state">
                   <h3>
-                    {overview?.total ||
+                    {
                     search ||
                     mood !== 'All moods' ||
                     date ||
