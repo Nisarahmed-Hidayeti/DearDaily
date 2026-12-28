@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { journalStats } from './journalStats'
+import { journalStats } from '../journal/journalStats'
 import {
   localDay,
   readJournalOverview,
