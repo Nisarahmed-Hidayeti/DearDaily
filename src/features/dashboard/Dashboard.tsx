@@ -284,19 +284,30 @@ function DeviceJournalPage() {
 export default function Dashboard({ library = false }: { library?: boolean }) {
   const { session, loading } = useAuth()
   const offline = useOffline()
+  const { search } = useLocation()
+  // Home and the journal share a route component. Initialize filters from the new URL.
+  const viewKey = library ? 'journal' + search : 'home'
   if (offline?.localMode && !offline.ready)
     return <LoadingState>Opening your offline journal…</LoadingState>
   if (offline?.localMode && offline.device)
-    return <OfflineDashboard key={offline.device.account} library={library} />
+    return (
+      <OfflineDashboard
+        key={offline.device.account + ':' + viewKey}
+        library={library}
+      />
+    )
   if (loading) return <LoadingState>Restoring your account…</LoadingState>
   if (session && !journalEnabled) return <CloudUnavailable />
   if (session)
     return (
       <RequireAccount>
         <Suspense fallback={<LoadingState>Opening your journal…</LoadingState>}>
-          <CloudDashboard key={session.user.id} library={library} />
+          <CloudDashboard
+            key={session.user.id + ':' + viewKey}
+            library={library}
+          />
         </Suspense>
       </RequireAccount>
     )
-  return library ? <DeviceJournalPage /> : <GuestHome />
+  return library ? <DeviceJournalPage key={viewKey} /> : <GuestHome />
 }
