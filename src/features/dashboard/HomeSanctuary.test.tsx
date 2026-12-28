@@ -70,9 +70,14 @@ it('keeps primary memories distinct from recent pages when enough alternatives e
       <HomeSanctuary memories={entries} recentEntries={entries.slice(0, 3)} />
     </MemoryRouter>,
   )
-  const idFromLink = (link: Element) => link.getAttribute('href')?.split('/').at(-1)
-  const memoryIds = Array.from(container.querySelectorAll('.home-memory-title')).map(idFromLink)
-  const recentIds = Array.from(container.querySelectorAll('.home-recent-card')).map(idFromLink)
+  const idFromLink = (link: Element) =>
+    link.getAttribute('href')?.split('/').at(-1)
+  const memoryIds = Array.from(
+    container.querySelectorAll('.home-memory-title'),
+  ).map(idFromLink)
+  const recentIds = Array.from(
+    container.querySelectorAll('.home-recent-card'),
+  ).map(idFromLink)
   expect(memoryIds.some((id) => recentIds.includes(id))).toBe(false)
 })
 
@@ -207,4 +212,85 @@ it('hides a memory from Home and supports undo', async () => {
   expect(
     await screen.findByRole('link', { name: /Hide me/ }),
   ).toBeInTheDocument()
+})
+
+it('marks saved days, keeps today distinct, and opens the correct date across weeks', () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12))
+  render(
+    <MemoryRouter>
+      <HomeSanctuary activeDates={['2026-12-28', '2026-12-27']} />
+    </MemoryRouter>,
+  )
+  const day = screen.getByRole('link', { name: /open saved entries, today/ })
+  expect(day).toHaveAttribute('href', '/app/journal?date=2026-12-28')
+  expect(day.querySelector('.day-check svg')).toBeInTheDocument()
+  expect(document.querySelectorAll('.day-check svg')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Previous week' }))
+  expect(
+    screen.getByRole('link', { name: /open saved entries/ }),
+  ).toHaveAttribute('href', '/app/journal?date=2026-12-27')
+  fireEvent.click(screen.getByRole('button', { name: 'Current week' }))
+  expect(
+    screen.getByRole('link', { name: /open saved entries, today/ }),
+  ).toBeVisible()
+})
+
+it('offers new illustrated ideas without creating pages and keeps the question in sync with Write', () => {
+  render(
+    <MemoryRouter>
+      <HomeSanctuary />
+    </MemoryRouter>,
+  )
+  const first = screen
+    .getByRole('link', { name: /Write this reflection/ })
+    .getAttribute('href')
+  const ideas = screen.getByRole('region', { name: 'Writing ideas' })
+  const before = ideas.textContent
+  fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }))
+  expect(ideas.textContent).not.toBe(before)
+  expect(ideas.querySelectorAll('a[href^="/app/write?prompt="]')).toHaveLength(
+    3,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Another reflection' }))
+  const href = screen
+    .getByRole('link', { name: /Write this reflection/ })
+    .getAttribute('href')
+  expect(href).not.toBe(first)
+  expect(
+    new URL(href!, 'https://deardaily.test').searchParams.get('prompt'),
+  ).toBe(screen.getByRole('heading', { level: 1 }).textContent)
+})
+
+it('keeps a failed thought editable and retries a private save with the same insert id', async () => {
+  const save = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('Network'))
+    .mockResolvedValueOnce(undefined)
+  render(
+    <MemoryRouter>
+      <HomeSanctuary onSaveThought={save} />
+    </MemoryRouter>,
+  )
+  const field = screen.getByRole('textbox', { name: 'Quick entry' })
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  fireEvent.change(field, { target: { value: 'A private thought.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  const retry = await screen.findByRole('button', { name: 'Retry' })
+  expect(field).toHaveValue('A private thought.')
+  expect(save).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({
+      body: 'A private thought.',
+      mood: null,
+      status: 'saved',
+      title: '',
+    }),
+  )
+  fireEvent.click(retry)
+  expect(
+    await screen.findByRole('link', { name: /Open entry/ }),
+  ).toHaveAttribute('href', '/app/write/' + save.mock.calls[0][0])
+  expect(save.mock.calls[0][0]).toBe(save.mock.calls[1][0])
+  expect(field).toHaveValue('')
 })

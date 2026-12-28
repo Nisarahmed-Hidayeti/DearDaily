@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom'
 import { useState } from 'react'
 import {
   readSortPreference,
@@ -34,7 +35,11 @@ export function useLocalJournalFilters({
     ),
   )
   const [mood, setMood] = useState('All moods')
-  const [date, setDate] = useState('')
+  const { search: queryString } = useLocation()
+  const [date, setDate] = useState(() => {
+    const selected = new URLSearchParams(queryString).get('date')
+    return selected && /^\d{4}-\d{2}-\d{2}$/.test(selected) ? selected : ''
+  })
   const [seed] = useState(() => crypto.randomUUID())
 
   function onApply(nextOrder: JournalSort, nextMood: string, nextDate: string) {

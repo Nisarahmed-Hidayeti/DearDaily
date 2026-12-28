@@ -1,8 +1,12 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  CalendarDays,
+  Check,
+  Sun,
+  Sunrise,
+  Sunset,
+  Moon,
   ChevronRight,
   EyeOff,
   ImagePlus,
@@ -19,22 +23,47 @@ import {
   selectHomeMemories,
   suggestedCover,
 } from './homeMemories'
+import {
+  DailyScene,
+  QuickEntry,
+  WritingIdeas,
+  type SaveThought,
+} from './HomeWriting'
 import './home.css'
 
-const prompts = [
-  'What felt quietly good about today?',
-  'What would you like to remember from this week?',
-  'What is taking up space in your mind right now?',
-  'When did you feel most like yourself today?',
-  'What small thing are you grateful you noticed?',
-  'What can you let be unfinished for now?',
-  'What would you tell a friend having your kind of day?',
-]
-const alternatePrompts = ['A letter to my future self', 'Three good things']
+function clock() {
+  const now = new Date()
+  const hour = now.getHours()
+  const period = hour < 5 || hour >= 21 ? 3 : hour < 11 ? 0 : hour < 17 ? 1 : 2
+  return { today: localDay(now), period }
+}
 
-function promptFor(date: string) {
-  const day = Number(date.slice(-2))
-  return prompts[(day - 1) % prompts.length]
+function useLocalTime() {
+  const [time, setTime] = useState(clock)
+  useEffect(() => {
+    let timer: number
+    const update = () => {
+      window.clearTimeout(timer)
+      const next = clock()
+      setTime((previous) =>
+        previous.today === next.today && previous.period === next.period
+          ? previous
+          : next,
+      )
+      const now = new Date()
+      timer = window.setTimeout(
+        update,
+        3600000 - (now.getMinutes() * 60 + now.getSeconds()) * 1000,
+      )
+    }
+    update()
+    window.addEventListener('focus', update)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', update)
+    }
+  }, [])
+  return time
 }
 
 export function findOnThisDay(memories: HomeMemory[], today = localDay()) {
@@ -68,6 +97,8 @@ type HomeSanctuaryProps = {
   recentEntries?: HomeMemory[]
   publishedStories?: HomePublishedStory[]
   activeDates?: string[]
+  onSaveThought?: SaveThought
+  calendarState?: 'ready' | 'loading' | 'error'
   activity?: ReactNode
   onWeekChange?: (offset: number) => void
   onUseArtwork?: (
@@ -124,18 +155,20 @@ function EntryArtwork({
   suggestedId,
   className,
   privateMedia = true,
+  priority = false,
 }: {
   entry: HomeMemory
   suggestedId?: string
   className: string
   privateMedia?: boolean
+  priority?: boolean
 }) {
   if (hasCover(entry))
     return (
       <PageCover
         className={className}
         size="thumbnail"
-        priority={className.includes('hero')}
+        priority={className.includes('hero') && priority}
         privateMedia={privateMedia && entry.cover?.cover === 'upload'}
         document={coverDocument(entry)}
         preset={entry.cover_preset}
@@ -152,8 +185,8 @@ function EntryArtwork({
       className={className}
       src={artwork.thumbnail}
       alt=""
-      loading={className.includes('hero') ? 'eager' : 'lazy'}
-      fetchPriority={className.includes('hero') ? 'high' : undefined}
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined}
       decoding="async"
       width="800"
       height="520"
@@ -167,12 +200,15 @@ export function HomeSanctuary({
   recentEntries = [],
   publishedStories = [],
   activeDates = [],
+  onSaveThought,
+  calendarState = 'ready',
   activity,
   onWeekChange,
   onUseArtwork,
   workspaceKey = 'guest',
 }: HomeSanctuaryProps) {
-  const today = localDay()
+  const { today, period } = useLocalTime()
+  const PeriodIcon = [Sunrise, Sun, Sunset, Moon][period]
   const [seed] = useState(() => crypto.randomUUID())
   const hiddenKey = `deardaily.home-hidden.v1:${workspaceKey}`
   const [hiddenState, setHiddenState] = useState(() => ({
@@ -193,7 +229,6 @@ export function HomeSanctuary({
   }, [memories, onThisDay, recentEntries, seed, today, hidden])
   const [activeIndex, setActiveIndex] = useState(0)
   const [weekOffset, setWeekOffset] = useState(0)
-  const [prompt, setPrompt] = useState(() => promptFor(today))
   const [sheet, setSheet] = useState<{
     entry: HomeMemory
     coverId: PhotoCoverId
@@ -208,7 +243,10 @@ export function HomeSanctuary({
   } | null>(null)
   const memoryTrack = useRef<HTMLDivElement>(null)
   const days = weekDates(today, weekOffset)
-  const written = new Set(activeDates)
+  const written = new Set([
+    ...activeDates,
+    ...recentEntries.map((e) => e.entry_date),
+  ])
   const shownIndex = Math.min(activeIndex, Math.max(0, selected.length - 1))
   const current = selected[shownIndex]
   const visibleMemories = selected.map((entry) => {
@@ -221,7 +259,6 @@ export function HomeSanctuary({
         }
       : entry
   })
-  const promptChoices = [prompt, ...alternatePrompts]
 
   function goToMemory(index: number) {
     const bounded = Math.max(0, Math.min(selected.length - 1, index))
@@ -274,7 +311,10 @@ export function HomeSanctuary({
       const undo = await onUseArtwork(sheet.entry, sheet.coverId)
       if (!undo) return
       const entry = sheet.entry
-      setAppliedArtwork((current) => ({ ...current, [entry.id]: sheet.coverId }))
+      setAppliedArtwork((current) => ({
+        ...current,
+        [entry.id]: sheet.coverId,
+      }))
       setSheet(null)
       setToast({
         text: 'Cover added',
@@ -314,7 +354,7 @@ export function HomeSanctuary({
       return
     }
     setHiddenState({ key: hiddenKey, values: next })
-    setActiveIndex(0)
+    goToMemory(0)
     setToast({
       text: 'Memory hidden',
       undo: async () => {
@@ -335,318 +375,323 @@ export function HomeSanctuary({
     <section className="home-dashboard" aria-label="Journal Home">
       <header className="home-dashboard-top">
         <div>
-          <p className="home-date-eyebrow">Your journal</p>
-          <time dateTime={today}>{formatLocalDate(parseLocalDate(today))}</time>
-        </div>
-        {activity}
-      </header>
-
-      {current ? (
-        <section className="home-memories" aria-label="Memory carousel">
-          <div className="home-section-heading">
-            <h1>Remember this?</h1>
-            {selected.length > 1 && (
-              <span aria-live="polite" className="home-memory-count">
-                {shownIndex + 1} / {selected.length}
-              </span>
-            )}
-          </div>
-          <div
-            ref={memoryTrack}
-            className="home-memory-track"
-            role="region"
-            aria-label="Your memories"
-            tabIndex={0}
-            onScroll={syncActiveMemory}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowLeft') goToMemory(shownIndex - 1)
-              if (event.key === 'ArrowRight') goToMemory(shownIndex + 1)
-            }}
-          >
-            {visibleMemories.map((entry, index) => {
-              const fallback = !hasCover(entry)
-              const artwork = fallback ? suggestedCover(entry) : null
-              return (
-                <article
-                  className={`home-memory-card${index === shownIndex ? ' is-active' : ''}`}
-                  key={entry.id}
-                  aria-label={`Memory ${index + 1} of ${selected.length}`}
-                  data-memory-index={index}
-                >
-                  {fallback ? (
-                    <button
-                      className="home-memory-artwork-button"
-                      type="button"
-                      aria-label={`Preview suggested artwork for ${entryTitle(entry.title, entry.entry_date)}`}
-                      onClick={() => {
-                        if (artwork) setSheet({ entry, coverId: artwork.id })
-                      }}
-                    >
-                      <EntryArtwork
-                        entry={entry}
-                        className="home-memory-artwork home-memory-artwork-hero"
-                      />
-                      <span className="home-memory-artwork-hint">
-                        <ImagePlus size={15} aria-hidden="true" /> Suggested
-                        artwork
-                      </span>
-                    </button>
-                  ) : (
-                    <Link
-                      className="home-memory-artwork-link"
-                      to={`/app/write/${entry.id}`}
-                      aria-label={`Open ${entryTitle(entry.title, entry.entry_date)}`}
-                    >
-                      <EntryArtwork
-                        entry={entry}
-                        className="home-memory-artwork home-memory-artwork-hero"
-                      />
-                    </Link>
-                  )}
-                  <div className="home-memory-copy">
-                    <div>
-                      <p className="home-memory-age">
-                        {memoryAgeLabel(entry.entry_date, today)}
-                      </p>
-                      <Link
-                        className="home-memory-title"
-                        to={`/app/write/${entry.id}`}
-                      >
-                        {entryTitle(entry.title, entry.entry_date)}
-                        <ChevronRight size={19} aria-hidden="true" />
-                      </Link>
-                      <time dateTime={entry.entry_date}>
-                        {formatLocalDate(parseLocalDate(entry.entry_date))}
-                      </time>
-                    </div>
-                    <div className="home-memory-actions">
-                      {fallback && onUseArtwork && (
-                        <button
-                          className="home-memory-use"
-                          type="button"
-                          onClick={() =>
-                            artwork && setSheet({ entry, coverId: artwork.id })
-                          }
-                          aria-label={`Choose artwork for ${entryTitle(entry.title, entry.entry_date)}`}
-                        >
-                          <ImagePlus size={17} aria-hidden="true" />
-                        </button>
-                      )}
-                      <button
-                        className="home-memory-use home-memory-hide"
-                        type="button"
-                        aria-label={`Hide ${entryTitle(entry.title, entry.entry_date)} from Home`}
-                        onClick={() => hideMemory(entry)}
-                      >
-                        <EyeOff size={16} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-          {selected.length > 1 && (
-            <div className="home-carousel-controls">
-              <button
-                className="home-carousel-arrow"
-                type="button"
-                aria-label="Previous memory"
-                disabled={activeIndex === 0}
-                onClick={() => goToMemory(shownIndex - 1)}
-              >
-                <ArrowLeft size={18} aria-hidden="true" />
-              </button>
-              <div
-                className="home-carousel-dots"
-                role="group"
-                aria-label="Choose a memory"
-              >
-                {selected.map((entry, index) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className={index === activeIndex ? 'is-active' : ''}
-                    aria-label={`Memory ${index + 1}`}
-                    aria-current={index === activeIndex ? 'true' : undefined}
-                    onClick={() => goToMemory(index)}
-                  />
-                ))}
-              </div>
-              <button
-                className="home-carousel-arrow"
-                type="button"
-                aria-label="Next memory"
-                disabled={activeIndex >= selected.length - 1}
-                onClick={() => goToMemory(shownIndex + 1)}
-              >
-                <ArrowRight size={18} aria-hidden="true" />
-              </button>
-            </div>
-          )}
-        </section>
-      ) : (
-        <section
-          className="home-prompt-card"
-          aria-label="Daily reflection prompt"
-        >
-          <div className="home-prompt-art" aria-hidden="true">
-            <span>✧</span>
-          </div>
-          <div className="home-prompt-content">
-            <p className="home-memory-age">A moment for you</p>
-            <Link
-              className="home-prompt-link"
-              aria-label={`Write this reflection: ${prompt}`}
-              to={`/app/write?prompt=${encodeURIComponent(prompt)}`}
-            >
-              <h1>{prompt}</h1>
-              <ChevronRight size={21} aria-hidden="true" />
-            </Link>
-            <div
-              className="home-prompt-alternates"
-              aria-label="Other writing prompts"
-            >
-              {promptChoices.slice(1).map((choice) => (
-                <button
-                  key={choice}
-                  type="button"
-                  onClick={() => setPrompt(choice)}
-                >
-                  {choice}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section className="home-week-panel" aria-label="Writing calendar">
-        <div className="home-section-heading">
-          <h2>
-            <CalendarDays size={18} aria-hidden="true" /> Writing days
-          </h2>
-          <nav className="home-week-nav" aria-label="Change week">
-            <button
-              type="button"
-              aria-label="Previous week"
-              onClick={() => changeWeek(weekOffset - 1)}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label="Current week"
-              disabled={weekOffset === 0}
-              onClick={() => changeWeek(0)}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              aria-label="Next week"
-              disabled={weekOffset >= 0}
-              onClick={() => changeWeek(weekOffset + 1)}
-            >
-              <ArrowRight size={16} aria-hidden="true" />
-            </button>
-          </nav>
-        </div>
-        <ol className="home-week-days" aria-label="Seven local calendar days">
-          {days.map(({ date, key }) => {
-            const active = written.has(key)
-            const currentDay = key === today
-            const label = new Intl.DateTimeFormat(undefined, {
+          <span className="home-time">
+            <PeriodIcon size={17} aria-hidden="true" />
+            {['Morning', 'Afternoon', 'Evening', 'Night'][period]} ·{' '}
+            {today.slice(0, 4)}
+          </span>
+          <time dateTime={today}>
+            {new Intl.DateTimeFormat(undefined, {
               weekday: 'long',
               month: 'long',
               day: 'numeric',
-            }).format(date)
-            return (
-              <li key={key}>
-                {active ? (
-                  <Link
-                    className={`home-week-day is-written${currentDay ? ' is-today' : ''}`}
-                    to={`/app/journal?date=${key}`}
-                    aria-label={`${label}, open saved entries${currentDay ? ', today' : ''}`}
+            }).format(parseLocalDate(today))}
+          </time>
+        </div>
+        {activity}
+      </header>
+      <div className="home-lead">
+        {current ? (
+          <section className="memory-stage" aria-label="Memory carousel">
+            <div className="home-section-heading">
+              <h1>From your journal</h1>
+              {selected.length > 1 && (
+                <span aria-live="polite" className="home-memory-count">
+                  {shownIndex + 1} / {selected.length}
+                </span>
+              )}
+            </div>
+            <div
+              ref={memoryTrack}
+              className="home-memory-track"
+              role="region"
+              aria-label="Your memories"
+              tabIndex={0}
+              onScroll={syncActiveMemory}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+                  event.preventDefault()
+                if (event.key === 'ArrowLeft') goToMemory(shownIndex - 1)
+                if (event.key === 'ArrowRight') goToMemory(shownIndex + 1)
+              }}
+            >
+              {visibleMemories.map((entry, index) => {
+                const fallback = !hasCover(entry)
+                const artwork = fallback ? suggestedCover(entry) : null
+                return (
+                  <article
+                    className={`home-memory-card${index === shownIndex ? ' is-active' : ''}`}
+                    key={entry.id}
+                    aria-label={`Memory ${index + 1} of ${selected.length}`}
+                    data-memory-index={index}
                   >
-                    <span aria-hidden="true">
-                      {new Intl.DateTimeFormat(undefined, {
-                        weekday: 'narrow',
-                      }).format(date)}
-                    </span>
-                    <strong>{date.getDate()}</strong>
-                    <i aria-hidden="true" />
-                  </Link>
-                ) : (
-                  <span
-                    className={`home-week-day${currentDay ? ' is-today' : ''}`}
-                    aria-label={`${label}${currentDay ? ', today' : ''}`}
-                  >
-                    <span aria-hidden="true">
-                      {new Intl.DateTimeFormat(undefined, {
-                        weekday: 'narrow',
-                      }).format(date)}
-                    </span>
-                    <strong>{date.getDate()}</strong>
-                    <i aria-hidden="true" />
-                  </span>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-      </section>
-
-      {!!recentEntries.length && (
-        <section
-          className="home-content-section home-recent-section"
-          aria-labelledby="home-recent-title"
-        >
-          <div className="home-section-heading">
-            <h2 id="home-recent-title">Recent pages</h2>
-            <Link className="home-section-link" to="/app/journal">
-              My Journal <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          </div>
-          <div className="home-recent-grid">
-            {recentEntries.slice(0, 3).map((entry) => {
-              const artwork = hasCover(entry) ? null : suggestedCover(entry)
-              return (
-                <Link
-                  className="home-recent-card"
-                  key={entry.id}
-                  to={`/app/write/${entry.id}`}
+                    {fallback && onUseArtwork ? (
+                      <button
+                        className="home-memory-artwork-button"
+                        type="button"
+                        aria-label={`Preview suggested artwork for ${entryTitle(entry.title, entry.entry_date)}`}
+                        onClick={() => {
+                          if (artwork) setSheet({ entry, coverId: artwork.id })
+                        }}
+                      >
+                        <EntryArtwork
+                          entry={entry}
+                          className="home-memory-artwork home-memory-artwork-hero"
+                          priority={index === 0}
+                        />
+                        <span className="home-memory-artwork-hint">
+                          <ImagePlus size={15} aria-hidden="true" /> Suggested
+                          artwork
+                        </span>
+                      </button>
+                    ) : (
+                      <Link
+                        className="home-memory-artwork-link"
+                        to={`/app/write/${entry.id}`}
+                        aria-hidden="true"
+                        tabIndex={-1}
+                      >
+                        <EntryArtwork
+                          entry={entry}
+                          className="home-memory-artwork home-memory-artwork-hero"
+                          priority={index === 0}
+                        />
+                      </Link>
+                    )}
+                    <div className="home-memory-copy">
+                      <div>
+                        <p className="home-memory-age">
+                          {memoryAgeLabel(entry.entry_date, today)}
+                        </p>
+                        <Link
+                          className="home-memory-title"
+                          to={`/app/write/${entry.id}`}
+                        >
+                          {entryTitle(entry.title, entry.entry_date)}
+                          <ChevronRight size={19} aria-hidden="true" />
+                        </Link>
+                        <time dateTime={entry.entry_date}>
+                          {formatLocalDate(parseLocalDate(entry.entry_date))}
+                        </time>
+                      </div>
+                      <div className="home-memory-actions">
+                        {fallback && onUseArtwork && (
+                          <button
+                            className="home-memory-use"
+                            type="button"
+                            onClick={() =>
+                              artwork &&
+                              setSheet({ entry, coverId: artwork.id })
+                            }
+                            aria-label={`Choose artwork for ${entryTitle(entry.title, entry.entry_date)}`}
+                          >
+                            <ImagePlus size={17} aria-hidden="true" />
+                          </button>
+                        )}
+                        <button
+                          className="home-memory-use home-memory-hide"
+                          type="button"
+                          aria-label={`Hide ${entryTitle(entry.title, entry.entry_date)} from Home`}
+                          onClick={() => hideMemory(entry)}
+                        >
+                          <EyeOff size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+            {selected.length > 1 && (
+              <div className="home-carousel-controls">
+                <button
+                  className="home-carousel-arrow"
+                  type="button"
+                  aria-label="Previous memory"
+                  disabled={shownIndex === 0}
+                  onClick={() => goToMemory(shownIndex - 1)}
                 >
-                  {hasCover(entry) ? (
+                  <ArrowLeft size={18} aria-hidden="true" />
+                </button>
+                <div
+                  className="home-carousel-dots"
+                  role="group"
+                  aria-label="Choose a memory"
+                >
+                  {selected.map((entry, index) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className={index === shownIndex ? 'is-active' : ''}
+                      aria-label={`Memory ${index + 1}`}
+                      aria-current={index === shownIndex ? 'true' : undefined}
+                      onClick={() => goToMemory(index)}
+                    />
+                  ))}
+                </div>
+                <button
+                  className="home-carousel-arrow"
+                  type="button"
+                  aria-label="Next memory"
+                  disabled={shownIndex >= selected.length - 1}
+                  onClick={() => goToMemory(shownIndex + 1)}
+                >
+                  <ArrowRight size={18} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </section>
+        ) : (
+          <DailyScene today={today} period={period} />
+        )}
+        <div className="home-aside">
+          <section className="home-week-panel" aria-label="Writing calendar">
+            <div className="home-section-heading">
+              <h2>Writing days</h2>
+              <nav className="home-week-nav" aria-label="Change week">
+                <button
+                  type="button"
+                  aria-label="Previous week"
+                  onClick={() => changeWeek(weekOffset - 1)}
+                >
+                  <ArrowLeft size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Current week"
+                  disabled={weekOffset === 0}
+                  onClick={() => changeWeek(0)}
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next week"
+                  disabled={weekOffset >= 0}
+                  onClick={() => changeWeek(weekOffset + 1)}
+                >
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </nav>
+            </div>
+            <ol
+              className="home-week-days"
+              aria-busy={calendarState === 'loading'}
+              aria-label="Seven local calendar days"
+            >
+              {days.map(({ date, key }) => {
+                const active = written.has(key)
+                const currentDay = key === today
+                const label = new Intl.DateTimeFormat(undefined, {
+                  weekday: 'long',
+                  month: 'long',
+                  day: 'numeric',
+                }).format(date)
+                return (
+                  <li key={key}>
+                    {active ? (
+                      <Link
+                        aria-current={currentDay ? 'date' : undefined}
+                        className={`home-week-day is-written${currentDay ? ' is-today' : ''}`}
+                        to={`/app/journal?date=${key}`}
+                        aria-label={`${label}, open saved entries${currentDay ? ', today' : ''}`}
+                      >
+                        <span aria-hidden="true">
+                          {new Intl.DateTimeFormat(undefined, {
+                            weekday: 'short',
+                          }).format(date)}
+                        </span>
+                        <strong>{date.getDate()}</strong>
+                        <span className="day-check" aria-hidden="true">
+                          <Check size={15} strokeWidth={3.4} />
+                        </span>
+                      </Link>
+                    ) : (
+                      <span
+                        aria-current={currentDay ? 'date' : undefined}
+                        className={`home-week-day${currentDay ? ' is-today' : ''}`}
+                        aria-label={`${label}${currentDay ? ', today' : ''}`}
+                      >
+                        <span aria-hidden="true">
+                          {new Intl.DateTimeFormat(undefined, {
+                            weekday: 'short',
+                          }).format(date)}
+                        </span>
+                        <strong>{date.getDate()}</strong>
+                        <span className="day-check" aria-hidden="true" />
+                      </span>
+                    )}
+                  </li>
+                )
+              })}
+            </ol>
+            {calendarState !== 'ready' && (
+              <small role="status">
+                {calendarState === 'loading'
+                  ? 'Checking writing days…'
+                  : 'Some writing days may be missing.'}
+              </small>
+            )}
+          </section>
+          {onSaveThought ? (
+            <QuickEntry
+              key={workspaceKey}
+              guest={workspaceKey === 'guest'}
+              onSave={onSaveThought}
+            />
+          ) : (
+            <Link className="home-offline-write" to="/app/write">
+              New page <ArrowRight size={18} />
+            </Link>
+          )}
+        </div>
+      </div>
+      <div
+        className={'home-shelf' + (recentEntries.length ? ' with-pages' : '')}
+      >
+        {!!recentEntries.length && (
+          <section
+            className="home-content-section home-recent-section"
+            aria-labelledby="home-recent-title"
+          >
+            <div className="home-section-heading">
+              <h2 id="home-recent-title">Recent pages</h2>
+              <Link className="home-section-link" to="/app/journal">
+                My Journal <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="home-recent-grid">
+              {recentEntries.slice(0, 3).map((entry) => {
+                const applied = appliedArtwork[entry.id]
+                const preview = applied
+                  ? { ...entry, cover: { cover: applied, position: 50 } }
+                  : entry
+                return (
+                  <Link
+                    className="home-recent-card"
+                    key={entry.id}
+                    to={`/app/write/${entry.id}`}
+                  >
                     <EntryArtwork
-                      entry={entry}
+                      entry={preview}
                       className="home-recent-artwork"
                     />
-                  ) : (
-                    <img
-                      className="home-recent-artwork"
-                      src={artwork!.thumbnail}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      width="800"
-                      height="520"
-                    />
-                  )}
-                  <span className="home-recent-meta">
-                    <time dateTime={entry.entry_date}>
-                      {formatLocalDate(parseLocalDate(entry.entry_date))}
-                    </time>
-                    <ChevronRight size={15} aria-hidden="true" />
-                  </span>
-                  <strong>{entryTitle(entry.title, entry.entry_date)}</strong>
-                </Link>
-              )
-            })}
-          </div>
-        </section>
-      )}
+                    <span className="home-recent-meta">
+                      <time dateTime={entry.entry_date}>
+                        {formatLocalDate(parseLocalDate(entry.entry_date))}
+                      </time>
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </span>
+                    <strong>{entryTitle(entry.title, entry.entry_date)}</strong>
+                  </Link>
+                )
+              })}
+            </div>
+          </section>
+        )}
 
+        <WritingIdeas today={today} />
+      </div>
       {!!publishedStories.length && (
         <section
           className="home-content-section home-published-section"

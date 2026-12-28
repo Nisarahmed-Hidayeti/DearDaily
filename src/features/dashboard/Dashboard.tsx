@@ -233,6 +233,10 @@ function GuestHome() {
         recentEntries={recentEntries}
         activeDates={activeDates}
         workspaceKey="guest"
+        onSaveThought={async (id, draft) => {
+          const result = await saveDeviceDraftIfUnchanged(draft, id, null)
+          if (!result.ok) throw new Error('Could not save on this device')
+        }}
         onUseArtwork={useSuggestedArtwork}
       />
       <p className="home-local-note">

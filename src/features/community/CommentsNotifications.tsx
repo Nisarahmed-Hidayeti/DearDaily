@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Modal } from '../../components/Shared'
+import { lazy, Suspense, useRef, useCallback, useEffect, useState } from 'react'
 import { Heart } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { commentsFeatureEnabled } from './commentsApi'
 import './comments.css'
+
+const ActivityPanel = lazy(() => import('./NotificationsPage'))
 
 export async function mayReadPrivateActivity(
   client: NonNullable<ReturnType<typeof useAuth>['client']>,
@@ -42,10 +45,14 @@ function ActivityHeart({
   client: ReturnType<typeof useAuth>['client']
   permanent: boolean
 }) {
+  const [open, setOpen] = useState(false)
+  const checking = useRef(false)
   const [unread, setUnread] = useState<number | null>(null)
   const refresh = useCallback(async () => {
     if (!client || !permanent || !commentsFeatureEnabled || !navigator.onLine)
       return
+    if (checking.current) return
+    checking.current = true
     try {
       if (!(await mayReadPrivateActivity(client))) {
         setUnread(null)
@@ -65,6 +72,8 @@ function ActivityHeart({
     } catch {
       // The indicator is intentionally quiet. A transient failure keeps its last
       // confirmed value and the full inbox reports any request failure.
+    } finally {
+      checking.current = false
     }
   }, [client, permanent])
 
@@ -94,17 +103,46 @@ function ActivityHeart({
   if (!commentsFeatureEnabled || !permanent || !client) return null
   const hasUnread = unread !== null && unread > 0
   return (
-    <Link
-      className="home-activity-trigger"
-      to="/app/notifications"
-      aria-label={hasUnread ? `Activity, ${unread} unread` : 'Activity'}
-      title="Activity"
-      onFocus={() => void refresh()}
-    >
-      <Heart size={20} aria-hidden="true" />
-      {hasUnread && (
-        <span className="home-activity-unread" aria-hidden="true" />
+    <>
+      <Link
+        className="home-activity-trigger"
+        onClick={(event) => {
+          if (
+            event.button !== 0 ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.metaKey ||
+            !window.matchMedia?.('(min-width: 960px)').matches
+          )
+            return
+          event.preventDefault()
+          setOpen(true)
+        }}
+        to="/app/notifications"
+        aria-label={hasUnread ? `Activity, ${unread} unread` : 'Activity'}
+        title="Activity"
+        onFocus={() => void refresh()}
+      >
+        <Heart size={20} aria-hidden="true" />
+        {hasUnread && (
+          <span className="home-activity-unread" aria-hidden="true" />
+        )}
+      </Link>
+      {open && (
+        <Modal
+          title="Activity"
+          className="home-inbox"
+          onClose={() => {
+            setOpen(false)
+            void refresh()
+          }}
+        >
+          <Suspense fallback={<p role="status">Checking activity…</p>}>
+            <ActivityPanel embedded />
+          </Suspense>
+        </Modal>
       )}
-    </Link>
+    </>
   )
 }
