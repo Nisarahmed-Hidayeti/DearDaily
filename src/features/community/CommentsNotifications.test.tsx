@@ -1,5 +1,11 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../auth/AuthProvider', () => ({ useAuth: vi.fn() }))
@@ -51,7 +57,10 @@ async function mountActivityHeart({
     await import('./CommentsNotifications')
   render(
     <MemoryRouter>
-      <CommentsNotifications />
+      <Routes>
+        <Route path="/" element={<CommentsNotifications />} />
+        <Route path="/app/notifications" element={<h1>Full inbox</h1>} />
+      </Routes>
     </MemoryRouter>,
   )
   return rpc
@@ -62,6 +71,7 @@ describe('Home Activity entry point', () => {
   afterEach(() => {
     cleanup()
     vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
   })
 
   it('quietly checks unread activity and opens the full inbox', async () => {
@@ -75,6 +85,42 @@ describe('Home Activity entry point', () => {
     expect(
       screen.queryByText(/comment|story title|anonymous/i),
     ).not.toBeInTheDocument()
+  })
+
+  it('opens a desktop side panel with a working full-page link and close button', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 960px)',
+    }))
+    await mountActivityHeart()
+    const heart = await screen.findByRole('link', {
+      name: /Activity, 2 unread/,
+    })
+    fireEvent.click(heart)
+    expect(await screen.findByRole('dialog', { name: 'Activity' })).toHaveClass(
+      'home-inbox',
+    )
+    expect(
+      await screen.findByRole('link', { name: 'Open full page' }),
+    ).toHaveAttribute('href', '/app/notifications')
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(heart)
+    fireEvent.click(await screen.findByRole('link', { name: 'Open full page' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Full inbox' }),
+    ).toBeVisible()
+  })
+
+  it('opens the dedicated Activity route directly on small screens', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    await mountActivityHeart()
+    fireEvent.click(
+      await screen.findByRole('link', { name: /Activity, 2 unread/ }),
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Full inbox' }),
+    ).toBeVisible()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows no unread dot when the count is zero', async () => {
