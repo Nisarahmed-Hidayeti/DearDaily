@@ -117,7 +117,7 @@ describe('full Activity inbox', () => {
       document.querySelector('time[datetime="2026-12-27T10:15:00.000Z"]'),
     ).toBeVisible()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Open conversation' }),
+      screen.getByRole('button', { name: 'View comment on Synthetic story title' }),
     )
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
@@ -129,20 +129,29 @@ describe('full Activity inbox', () => {
     })
   })
 
-  it('marks an item read without leaving the feed', async () => {
-    const rpc = await mountPage()
+  it('does not send a redundant read request for an already-read item', async () => {
+    const rpc = await mountPage({
+      page: {
+        items: [{ ...notice, read_at: '2026-12-28T09:00:00.000Z' }],
+        has_more: false,
+        next_cursor: null,
+      },
+      count: 0,
+    })
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Mark read' }),
-    )
-    await waitFor(() =>
-      expect(rpc).toHaveBeenCalledWith('dd_mark_comment_notification_read', {
-        p_notification_id: notice.id,
+      await screen.findByRole('button', {
+        name: 'View comment on Synthetic story title',
       }),
     )
-    expect(
-      screen.queryByRole('button', { name: 'Mark read' }),
-    ).not.toBeInTheDocument()
-    expect(screen.getByText('Synthetic story title')).toBeVisible()
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        `/explore/published/${notice.story_id}?comment=${notice.comment_id}#comments`,
+      ),
+    )
+    expect(rpc).not.toHaveBeenCalledWith(
+      'dd_mark_comment_notification_read',
+      { p_notification_id: notice.id },
+    )
   })
 
   it('shows empty, error, and MFA states without exposing the feed', async () => {
