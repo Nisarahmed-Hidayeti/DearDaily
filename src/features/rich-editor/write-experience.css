@@ -25,22 +25,67 @@
   width: min(100%, 980px);
 }
 
-.editor-page .journal-reflection-prompt {
-  width: min(100%, 760px);
-  margin: 14px auto 0;
-  padding: 12px 16px;
-  border-inline-start: 3px solid var(--accent);
-  border-radius: 0 10px 10px 0;
+.journal-reflection-popover {
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(260px, calc(100dvh - 48px));
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, currentColor);
+  border-radius: 24px;
   background: var(--surface);
   color: var(--text);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 36%);
 }
 
-.editor-page .journal-reflection-prompt p {
+.journal-reflection-popover::backdrop {
+  background: rgb(9 5 17 / 62%);
+  backdrop-filter: blur(4px);
+}
+
+.journal-reflection-popover-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 24px;
+}
+
+.journal-reflection-popover-content > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.journal-reflection-popover-content p {
   margin: 0;
 }
 
-.editor-page .journal-reflection-prompt .eyebrow {
-  margin-block-end: 4px;
+.journal-reflection-popover-content .eyebrow {
+  margin-block-end: 10px;
+  color: var(--accent);
+}
+
+.journal-reflection-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .journal-reflection-popover[open] {
+    animation: reflection-pop-in 180ms ease-out both;
+  }
+
+  @keyframes reflection-pop-in {
+    from { opacity: 0; transform: translateY(8px) scale(.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
 }
 
 .editor-page .writer-storage-state {
