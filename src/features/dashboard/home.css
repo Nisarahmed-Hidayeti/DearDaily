@@ -487,7 +487,7 @@
 .home-memory-track {
   position: relative;
   display: flex;
-  gap: 10px;
+  gap: 0;
   min-width: 0;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
@@ -542,15 +542,9 @@
 .home-memory-copy button {
   pointer-events: auto;
 }
-.home-memory-copy time {
-  font: 500 13px/1.45 var(--home-ui);
-  color: #eee6f6;
-  display: block;
-  margin-top: 10px;
-}
 .home-memory-card .home-memory-title {
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-size: clamp(1.65rem, 3.3cqi, 2.6rem);
@@ -800,13 +794,8 @@
   .home-memory-card {
     min-height: 283px;
   }
-  .home-memory-track:has(.home-memory-card + .home-memory-card)
-    .home-memory-card {
-    flex-basis: calc(100% - 22px);
-  }
-  .home-memory-track:has(.home-memory-card + .home-memory-card):after {
-    content: '';
-    flex: 0 0 12px;
+  .home-memory-card {
+    flex-basis: 100%;
   }
   .home-memory-track:has(.home-memory-card + .home-memory-card)
     .home-memory-copy {

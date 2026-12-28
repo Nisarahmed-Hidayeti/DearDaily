@@ -62,6 +62,36 @@ it('shows a memory carousel without exposing private body, mood, or tags', async
   ).not.toBeInTheDocument()
 })
 
+it('leads with a different private journal entry on each reload until the entries have rotated', () => {
+  const memories = [
+    memory('rotation-a', '2026-12-01', 'First private memory'),
+    memory('rotation-b', '2026-11-21', 'Second private memory'),
+    memory('rotation-c', '2026-11-10', 'Third private memory'),
+    memory('rotation-d', '2026-10-30', 'Fourth private memory'),
+  ]
+  const leadIds: string[] = []
+  const storageKey = 'deardaily.home-lead.v1:guest'
+
+  for (let index = 0; index < memories.length; index += 1) {
+    const view = render(
+      <MemoryRouter>
+        <HomeSanctuary memories={memories} />
+      </MemoryRouter>,
+    )
+    const href = view.container
+      .querySelector('.home-memory-title')
+      ?.getAttribute('href')
+    expect(href).toBeTruthy()
+    leadIds.push(href!.split('/').at(-1)!)
+    expect(JSON.parse(localStorage.getItem(storageKey) ?? '[]')).toContain(
+      leadIds.at(-1),
+    )
+    view.unmount()
+  }
+
+  expect([...new Set(leadIds)]).toHaveLength(memories.length)
+})
+
 it('keeps primary memories distinct from recent pages when enough alternatives exist', () => {
   const entries = Array.from({ length: 10 }, (_, index) =>
     memory(`entry-${index}`, `2026-12-${String(27 - index).padStart(2, '0')}`),
