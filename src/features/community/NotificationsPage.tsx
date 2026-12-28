@@ -348,8 +348,8 @@ function NotificationsForAccount({
                 <button
                   type="button"
                   className="activity-card-open"
-                  aria-label={`Open conversation on ${notice.story_title} by ${authorLabel(notice.author)}`}
-                  title="Open conversation"
+                  aria-label={`View comment on ${notice.story_title}`}
+                  title="View comment"
                   disabled={busyId === notice.id}
                   onClick={() => void openNotice(notice)}
                 >
