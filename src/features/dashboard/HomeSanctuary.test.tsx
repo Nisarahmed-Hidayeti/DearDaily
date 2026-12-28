@@ -89,7 +89,7 @@ it('leads with a different private journal entry on each reload until the entrie
     view.unmount()
   }
 
-  expect(new Set(leadIds)).toHaveSize(memories.length)
+  expect([...new Set(leadIds)]).toHaveLength(memories.length)
 })
 
 it('keeps primary memories distinct from recent pages when enough alternatives exist', () => {
