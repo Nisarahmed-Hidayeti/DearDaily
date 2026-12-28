@@ -1016,3 +1016,59 @@
     min-height: 96px;
   }
 }
+
+/* Writing days stays compact and legible on Home and in mobile Activity. */
+.writing-days .home-section-heading {
+  margin-bottom: 0;
+}
+.writing-streak {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 40px;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--home-paper);
+  font: 650 12px/1 var(--home-ui);
+  font-variant-numeric: tabular-nums;
+}
+.writing-streak.is-active {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  color: var(--emphasis);
+  background: color-mix(in srgb, var(--accent) 12%, var(--home-paper));
+}
+.writing-days .home-week-nav {
+  width: 100%;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  margin: 0;
+}
+.writing-days .home-week-nav .writing-week-label {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 8px;
+  color: var(--emphasis);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.writing-days .home-week-days {
+  touch-action: pan-y;
+}
+.home-activity-guest {
+  display: none;
+}
+@media (max-width: 767px) {
+  .page .home-dashboard .home-week-panel {
+    display: none;
+  }
+  .page .home-dashboard .home-aside {
+    grid-template-rows: auto auto;
+  }
+  .home-activity-guest {
+    display: inline-flex;
+  }
+}
