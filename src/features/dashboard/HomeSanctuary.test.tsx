@@ -1,3 +1,4 @@
+import { QuickDraftProvider } from './HomeWriting'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -293,4 +294,34 @@ it('keeps a failed thought editable and retries a private save with the same ins
   ).toHaveAttribute('href', '/app/write/' + save.mock.calls[0][0])
   expect(save.mock.calls[0][0]).toBe(save.mock.calls[1][0])
   expect(field).toHaveValue('')
+})
+
+it('keeps an unsaved quick entry across navigation only within the same workspace', () => {
+  const view = (key: string, home = true) => (
+    <MemoryRouter>
+      <QuickDraftProvider key={key}>
+        {home ? (
+          <HomeSanctuary workspaceKey={key} onSaveThought={vi.fn()} />
+        ) : null}
+      </QuickDraftProvider>
+    </MemoryRouter>
+  )
+  const { rerender } = render(view('A'))
+  const field = () => screen.getByRole('textbox', { name: 'Quick entry' })
+  fireEvent.change(field(), { target: { value: 'Unfinished thought' } })
+  rerender(view('A', false))
+  rerender(view('A'))
+  expect(field()).toHaveValue('Unfinished thought')
+  rerender(view('B'))
+  expect(field()).toHaveValue('')
+})
+it('shows an untitled page date only once', () => {
+  const { container } = render(
+    <MemoryRouter>
+      <HomeSanctuary recentEntries={[memory('sample', '2026-12-28', '')]} />
+    </MemoryRouter>,
+  )
+  expect(
+    container.querySelector('.home-recent-card')?.textContent?.match(/2026/g),
+  ).toHaveLength(1)
 })

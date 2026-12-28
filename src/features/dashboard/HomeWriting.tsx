@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -182,18 +189,12 @@ export function WritingIdeas({ today }: { today: string }) {
 
 export type SaveThought = (id: string, draft: Draft) => Promise<void>
 
-export function QuickEntry({
-  onSave,
-  guest,
-}: {
-  onSave: SaveThought
-  guest: boolean
-}) {
+function useQuickDraft() {
   const [text, setText] = useState('')
   const [status, setStatus] = useState<'idle' | 'saving' | 'error' | 'saved'>(
     'idle',
   )
-  const attempt = useRef<{ id: string; draft: Draft } | null>(null)
+  const attemptRef = useRef<{ id: string; draft: Draft } | null>(null)
   const [savedId, setSavedId] = useState('')
   const saving = status === 'saving'
   useEffect(() => {
@@ -205,19 +206,60 @@ export function QuickEntry({
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [text])
+  return {
+    text,
+    setText,
+    status,
+    setStatus,
+    attemptRef,
+    savedId,
+    setSavedId,
+    saving,
+  }
+}
+
+const DraftContext = createContext<ReturnType<typeof useQuickDraft> | null>(
+  null,
+)
+
+// The shell resets this boundary on account changes. Nothing is persisted until Save.
+export function QuickDraftProvider({ children }: { children: ReactNode }) {
+  const draft = useQuickDraft()
+  return <DraftContext.Provider value={draft}>{children}</DraftContext.Provider>
+}
+
+export function QuickEntry({
+  onSave,
+  guest,
+}: {
+  onSave: SaveThought
+  guest: boolean
+}) {
+  const sharedDraft = useContext(DraftContext)
+  const standaloneDraft = useQuickDraft()
+  const {
+    text,
+    setText,
+    status,
+    setStatus,
+    attemptRef,
+    savedId,
+    setSavedId,
+    saving,
+  } = sharedDraft ?? standaloneDraft
   async function save() {
     if (!text.trim() || saving) return
     // Retain the same insert ID on retry if a connection drops after the write.
-    const request = attempt.current ?? {
+    const request = attemptRef.current ?? {
       id: crypto.randomUUID(),
       draft: { ...newDraft(), body: text },
     }
-    attempt.current = request
+    attemptRef.current = request
     setStatus('saving')
     try {
       await onSave(request.id, request.draft)
       setSavedId(request.id)
-      attempt.current = null
+      attemptRef.current = null
       setText('')
       setStatus('saved')
     } catch {
@@ -246,7 +288,7 @@ export function QuickEntry({
           autoComplete="off"
           placeholder="What’s on your mind?"
           onChange={(e) => {
-            attempt.current = null
+            attemptRef.current = null
             setText(e.target.value)
             setStatus('idle')
           }}

@@ -1,3 +1,4 @@
+import { QuickDraftProvider } from '../features/dashboard/HomeWriting'
 import { OwnProfileAvatar } from '../features/profile-images/ProfileImage'
 import { useRef, useState, useEffect } from 'react'
 import { communityEnabled } from '../features/community/communityApi'
@@ -175,9 +176,11 @@ export default function Shell() {
           !session &&
           !loading && <DemoNotice />}
         <main id="main" tabIndex={-1}>
-          <Outlet
-            context={import.meta.env.DEV ? { setPreviewTheme } : undefined}
-          />
+          <QuickDraftProvider key={session?.user.id ?? 'guest'}>
+            <Outlet
+              context={import.meta.env.DEV ? { setPreviewTheme } : undefined}
+            />
+          </QuickDraftProvider>
         </main>
       </div>
       <nav className="studio-mobile-tabs" aria-label="Mobile navigation">

@@ -678,7 +678,9 @@ export function HomeSanctuary({
                     />
                     <span className="home-recent-meta">
                       <time dateTime={entry.entry_date}>
-                        {formatLocalDate(parseLocalDate(entry.entry_date))}
+                        {entry.title.trim()
+                          ? formatLocalDate(parseLocalDate(entry.entry_date))
+                          : 'Journal entry'}
                       </time>
                       <ChevronRight size={15} aria-hidden="true" />
                     </span>
