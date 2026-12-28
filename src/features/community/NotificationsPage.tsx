@@ -38,6 +38,7 @@ function useMobileActivityLayout() {
   const [mobile, setMobile] = useState(matchesMobile)
 
   useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
     const query = window.matchMedia('(max-width: 767px)')
     const update = () => setMobile(query.matches)
     query.addEventListener?.('change', update)
