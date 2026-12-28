@@ -511,6 +511,22 @@ export async function readJournalOverview(
     activity: Record<string, number>
   }
 }
+export async function readJournalStreak(
+  client: SupabaseClient,
+  today: string = localDay(),
+): Promise<number> {
+  const { data, error } = await client.rpc('private_journal_streak', {
+    p_today: today,
+  })
+  if (
+    error ||
+    typeof data !== 'number' ||
+    !Number.isInteger(data) ||
+    data < 0
+  )
+    throw new Error('Journal streak unavailable')
+  return data
+}
 export async function readStories(client: SupabaseClient, id?: string) {
   let query = client
     .from('public_stories')

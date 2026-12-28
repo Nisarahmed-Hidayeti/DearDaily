@@ -341,18 +341,14 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
       alert: root.querySelector('[role="alert"]')?.textContent?.trim() ?? null,
     }))
     console.log(`Synthetic Activity UI: ${JSON.stringify(activityUi)}`)
-    const markRead = writer.page
+    const destination = writer.page
       .locator('.activity-card')
       .first()
-      .getByRole('button', { name: 'Mark read' })
-    await markRead.waitFor()
-    await markRead.click()
-    await markRead.waitFor({ state: 'detached' })
-    const destination = writer.page.getByRole('button', { name: 'Open conversation' }).first()
+      .getByRole('button', { name: /^View comment on / })
     await destination.waitFor()
     await destination.click()
     await writer.page.waitForURL((url) => url.pathname === storyPath && url.searchParams.has('comment'))
-    check(true, 'writer opens Activity from Home, marks a private notification read, and reopens its story')
+    check(true, 'writer opens Activity from Home and follows the notification directly to its comment')
 
     await namedCommenter.page.reload()
     const namedCard = namedCommenter.page.locator('.comments-root').filter({ hasText: 'Synthetic UI named root' })
