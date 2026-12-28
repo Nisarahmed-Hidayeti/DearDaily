@@ -341,7 +341,10 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
       alert: root.querySelector('[role="alert"]')?.textContent?.trim() ?? null,
     }))
     console.log(`Synthetic Activity UI: ${JSON.stringify(activityUi)}`)
-    const markRead = writer.page.getByRole('button', { name: 'Mark read' }).first()
+    const markRead = writer.page
+      .locator('.activity-card')
+      .first()
+      .getByRole('button', { name: 'Mark read' })
     await markRead.waitFor()
     await markRead.click()
     await markRead.waitFor({ state: 'detached' })
