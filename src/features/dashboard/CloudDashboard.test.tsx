@@ -7,6 +7,7 @@ import {
   readHomeMemoryCandidates,
   readHomePublishedStories,
   readJournalOverview,
+  readJournalStreak,
   readJournalPage,
   localDay,
   readRecentHomeEntries,
@@ -43,6 +44,7 @@ vi.mock('../journal/journalApi', async (original) => ({
   journalEnabled: true,
   readJournalPage: vi.fn(),
   readJournalOverview: vi.fn(),
+  readJournalStreak: vi.fn(),
   readRecentHomeEntries: vi.fn(),
   readHomeMemoryCandidates: vi.fn(),
   readHomePublishedStories: vi.fn(),
@@ -58,6 +60,7 @@ beforeEach(() => {
     }),
   }
   vi.clearAllMocks()
+  vi.mocked(readJournalStreak).mockResolvedValue(2)
   vi.mocked(readJournalOverview).mockResolvedValue({
     total: 1,
     words: 2,
