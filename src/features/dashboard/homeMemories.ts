@@ -92,15 +92,49 @@ export function selectHomeMemories(
   return chosen
 }
 
-/** Rotates a selected set so consecutive Home visits do not lead with the same entry. */
-export function rotateHomeMemories(
+/** Picks an unseen private entry for the next Home visit, cycling after every eligible entry has led once. */
+export function chooseNextHomeMemory(
+  entries: readonly HomeMemory[],
+  today: string,
+  seed: string,
+  seenIds: readonly string[] = [],
+): { entry: HomeMemory | null; seenIds: string[] } {
+  const valid = entries.filter(
+    (entry) =>
+      entry.entry_date < today && Number.isFinite(dayNumber(entry.entry_date)),
+  )
+  if (!valid.length) return { entry: null, seenIds: [] }
+
+  const validIds = new Set(valid.map((entry) => entry.id))
+  const stillValidSeen = seenIds.filter((id) => validIds.has(id))
+  const seen = new Set(stillValidSeen)
+  const unseen = valid.filter((entry) => !seen.has(entry.id))
+  const restarting = unseen.length === 0
+  const lastSeenId = stillValidSeen.at(-1)
+  const pool = restarting
+    ? valid.filter((entry) => entry.id !== lastSeenId)
+    : unseen
+  const candidates = pool.length ? pool : valid
+  const entry = candidates.reduce((best, candidate) =>
+    rank(seed, candidate.id) < rank(seed, best.id) ? candidate : best,
+  )
+  return {
+    entry,
+    seenIds: [...(restarting ? [] : stillValidSeen), entry.id].slice(-500),
+  }
+}
+
+/** Places the selected lead first while retaining the rest of the carousel. */
+export function placeHomeMemoryFirst(
   memories: readonly HomeMemory[],
-  previousLeadId: string | null,
+  lead: HomeMemory | null,
 ): HomeMemory[] {
-  const previousIndex = memories.findIndex((entry) => entry.id === previousLeadId)
-  if (memories.length < 2 || previousIndex < 0) return [...memories]
-  const nextIndex = (previousIndex + 1) % memories.length
-  return [...memories.slice(nextIndex), ...memories.slice(0, nextIndex)]
+  if (!lead) return [...memories]
+  const index = memories.findIndex((entry) => entry.id === lead.id)
+  if (index === 0) return [...memories]
+  if (index > 0)
+    return [...memories.slice(index), ...memories.slice(0, index)]
+  return [lead, ...memories.filter((entry) => entry.id !== lead.id).slice(0, 4)]
 }
 
 export function memoryAgeLabel(entryDate: string, today: string) {
