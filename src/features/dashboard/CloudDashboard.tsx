@@ -14,7 +14,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -24,7 +23,6 @@ import { LoadingState } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import {
   entryTitle,
-  readJournalOverview,
   readJournalPage,
   readRecentHomeEntries,
   readHomeMemoryCandidates,
@@ -38,7 +36,7 @@ import type { EntrySummary, JournalCursor } from '../journal/journalApi'
 import type { HomeMemory } from './homeMemories'
 import type { HomePublishedStory } from './HomeSanctuary'
 import type { PhotoCoverId } from '../rich-editor/covers'
-import { journalStats } from '../journal/journalStats'
+import { useCloudWritingDays } from './useCloudWritingDays'
 import { HomeSanctuary } from './HomeSanctuary'
 import CommentsNotifications from '../community/CommentsNotifications'
 import {
@@ -90,26 +88,13 @@ export default function CloudDashboard({
   const page = cursors.length - 1
   const after = cursors[page] ?? null
   const [weekOffset, setWeekOffset] = useState(0)
-  const windowOffset = Math.ceil(weekOffset / 12)
-  const activityWindow = useMemo(() => {
-    const activityEnd = new Date()
-    activityEnd.setDate(activityEnd.getDate() + windowOffset * 84)
-    return journalStats([], activityEnd).activity
-  }, [windowOffset])
-  const startDay = activityWindow[0].date
-  const endDay = activityWindow.at(-1)!.date
-  const [overviewState, setOverviewState] = useState<{
-    userId: string
-    endDay: string
-    value: Awaited<ReturnType<typeof readJournalOverview>>
-  } | null>(null)
-  const overview =
-    overviewState &&
-    overviewState.userId === userId &&
-    overviewState.endDay === endDay
-      ? overviewState.value
-      : null
-  const [calendarError, setCalendarError] = useState(false)
+  const { activeDates, streak, calendarState } = useCloudWritingDays(
+    client,
+    userId ?? null,
+    weekOffset,
+    !library && Boolean(client && userId),
+    refresh,
+  )
   const scrollRestored = useRef(false)
   useLayoutEffect(() => {
     const locationState = window.history.state?.usr as
@@ -199,29 +184,6 @@ export default function CloudDashboard({
       active = false
     }
   }, [client, library, rows, status])
-  useEffect(() => {
-    if (library || !client || !userId) return
-    let active = true
-    let sequence = 0
-    const load = async () => {
-      const request = ++sequence
-      try {
-        const value = await readJournalOverview(client, startDay, endDay)
-        if (active && request === sequence) {
-          setOverviewState({ userId, value, endDay })
-          setCalendarError(false)
-        }
-      } catch {
-        if (active && request === sequence) setCalendarError(true)
-      }
-    }
-    void load()
-    window.addEventListener('focus', load)
-    return () => {
-      active = false
-      window.removeEventListener('focus', load)
-    }
-  }, [client, userId, library, refresh, startDay, endDay])
   useEffect(() => {
     if (!client || !userId || library) return
     let active = true
@@ -388,17 +350,10 @@ export default function CloudDashboard({
               publishedStories={publishedStories}
               workspaceKey={userId ?? 'guest'}
               onUseArtwork={useSuggestedArtwork}
-              activeDates={
-                overview
-                  ? Object.keys(overview.activity).filter(
-                      (key) => overview.activity[key] > 0,
-                    )
-                  : []
-              }
+              activeDates={activeDates}
+              streak={streak}
               onWeekChange={setWeekOffset}
-              calendarState={
-                calendarError ? 'error' : overview ? 'ready' : 'loading'
-              }
+              calendarState={calendarState}
               onSaveThought={async (id, draft) => {
                 if (!client || !userId) throw new Error('Sign in required')
                 await saveEntry(client, userId, id, draft, null)
@@ -412,8 +367,7 @@ export default function CloudDashboard({
               {status === 'ready' && !rows.length && (
                 <div className="empty-state">
                   <h3>
-                    {overview?.total ||
-                    search ||
+                    {search ||
                     mood !== 'All moods' ||
                     date ||
                     page > 0

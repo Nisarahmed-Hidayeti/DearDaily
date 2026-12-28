@@ -25,6 +25,7 @@ import {
 import { PageCover } from '../rich-editor/PageCover'
 import { entryIcon } from '../rich-editor/emojis'
 import { HomeSanctuary } from './HomeSanctuary'
+import { calculateWritingStreak } from './WritingDays'
 import type { HomeMemory } from './homeMemories'
 import type { PhotoCoverId } from '../rich-editor/covers'
 import { JournalFilters } from './JournalFilters'
@@ -232,6 +233,7 @@ function GuestHome() {
         memories={memories}
         recentEntries={recentEntries}
         activeDates={activeDates}
+        streak={calculateWritingStreak(activeDates)}
         workspaceKey="guest"
         onSaveThought={async (id, draft) => {
           const result = await saveDeviceDraftIfUnchanged(draft, id, null)
