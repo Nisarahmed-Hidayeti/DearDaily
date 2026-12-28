@@ -20,6 +20,7 @@ import type { PhotoCoverId } from '../rich-editor/covers'
 import type { HomeMemory } from './homeMemories'
 import {
   memoryAgeLabel,
+  rotateHomeMemories,
   selectHomeMemories,
   suggestedCover,
 } from './homeMemories'
@@ -129,6 +130,14 @@ function hasCover(entry: HomeMemory) {
   )
 }
 
+function readLastLead(key: string) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
 function readHidden(key: string) {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
@@ -211,6 +220,13 @@ export function HomeSanctuary({
   const PeriodIcon = [Sunrise, Sun, Sunset, Moon][period]
   const [seed] = useState(() => crypto.randomUUID())
   const hiddenKey = `deardaily.home-hidden.v1:${workspaceKey}`
+  const rotationKey = `deardaily.home-lead.v1:${workspaceKey}`
+  const [storedLead] = useState(() => ({
+    key: rotationKey,
+    id: readLastLead(rotationKey),
+  }))
+  const previousLeadId =
+    storedLead.key === rotationKey ? storedLead.id : readLastLead(rotationKey)
   const [hiddenState, setHiddenState] = useState(() => ({
     key: hiddenKey,
     values: readHidden(hiddenKey),
@@ -219,14 +235,15 @@ export function HomeSanctuary({
     hiddenState.key === hiddenKey ? hiddenState.values : readHidden(hiddenKey)
   const selected = useMemo(() => {
     const rows = memories.length ? memories : onThisDay ? [onThisDay] : []
-    return selectHomeMemories(
+    const chosen = selectHomeMemories(
       rows.filter((entry) => !hidden.includes(entry.id)),
       today,
       seed,
       5,
       recentEntries.map((entry) => entry.id),
     )
-  }, [memories, onThisDay, recentEntries, seed, today, hidden])
+    return rotateHomeMemories(chosen, previousLeadId)
+  }, [memories, onThisDay, recentEntries, seed, today, hidden, previousLeadId])
   const [activeIndex, setActiveIndex] = useState(0)
   const [weekOffset, setWeekOffset] = useState(0)
   const [sheet, setSheet] = useState<{
@@ -249,6 +266,15 @@ export function HomeSanctuary({
   ])
   const shownIndex = Math.min(activeIndex, Math.max(0, selected.length - 1))
   const current = selected[shownIndex]
+
+  useEffect(() => {
+    if (!current) return
+    try {
+      localStorage.setItem(rotationKey, current.id)
+    } catch {
+      // Home still works when browser storage is unavailable.
+    }
+  }, [rotationKey, current?.id])
   const visibleMemories = selected.map((entry) => {
     const cover = appliedArtwork[entry.id]
     return cover
@@ -470,9 +496,6 @@ export function HomeSanctuary({
                           {entryTitle(entry.title, entry.entry_date)}
                           <ChevronRight size={19} aria-hidden="true" />
                         </Link>
-                        <time dateTime={entry.entry_date}>
-                          {formatLocalDate(parseLocalDate(entry.entry_date))}
-                        </time>
                       </div>
                       <div className="home-memory-actions">
                         {fallback && onUseArtwork && (
