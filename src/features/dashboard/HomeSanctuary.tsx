@@ -335,10 +335,7 @@ export function HomeSanctuary({
     if (track && card && typeof track.scrollTo === 'function') {
       track.scrollTo({
         left: card.offsetLeft - track.offsetLeft,
-        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)')
-          .matches
-          ? 'instant'
-          : 'smooth',
+        behavior: 'instant',
       })
     }
   }
