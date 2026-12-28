@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -274,6 +281,21 @@ export function HomeSanctuary({
     undo: () => Promise<boolean>
   } | null>(null)
   const memoryTrack = useRef<HTMLDivElement>(null)
+  const memorySwipe = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    horizontal: boolean
+  } | null>(null)
+  const suppressMemoryClick = useRef(false)
+  const suppressMemoryClickTimer = useRef<number | null>(null)
+  useEffect(
+    () => () => {
+      if (suppressMemoryClickTimer.current !== null)
+        window.clearTimeout(suppressMemoryClickTimer.current)
+    },
+    [],
+  )
   const days = weekDates(today, weekOffset)
   const written = new Set([
     ...activeDates,
@@ -281,15 +303,17 @@ export function HomeSanctuary({
   ])
   const shownIndex = Math.min(activeIndex, Math.max(0, selected.length - 1))
   const current = selected[shownIndex]
+  const selectedMemoryCount = selected.length
+  const firstSelectedMemoryId = selected[0]?.id
 
   useEffect(() => {
-    if (!selected.length) return
+    if (!selectedMemoryCount) return
     try {
       localStorage.setItem(rotationKey, JSON.stringify(selection.seenIds))
     } catch {
       // Home still works when browser storage is unavailable.
     }
-  }, [rotationKey, selected[0]?.id, selection.seenIds])
+  }, [firstSelectedMemoryId, rotationKey, selectedMemoryCount, selection.seenIds])
   const visibleMemories = selected.map((entry) => {
     const cover = appliedArtwork[entry.id]
     return cover
@@ -338,6 +362,55 @@ export function HomeSanctuary({
       return candidateDistance < currentDistance ? candidate : closest
     }, 0)
     setActiveIndex((current) => (current === index ? current : index))
+  }
+
+  function startMemorySwipe(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'touch' || !event.isPrimary) return
+    if ((event.target as HTMLElement).closest('.home-memory-use')) return
+    memorySwipe.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      horizontal: false,
+    }
+  }
+
+  function moveMemorySwipe(event: ReactPointerEvent<HTMLDivElement>) {
+    const swipe = memorySwipe.current
+    if (!swipe || swipe.pointerId !== event.pointerId) return
+    const deltaX = event.clientX - swipe.startX
+    const deltaY = event.clientY - swipe.startY
+    if (Math.abs(deltaX) >= 12 && Math.abs(deltaX) > Math.abs(deltaY)) {
+      swipe.horizontal = true
+      event.preventDefault()
+    }
+  }
+
+  function finishMemorySwipe(event: ReactPointerEvent<HTMLDivElement>) {
+    const swipe = memorySwipe.current
+    if (!swipe || swipe.pointerId !== event.pointerId) return
+    memorySwipe.current = null
+    const deltaX = event.clientX - swipe.startX
+    const deltaY = event.clientY - swipe.startY
+    if (
+      swipe.horizontal &&
+      Math.abs(deltaX) >= 44 &&
+      Math.abs(deltaX) > Math.abs(deltaY)
+    ) {
+      suppressMemoryClick.current = true
+      if (suppressMemoryClickTimer.current !== null)
+        window.clearTimeout(suppressMemoryClickTimer.current)
+      suppressMemoryClickTimer.current = window.setTimeout(() => {
+        suppressMemoryClick.current = false
+        suppressMemoryClickTimer.current = null
+      }, 500)
+      goToMemory(shownIndex + (deltaX < 0 ? 1 : -1))
+    }
+  }
+
+  function cancelMemorySwipe(event: ReactPointerEvent<HTMLDivElement>) {
+    if (memorySwipe.current?.pointerId === event.pointerId)
+      memorySwipe.current = null
   }
 
   function changeWeek(next: number) {
@@ -449,6 +522,20 @@ export function HomeSanctuary({
               aria-label="Your memories"
               tabIndex={0}
               onScroll={syncActiveMemory}
+              onPointerDown={startMemorySwipe}
+              onPointerMove={moveMemorySwipe}
+              onPointerUp={finishMemorySwipe}
+              onPointerCancel={cancelMemorySwipe}
+              onClickCapture={(event) => {
+                if (!suppressMemoryClick.current) return
+                event.preventDefault()
+                event.stopPropagation()
+                suppressMemoryClick.current = false
+                if (suppressMemoryClickTimer.current !== null) {
+                  window.clearTimeout(suppressMemoryClickTimer.current)
+                  suppressMemoryClickTimer.current = null
+                }
+              }}
               onKeyDown={(event) => {
                 if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
                   event.preventDefault()

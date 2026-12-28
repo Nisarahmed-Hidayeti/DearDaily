@@ -136,10 +136,12 @@
   background: linear-gradient(130deg, #261936, #6b5378);
   color: #fff;
 }
-.daily-scene,
 .memory-stage {
-  min-height: clamp(265px, 48cqi, 390px);
+  min-height: clamp(340px, 39cqi, 390px);
   min-width: 0;
+}
+.daily-scene {
+  min-height: clamp(265px, 48cqi, 390px);
 }
 .daily-scene {
   display: flex;
@@ -489,9 +491,11 @@
   display: flex;
   gap: 0;
   min-width: 0;
+  height: clamp(340px, 39cqi, 390px);
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
+  touch-action: pan-y pinch-zoom;
   scrollbar-width: none;
   border-radius: var(--home-radius);
 }
@@ -500,6 +504,8 @@
   flex-direction: column;
   justify-content: flex-end;
   flex: 0 0 100%;
+  height: 100%;
+  min-height: 0;
   scroll-snap-align: start;
 }
 .home-memory-card:before {
@@ -532,7 +538,7 @@
   justify-content: space-between;
   gap: 14px;
   min-width: 0;
-  padding: 70px 28px 28px;
+  padding: 64px 24px 24px;
   pointer-events: none;
 }
 .home-memory-copy > div:first-child {
@@ -547,7 +553,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: clamp(1.65rem, 3.3cqi, 2.6rem);
+  font-size: clamp(1.5rem, 2.4cqi, 2rem);
 }
 .home-memory-title svg {
   display: none;
@@ -556,7 +562,7 @@
   flex: none;
 }
 .home-memory-age {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .home-carousel-controls {
   position: absolute;
@@ -779,8 +785,12 @@
   .home-memory-copy {
     flex-direction: column;
     align-items: flex-start;
-    padding: 70px 18px 18px;
+    padding: 66px 18px 70px;
     gap: 10px;
+  }
+  .home-memory-card .home-memory-title {
+    font-size: clamp(1.28rem, 4.6cqi, 1.5rem);
+    line-height: 1.16;
   }
   .home-memory-actions {
     position: absolute;
@@ -792,14 +802,18 @@
     top: 17px;
   }
   .home-memory-card {
-    min-height: 283px;
-  }
-  .home-memory-card {
+    min-height: 0;
     flex-basis: 100%;
+  }
+  .memory-stage {
+    min-height: 340px;
+  }
+  .home-memory-track {
+    height: 340px;
   }
   .home-memory-track:has(.home-memory-card + .home-memory-card)
     .home-memory-copy {
-    padding-top: 93px;
+    padding-top: 76px;
   }
   .home-carousel-controls {
     inset-inline: 0 22px;

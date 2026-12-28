@@ -145,6 +145,50 @@ it('supports horizontal memory selection with the controls and scroll snapping',
   expect(screen.getByRole('link', { name: /First memory/ })).toBeInTheDocument()
 })
 
+it('moves exactly one memory for each horizontal touch swipe', async () => {
+  render(
+    <MemoryRouter>
+      <HomeSanctuary
+        memories={[
+          memory('swipe-first', '2026-12-24', 'First swipe memory'),
+          memory('swipe-second', '2026-12-20', 'Second swipe memory'),
+          memory('swipe-third', '2026-12-16', 'Third swipe memory'),
+        ]}
+      />
+    </MemoryRouter>,
+  )
+  const track = screen.getByLabelText('Your memories')
+  const swipe = (startX: number, endX: number) => {
+    fireEvent.pointerDown(track, {
+      pointerId: 1,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: startX,
+      clientY: 100,
+    })
+    fireEvent.pointerMove(track, {
+      pointerId: 1,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: endX,
+      clientY: 102,
+    })
+    fireEvent.pointerUp(track, {
+      pointerId: 1,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: endX,
+      clientY: 102,
+    })
+  }
+
+  expect(screen.getByText('1 / 3')).toBeInTheDocument()
+  swipe(260, 80)
+  expect(await screen.findByText('2 / 3')).toBeInTheDocument()
+  swipe(260, 80)
+  expect(await screen.findByText('3 / 3')).toBeInTheDocument()
+})
+
 it('opens the prompt in Write with the selected prompt text when there is no memory', () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 27, 12))
