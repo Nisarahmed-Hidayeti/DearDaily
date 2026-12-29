@@ -20,7 +20,7 @@ import {
   Flame,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Modal } from '../../components/Shared'
+import { Logo, Modal } from '../../components/Shared'
 import { formatLocalDate, parseLocalDate } from '../../lib/dates'
 import { entryTitle, localDay } from '../journal/journalApi'
 import { PageCover } from '../rich-editor/PageCover'
@@ -492,21 +492,9 @@ export function HomeSanctuary({
   return (
     <section className="home-dashboard" aria-label="Journal Home">
       <header className="home-dashboard-top">
-        <div>
-          <span className="home-time">
-            <PeriodIcon size={17} aria-hidden="true" />
-            {['Morning', 'Afternoon', 'Evening', 'Night'][period]} ·{' '}
-            {today.slice(0, 4)}
-          </span>
-          <time dateTime={today}>
-            {new Intl.DateTimeFormat(undefined, {
-              weekday: 'long',
-              month: 'long',
-              day: 'numeric',
-            }).format(parseLocalDate(today))}
-          </time>
-        </div>
-        <div className="home-dashboard-actions">
+        <div className="home-dashboard-brand-row">
+          <Logo />
+          <div className="home-dashboard-actions">
           <span
             className={`home-streak-home${streak > 0 ? ' is-active' : ''}`}
             role="img"
@@ -527,6 +515,20 @@ export function HomeSanctuary({
                 <Heart size={20} aria-hidden="true" />
               </Link>
             ) : null)}
+          </div>
+        </div>
+        <div className="home-dashboard-copy">
+          <span className="home-time">
+            <PeriodIcon size={16} aria-hidden="true" />
+            Good {['morning', 'afternoon', 'evening', 'night'][period]}
+          </span>
+          <time dateTime={today}>
+            {new Intl.DateTimeFormat(undefined, {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+            }).format(parseLocalDate(today))}
+          </time>
         </div>
       </header>
       <div className="home-lead">
