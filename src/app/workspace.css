@@ -175,8 +175,8 @@
 }
 @media (max-width: 767px) {
   .studio-shell {
-    --mobile-tab-height: 54px;
-    --mobile-tab-padding: 6px;
+    --mobile-tab-height: 50px;
+    --mobile-tab-padding: 5px;
     --mobile-nav-clearance: calc(
       var(--mobile-tab-height) + 2 * var(--mobile-tab-padding) + 1px +
         env(safe-area-inset-bottom)
@@ -302,8 +302,7 @@
   }
 
   .studio-mobile-tabs {
-    padding-inline: max(8px, env(safe-area-inset-left))
-      max(8px, env(safe-area-inset-right));
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     background: var(--sidebar);
     backdrop-filter: none;
   }
