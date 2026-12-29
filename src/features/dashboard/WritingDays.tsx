@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { parseLocalDate } from '../../lib/dates'
 import { localDay } from '../journal/journalApi'
 import './home.css'
+import './writing-days.css'
 
 export type WritingCalendarState = 'ready' | 'loading' | 'error'
 

@@ -3,11 +3,10 @@ import {
   ArrowLeft,
   BookOpen,
   ChevronRight,
-  Heart,
   MessageCircle,
   Moon,
 } from 'lucide-react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { avatars } from './communityApi'
 import { useAuth } from '../auth/AuthProvider'
 import { commentsFeatureEnabled } from './commentsApi'
@@ -132,23 +131,6 @@ function CommentRow({
   )
 }
 
-function useMobileActivityLayout() {
-  const matchesMobile = () =>
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(max-width: 767px)').matches === true
-  const [mobile, setMobile] = useState(matchesMobile)
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return
-    const query = window.matchMedia('(max-width: 767px)')
-    const update = () => setMobile(query.matches)
-    query.addEventListener?.('change', update)
-    return () => query.removeEventListener?.('change', update)
-  }, [])
-
-  return mobile
-}
-
 export default function NotificationsPage({
   embedded = false,
 }: {
@@ -157,45 +139,32 @@ export default function NotificationsPage({
   const { client, session } = useAuth()
   const permanent = Boolean(session && !session.user.is_anonymous)
   const accountKey = permanent ? session!.user.id : 'guest'
-  const mobile = useMobileActivityLayout()
-
-  if (mobile) {
-    return (
-      <MobileActivityPage
-        key={accountKey}
-        client={client}
-        userId={permanent ? session!.user.id : null}
-        permanent={permanent}
-      />
-    )
-  }
-  if (!permanent) return <Navigate replace to="/" />
-  if (!commentsFeatureEnabled || !client) {
-    return (
-      <div className="activity-screen">
-        <ActivityHeading />
-        <p role="status">Activity is unavailable right now.</p>
-      </div>
-    )
-  }
   return (
-    <NotificationsForAccount
+    <ActivityPage
       key={accountKey}
       client={client}
+      userId={permanent ? session!.user.id : null}
       embedded={embedded}
     />
   )
 }
 
-function MobileActivityPage({
+function savedDeviceDates() {
+  return listDeviceDrafts()
+    .filter((draft) => draft.status === 'saved')
+    .map((draft) => draft.entry_date)
+}
+
+function ActivityPage({
   client,
   userId,
-  permanent,
+  embedded,
 }: {
   client: ReturnType<typeof useAuth>['client']
   userId: string | null
-  permanent: boolean
+  embedded: boolean
 }) {
+  const permanent = userId !== null
   const [weekOffset, setWeekOffset] = useState(0)
   const accountCalendar = useCloudWritingDays(
     client,
@@ -204,19 +173,12 @@ function MobileActivityPage({
     permanent && Boolean(client && userId),
   )
   const [guestDates, setGuestDates] = useState(() =>
-    listDeviceDrafts()
-      .filter((draft) => draft.status === 'saved')
-      .map((draft) => draft.entry_date),
+    permanent ? [] : savedDeviceDates(),
   )
 
   useEffect(() => {
     if (permanent) return
-    const refresh = () =>
-      setGuestDates(
-        listDeviceDrafts()
-          .filter((draft) => draft.status === 'saved')
-          .map((draft) => draft.entry_date),
-      )
+    const refresh = () => setGuestDates(savedDeviceDates())
     window.addEventListener('focus', refresh)
     window.addEventListener('storage', refresh)
     window.addEventListener(deviceDraftsChangedEvent, refresh)
@@ -234,8 +196,20 @@ function MobileActivityPage({
     : calculateWritingStreak(guestDates, today)
 
   return (
-    <div className="activity-screen">
-      <ActivityHeading />
+    <div
+      className={
+        embedded ? 'activity-screen activity-embedded' : 'activity-screen'
+      }
+    >
+      {embedded ? (
+        <div className="activity-page-top">
+          <Link to="/app/notifications">
+            Open full page <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+      ) : (
+        <ActivityHeading />
+      )}
       <WritingDays
         activeDates={activeDates}
         streak={streak}
@@ -244,11 +218,9 @@ function MobileActivityPage({
         onWeekChange={setWeekOffset}
       />
       {permanent && commentsFeatureEnabled && client ? (
-        <NotificationsForAccount client={client} embedded={false} mobile />
+        <NotificationsForAccount client={client} />
       ) : permanent ? (
-        <p className="activity-mobile-note" role="status">
-          Story activity is unavailable right now.
-        </p>
+        <p role="status">Story activity is unavailable right now.</p>
       ) : null}
     </div>
   )
@@ -256,11 +228,7 @@ function MobileActivityPage({
 
 function NotificationsForAccount({
   client,
-  embedded,
-  mobile = false,
 }: {
-  embedded: boolean
-  mobile?: boolean
   client: NonNullable<ReturnType<typeof useAuth>['client']>
 }) {
   const navigate = useNavigate()
@@ -355,32 +323,9 @@ function NotificationsForAccount({
     }
   }
 
-  const Container = embedded || mobile ? 'section' : 'div'
   return (
-    <Container
-      className={
-        embedded
-          ? 'page activity-page'
-          : mobile
-            ? 'activity-inbox'
-            : 'activity-screen'
-      }
-    >
-      {embedded ? (
-        <div className="activity-page-top">
-          <Link to="/app/notifications">
-            Open full page <ChevronRight size={16} aria-hidden="true" />
-          </Link>
-        </div>
-      ) : (
-        !mobile && <ActivityHeading />
-      )}
-      {embedded && unread !== null && unread > 0 && (
-        <p className="activity-unread-summary">
-          <Heart size={15} aria-hidden="true" /> {unread} unread
-        </p>
-      )}
-      {!embedded && status === 'ready' && (
+    <section className="activity-inbox">
+      {status === 'ready' && (
         <div className="activity-section-title">
           <h2>Comments</h2>
           {unread !== null && unread > 0 && <span>{unread} unread</span>}
@@ -410,15 +355,11 @@ function NotificationsForAccount({
       )}
       {status === 'ready' && !items.length && (
         <section className="activity-empty">
-          {embedded ? (
-            <Heart size={24} aria-hidden="true" />
-          ) : (
-            <MessageCircle size={19} aria-hidden="true" />
-          )}
+          <MessageCircle size={19} aria-hidden="true" />
           <p>No story activity yet.</p>
         </section>
       )}
-      {status === 'ready' && !!items.length && !embedded && (
+      {status === 'ready' && !!items.length && (
         <ul className="activity-list" aria-label="Story activity">
           {items.map((notice) => (
             <CommentRow
@@ -430,49 +371,6 @@ function NotificationsForAccount({
           ))}
         </ul>
       )}
-      {status === 'ready' && !!items.length && embedded && (
-        <div className="activity-feed" aria-label="Story activity">
-          {items.map((notice) => (
-            <article
-              className={`activity-card${notice.read_at ? '' : ' is-unread'}`}
-              key={notice.id}
-            >
-              <div className="activity-card-head">
-                <span className="activity-story-label">
-                  On <strong>{notice.story_title}</strong>
-                </span>
-                {!notice.read_at && (
-                  <span className="activity-unread-dot" aria-label="Unread" />
-                )}
-              </div>
-              <p className="activity-comment">“{notice.body}”</p>
-              <div className="activity-comment-meta">
-                <strong>{authorLabel(notice.author)}</strong>
-                <time dateTime={notice.created_at}>
-                  {localTime(notice.created_at)}
-                </time>
-              </div>
-              {notice.author.kind === 'named' && (
-                <span className="activity-username">
-                  @{notice.author.username}
-                </span>
-              )}
-              <div className="activity-card-actions">
-                <button
-                  type="button"
-                  className="activity-card-open"
-                  aria-label={`View comment on ${notice.story_title}`}
-                  title="View comment"
-                  disabled={busyId === notice.id}
-                  onClick={() => void openNotice(notice)}
-                >
-                  <ChevronRight size={17} aria-hidden="true" />
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
       {status === 'ready' && hasMore && (
         <button
           className="button secondary activity-load-more"
@@ -483,6 +381,6 @@ function NotificationsForAccount({
           {loadingMore ? 'Loading…' : 'Load more'}
         </button>
       )}
-    </Container>
+    </section>
   )
 }
