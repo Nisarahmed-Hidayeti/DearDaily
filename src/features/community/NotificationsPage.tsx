@@ -82,7 +82,7 @@ function CommentRow({
         : date.toLocaleDateString()
 
   return (
-    <li>
+    <li className="activity-card">
       <button
         type="button"
         className={`activity-row${notice.read_at ? '' : ' is-unread'}`}
@@ -324,7 +324,7 @@ function NotificationsForAccount({
   }
 
   return (
-    <section className="activity-inbox">
+    <section className="activity-page activity-inbox">
       {status === 'ready' && (
         <div className="activity-section-title">
           <h2>Comments</h2>
