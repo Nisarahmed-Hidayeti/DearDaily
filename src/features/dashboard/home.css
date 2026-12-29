@@ -1167,7 +1167,7 @@
     --home-gap: 7px;
     gap: 7px;
   }
-  .home-dashboard-top {
+  .page .home-dashboard .home-dashboard-top {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
@@ -1176,10 +1176,10 @@
     gap: 3px;
     align-items: start;
   }
-  .home-dashboard-brand-row {
+  .page .home-dashboard .home-dashboard-brand-row {
     grid-area: brand;
   }
-  .home-dashboard-copy {
+  .page .home-dashboard .home-dashboard-copy {
     grid-area: copy;
   }
   .home-dashboard-brand-row {
