@@ -390,7 +390,22 @@ function DeviceEditor({ id, routeId }: { id: string; routeId?: string }) {
           </details>
         </div>
       </header>
-      <JournalPrompt />
+      <JournalPrompt
+        onUseCover={
+          routeId
+            ? undefined
+            : (cover) => {
+                const document = draft.writing_document ?? documentFromText(body)
+                changeDraft({
+                  writing_document: {
+                    ...document,
+                    page: { ...document.page, cover, position: document.page?.position ?? 50 },
+                  },
+                  cover_preset: null,
+                })
+              }
+        }
+      />
       {storageIssue && (
         <div className="auth-notice guest-recovery-notice" role="alert">
           <p>
