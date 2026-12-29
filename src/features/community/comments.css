@@ -680,7 +680,31 @@
     letter-spacing: -0.025em;
   }
   .activity-page-mobile > .writing-days {
-    margin-bottom: 1.15rem;
+    margin-bottom: 0.65rem;
+    padding: 0.8rem 0.85rem 0.65rem;
+  }
+  .activity-page-mobile > .writing-days .home-section-heading {
+    margin-bottom: 0.35rem;
+  }
+  .activity-page-mobile > .writing-days .home-section-heading h2 {
+    font-size: 1.2rem;
+  }
+  .activity-page-mobile > .writing-days .home-week-nav {
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+  }
+  .activity-page-mobile > .writing-days .home-week-days {
+    gap: 1px;
+  }
+  .activity-page-mobile > .writing-days .home-week-day {
+    gap: 2px;
+    padding: 4px 0;
+  }
+  .activity-page-mobile > .writing-days .home-week-day strong {
+    font-size: 14px;
+  }
+  .activity-page-mobile > .writing-days .home-week-day .day-check {
+    width: 18px;
+    height: 18px;
   }
   .activity-page-feed {
     width: 100%;
@@ -692,7 +716,44 @@
     margin: 0 0 0.7rem;
   }
   .activity-page-feed .activity-card {
-    padding: 0.85rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.55rem;
+    row-gap: 0;
+    padding: 0.7rem 0.75rem;
+    border-radius: 12px;
+  }
+  .activity-page-feed .activity-card-head,
+  .activity-page-feed .activity-comment {
+    grid-column: 1 / -1;
+  }
+  .activity-page-feed .activity-comment {
+    margin: 0.45rem 0;
+    font-size: 0.95rem;
+    line-height: 1.35;
+  }
+  .activity-page-feed .activity-comment-meta {
+    grid-column: 1;
+    grid-row: 3;
+    gap: 0.4rem;
+    align-self: center;
+    font-size: 0.77rem;
+  }
+  .activity-page-feed .activity-username {
+    grid-column: 1;
+    grid-row: 4;
+    margin: 0.05rem 0 0;
+    font-size: 0.72rem;
+  }
+  .activity-page-feed .activity-card-actions {
+    grid-column: 2;
+    grid-row: 3 / span 2;
+    align-self: center;
+    margin: 0;
+  }
+  .activity-page-feed .activity-card-open {
+    width: 36px;
+    height: 36px;
   }
   .activity-mobile-note {
     color: var(--muted);
