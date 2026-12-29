@@ -220,6 +220,22 @@
   line-height: 1.5;
 }
 
+@media (max-width: 600px) {
+  .explore-intro {
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+
+  .explore-mobile-brand .logo {
+    line-height: 1.08;
+  }
+
+  .explore-controls {
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+  }
+}
+
 .journal-library .journal-heading-actions {
   align-items: center;
 }
