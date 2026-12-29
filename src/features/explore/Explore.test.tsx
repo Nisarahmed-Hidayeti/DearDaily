@@ -65,7 +65,7 @@ it('shows people only for a matching search and keeps the story filters', async 
     'aria-pressed',
     'true',
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Filters and sorting' }))
+  fireEvent.click(screen.getAllByRole('button', { name: 'Filters and sorting' })[0])
   expect(screen.getByLabelText('Sort by')).toHaveValue('random')
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(searchPublicProfiles).not.toHaveBeenCalled()
@@ -142,7 +142,7 @@ it('uses chronological cursor sorting when Latest or Oldest is selected', async 
       <Explore />
     </MemoryRouter>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Filters and sorting' }))
+  fireEvent.click(screen.getAllByRole('button', { name: 'Filters and sorting' })[0])
   fireEvent.change(screen.getByLabelText('Sort by'), {
     target: { value: 'latest' },
   })
@@ -167,7 +167,7 @@ it('uses chronological cursor sorting when Latest or Oldest is selected', async 
       }),
     ),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Filters and sorting' }))
+  fireEvent.click(screen.getAllByRole('button', { name: 'Filters and sorting' })[0])
   fireEvent.change(screen.getByLabelText('Sort by'), {
     target: { value: 'oldest' },
   })

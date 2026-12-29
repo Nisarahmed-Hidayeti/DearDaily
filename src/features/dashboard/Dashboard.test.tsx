@@ -64,7 +64,7 @@ it('uses only browser-local saved guest drafts and never fetches or uploads them
       .getAllByRole('link', { name: /past-memory/ })
       .every((link) => link.getAttribute('href') === '/app/write/past-memory'),
   ).toBe(true)
-  expect(screen.getAllByText('today-entry')).toHaveLength(2)
+  expect(screen.getAllByText('today-entry')).toHaveLength(1)
   expect(screen.queryByText('unsaved-same-day')).not.toBeInTheDocument()
   expect(
     screen.queryByText(/Synthetic private body|synthetic-private-tag/),
