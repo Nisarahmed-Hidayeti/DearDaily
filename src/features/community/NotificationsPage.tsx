@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, ChevronRight, Heart } from 'lucide-react'
+import { useCallback, useEffect, useId, useState } from 'react'
+import {
+  ArrowLeft,
+  BookOpen,
+  ChevronRight,
+  Heart,
+  MessageCircle,
+  Moon,
+} from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { PageHeading } from '../../components/Shared'
+import { avatars } from './communityApi'
 import { useAuth } from '../auth/AuthProvider'
 import { commentsFeatureEnabled } from './commentsApi'
 import { mayReadPrivateActivity } from './CommentsNotifications'
@@ -12,7 +19,10 @@ import {
   type ActivityCursor,
   type ActivityNotice,
 } from './notificationApi'
-import { deviceDraftsChangedEvent, listDeviceDrafts } from '../journal/localDrafts'
+import {
+  deviceDraftsChangedEvent,
+  listDeviceDrafts,
+} from '../journal/localDrafts'
 import { localDay } from '../journal/journalApi'
 import { calculateWritingStreak, WritingDays } from '../dashboard/WritingDays'
 import { useCloudWritingDays } from '../dashboard/useCloudWritingDays'
@@ -29,6 +39,97 @@ function localTime(value: string) {
 
 function authorLabel(author: ActivityNotice['author']) {
   return author.kind === 'named' ? author.display_name : 'Anonymous'
+}
+
+const shortDate = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+})
+const shortTime = new Intl.DateTimeFormat(undefined, {
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+function ActivityHeading() {
+  return (
+    <header className="activity-heading">
+      <Link to="/" aria-label="Back to Home">
+        <ArrowLeft size={20} aria-hidden="true" />
+      </Link>
+      <h1>Activity</h1>
+    </header>
+  )
+}
+
+function CommentRow({
+  notice,
+  busy,
+  onOpen,
+}: {
+  notice: ActivityNotice
+  busy: boolean
+  onOpen: () => void
+}) {
+  const description = useId()
+  const { author } = notice
+  const date = new Date(notice.created_at)
+  const timestamp = localTime(notice.created_at)
+  const label = !Number.isFinite(date.getTime())
+    ? timestamp
+    : localDay(date) === localDay()
+      ? shortTime.format(date)
+      : date.getFullYear() === new Date().getFullYear()
+        ? shortDate.format(date)
+        : date.toLocaleDateString()
+
+  return (
+    <li>
+      <button
+        type="button"
+        className={`activity-row${notice.read_at ? '' : ' is-unread'}`}
+        aria-label={`View comment on ${notice.story_title}`}
+        aria-describedby={description}
+        aria-busy={busy}
+        disabled={busy}
+        onClick={onOpen}
+      >
+        <span className="activity-symbol" aria-hidden="true">
+          {author.kind === 'named' ? (
+            (avatars[author.avatar] ?? '✧')
+          ) : (
+            <Moon size={17} />
+          )}
+        </span>
+        <span id={description} className="activity-details">
+          <span className="activity-byline">
+            <strong dir="auto">{authorLabel(author)}</strong>
+            {author.kind === 'named' && (
+              <span dir="ltr">@{author.username}</span>
+            )}
+            <time
+              dateTime={notice.created_at}
+              title={timestamp}
+              aria-label={timestamp}
+            >
+              {label}
+            </time>
+            {!notice.read_at && (
+              <span className="activity-unread-dot">
+                <span className="sr-only">Unread</span>
+              </span>
+            )}
+          </span>
+          <span className="activity-excerpt" dir="auto">
+            {notice.body}
+          </span>
+          <span className="activity-source">
+            <BookOpen size={13} aria-hidden="true" />
+            <span dir="auto">{notice.story_title}</span>
+          </span>
+        </span>
+      </button>
+    </li>
+  )
 }
 
 function useMobileActivityLayout() {
@@ -71,10 +172,10 @@ export default function NotificationsPage({
   if (!permanent) return <Navigate replace to="/" />
   if (!commentsFeatureEnabled || !client) {
     return (
-      <main className="page activity-page">
-        <PageHeading eyebrow="Your activity" title="Activity" />
+      <div className="activity-screen">
+        <ActivityHeading />
         <p role="status">Activity is unavailable right now.</p>
-      </main>
+      </div>
     )
   }
   return (
@@ -133,14 +234,8 @@ function MobileActivityPage({
     : calculateWritingStreak(guestDates, today)
 
   return (
-    <main className="page activity-page activity-page-mobile">
-      <header className="activity-mobile-heading">
-        <Link to="/" aria-label="Back to Home">
-          <ArrowLeft size={18} aria-hidden="true" />
-          <span>Home</span>
-        </Link>
-        <h1>Activity</h1>
-      </header>
+    <div className="activity-screen">
+      <ActivityHeading />
       <WritingDays
         activeDates={activeDates}
         streak={streak}
@@ -149,17 +244,13 @@ function MobileActivityPage({
         onWeekChange={setWeekOffset}
       />
       {permanent && commentsFeatureEnabled && client ? (
-        <NotificationsForAccount
-          client={client}
-          embedded
-          mobile
-        />
+        <NotificationsForAccount client={client} embedded={false} mobile />
       ) : permanent ? (
         <p className="activity-mobile-note" role="status">
           Story activity is unavailable right now.
         </p>
       ) : null}
-    </main>
+    </div>
   )
 }
 
@@ -264,31 +355,36 @@ function NotificationsForAccount({
     }
   }
 
-  const Container = embedded || mobile ? 'section' : 'main'
+  const Container = embedded || mobile ? 'section' : 'div'
   return (
     <Container
-      className={`page activity-page${mobile ? ' activity-page-feed' : ''}`}
+      className={
+        embedded
+          ? 'page activity-page'
+          : mobile
+            ? 'activity-inbox'
+            : 'activity-screen'
+      }
     >
-      {!mobile && (
+      {embedded ? (
         <div className="activity-page-top">
-          {embedded ? (
-            <Link to="/app/notifications">
-              Open full page <ChevronRight size={16} aria-hidden="true" />
-            </Link>
-          ) : (
-            <Link to="/" aria-label="Back to Home">
-              <ArrowLeft size={18} aria-hidden="true" /> Home
-            </Link>
-          )}
+          <Link to="/app/notifications">
+            Open full page <ChevronRight size={16} aria-hidden="true" />
+          </Link>
         </div>
+      ) : (
+        !mobile && <ActivityHeading />
       )}
-      {!embedded && !mobile && (
-        <PageHeading eyebrow="Your published stories" title="Activity" />
-      )}
-      {unread !== null && unread > 0 && (
+      {embedded && unread !== null && unread > 0 && (
         <p className="activity-unread-summary">
           <Heart size={15} aria-hidden="true" /> {unread} unread
         </p>
+      )}
+      {!embedded && status === 'ready' && (
+        <div className="activity-section-title">
+          <h2>Comments</h2>
+          {unread !== null && unread > 0 && <span>{unread} unread</span>}
+        </div>
       )}
       {status === 'loading' && <p role="status">Checking activity…</p>}
       {status === 'stepup' && (
@@ -314,11 +410,27 @@ function NotificationsForAccount({
       )}
       {status === 'ready' && !items.length && (
         <section className="activity-empty">
-          <Heart size={24} aria-hidden="true" />
+          {embedded ? (
+            <Heart size={24} aria-hidden="true" />
+          ) : (
+            <MessageCircle size={19} aria-hidden="true" />
+          )}
           <p>No story activity yet.</p>
         </section>
       )}
-      {status === 'ready' && !!items.length && (
+      {status === 'ready' && !!items.length && !embedded && (
+        <ul className="activity-list" aria-label="Story activity">
+          {items.map((notice) => (
+            <CommentRow
+              key={notice.id}
+              notice={notice}
+              busy={busyId === notice.id}
+              onOpen={() => void openNotice(notice)}
+            />
+          ))}
+        </ul>
+      )}
+      {status === 'ready' && !!items.length && embedded && (
         <div className="activity-feed" aria-label="Story activity">
           {items.map((notice) => (
             <article
