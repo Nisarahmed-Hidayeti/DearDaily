@@ -1093,7 +1093,20 @@
   }
 }
 
+.home-dashboard-brand-row {
+  display: contents;
+}
+.home-dashboard-brand-row > .logo {
+  display: none;
+}
+.home-dashboard-copy {
+  min-width: 0;
+}
+.home-dashboard-copy {
+  order: 0;
+}
 .home-dashboard-actions {
+  order: 1;
   display: flex;
   align-items: center;
   gap: 8px;
