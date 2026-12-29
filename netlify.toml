@@ -12,6 +12,7 @@
 [context.production.environment]
   VITE_ALLOW_SIGNUP = "true"
   VITE_ENABLE_PROFILE_IMAGES = "true"
+  VITE_ENABLE_WRITING_MUSIC = "true"
 VITE_ENABLE_YOUTUBE_MUSIC = "true"
 VITE_ENABLE_PUBLIC_RHYTHM = "true"
 VITE_ENABLE_LIVE_RHYTHM = "true"

@@ -39,14 +39,29 @@ const coverGroupLabels: Record<string, string> = {
   'Love and difference': 'Love & connection',
   'A world entwined': 'Love & connection',
 }
+const loveCoverIds = new Set([
+  'met-two-men-moon',
+  'met-art-436106',
+  'met-art-436483',
+  'met-love-stolen-kiss',
+  'met-love-letter',
+  'met-curiosity',
+  'met-marriage-cupid-psyche',
+  'met-greek-lovers',
+  'met-kiss-meissen',
+  'met-venus-adonis',
+  'met-head-young-woman',
+  'met-goya-weeping',
+  'met-disillusioned-medea',
+  'met-radha-pining',
+  'met-lamentation',
+])
 const coverGroups = (() => {
   const grouped = new Map<string, typeof photographicCovers[number][]>()
   for (const cover of photographicCovers) {
-    const group = cover.id.startsWith('nga-')
+    const group = loveCoverIds.has(cover.id)
       ? 'Love & connection'
-      : cover.id === 'met-two-men-moon'
-        ? 'Love & connection'
-        : (coverGroupLabels[cover.collection] ?? cover.collection)
+      : (coverGroupLabels[cover.collection] ?? cover.collection)
     const covers = grouped.get(group) ?? []
     covers.push(cover)
     grouped.set(group, covers)
@@ -231,7 +246,7 @@ export function PageAppearance({
                       <input
                         type="file"
                         accept="image/*"
-                        aria-describedby={offline || !onUpload ? uploadHelpId : undefined}
+                        aria-describedby={offline ? uploadHelpId : undefined}
                         disabled={disabled || !onUpload || uploading || offline}
                         onChange={async (e) => {
                           const f = e.target.files?.[0]
@@ -287,11 +302,9 @@ export function PageAppearance({
                       </button>
                     )}
                   </div>
-                  {(offline || !onUpload) && (
+                  {offline && (
                     <small id={uploadHelpId} className="cover-upload-hint">
-                      {offline
-                        ? 'Reconnect to upload a private cover.'
-                        : 'The gallery contains shared DearDaily cover images. Private cover uploads are not enabled here.'}
+                      Reconnect to upload a private cover.
                     </small>
                   )}
                   {uploading && (

@@ -452,7 +452,7 @@
   border-radius: 0;
   outline: 0;
   background: transparent;
-  color: var(--text);
+  color: color-mix(in srgb, var(--text) 88%, white);
   font: 400 clamp(30px, 3.4vw, 40px)/1.1 var(--serif);
   letter-spacing: -0.045em;
   overflow-wrap: anywhere;
@@ -460,8 +460,8 @@
 }
 
 .editor-page .title-input::placeholder {
-  color: var(--muted);
-  opacity: 0.82;
+  color: color-mix(in srgb, var(--muted) 45%, white);
+  opacity: 1;
 }
 
 .editor-page .title-input:focus-visible {
@@ -677,6 +677,11 @@
     letter-spacing: -0.04em;
   }
 
+  .editor-page .editor-canvas > .rich-writer,
+  .editor-page .editor-canvas > textarea#entry-body {
+    margin-top: 10px;
+  }
+
   .editor-page .writer-breadcrumb {
     display: none;
   }
@@ -690,8 +695,19 @@
     gap: 8px;
   }
 
+  .editor-page .editor-title-row > .title-input {
+    margin-inline-start: -18px;
+  }
+
   .editor-page .editor-title-row .story-youtube-toggle {
-    width: 42px;
+    width: 45px;
+    display: grid;
+    place-items: center;
+    line-height: 1;
+  }
+  .editor-page .editor-title-row > .editor-youtube {
+    margin-top: -9px;
+    transform: translateX(-4px);
   }
 
   .editor-page .rich-writer .tiptap,
@@ -829,7 +845,7 @@
 
 /* The cover control follows the writing-paper inset; keep a clear step to the title. */
 .editor-page .writing-paper > .page-appearance-controls {
-  margin-bottom: 12px;
+  margin-bottom: 4px;
 }
 
 /* Keep the desktop music control compact while retaining a generous hit target. */

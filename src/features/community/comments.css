@@ -691,9 +691,9 @@
   --home-ui: var(--activity-ui);
   --home-paper: var(--elevated);
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  padding: 10px 12px 12px;
+  padding: 6px 12px 12px;
   border: 1px solid var(--border);
   border-radius: 18px;
   background: linear-gradient(125deg, color-mix(in srgb, var(--accent) 8%, var(--elevated)), var(--elevated));
@@ -704,6 +704,9 @@
 .activity-screen .writing-days-heading h2 {
   grid-column: 1;
   align-self: center;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   min-width: 0;
   margin: 0;
   white-space: nowrap;
@@ -712,14 +715,14 @@
 }
 .activity-screen .writing-streak {
   grid-column: 2;
-  justify-self: center;
   align-self: center;
+  transform: translateX(-2px);
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 28px;
+  min-height: 30px;
   min-width: 0;
   padding: 0 8px;
   border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
@@ -745,6 +748,7 @@
   grid-column: 3;
   justify-self: end;
   align-self: center;
+  min-height: 44px;
   width: fit-content;
   max-width: 100%;
   grid-template-columns: 40px minmax(0, auto) 40px;

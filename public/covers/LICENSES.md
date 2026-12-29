@@ -191,3 +191,30 @@ Japanese prints are presented in the “Japanese Prints · Rijksmuseum & The Met
 - `rijks-jp-rp-p-1956-764.jpg` — Quails and Poppies, Utagawa Hiroshige. [Official collection record](https://www.rijksmuseum.nl/en/collection/object/RP-P-1956-764--484be19e6634de76022c54a9def1ae75); Public Domain; Rijksmuseum linked data marks this image Public Domain.
 - `rijks-jp-rp-p-1971-41.jpg` — The Cliff at Kokufu, Utagawa Hiroshige. [Official collection record](https://www.rijksmuseum.nl/en/collection/object/RP-P-1971-41--a82a3818253563bd701fc744bec85ce0); Public Domain; Rijksmuseum linked data marks this image Public Domain.
 - `rijks-jp-ak-mak-924.jpg` — Kanagawa on the Tōkaidō Road, Utagawa Hiroshige. [Official collection record](https://www.rijksmuseum.nl/en/collection/object/AK-MAK-924--4f507a31d8c99cefca2d6904f33aabe3); Public Domain; Rijksmuseum linked data marks this image Public Domain.
+
+### Love & connection (The Met Open Access)
+
+These images were checked in The Met API with `isPublicDomain: true`; The Met publishes public-domain images under its CC0 Open Access program.
+
+- `met-love-stolen-kiss.jpg` — The Stolen Kiss, Jean Honoré Fragonard. [Official collection record](https://www.metmuseum.org/art/collection/search/436325).
+- `met-love-letter.jpg` — The Love Letter, Jean Honoré Fragonard. [Official collection record](https://www.metmuseum.org/art/collection/search/436322).
+- `met-curiosity.jpg` — Curiosity, Gerard ter Borch the Younger. [Official collection record](https://www.metmuseum.org/art/collection/search/435714).
+- `met-marriage-cupid-psyche.jpg` — The Marriage of Cupid and Psyche, Andrea Schiavone. [Official collection record](https://www.metmuseum.org/art/collection/search/437638).
+- `met-greek-lovers.jpg` — The Greek Lovers, Henry Peters Gray. [Official collection record](https://www.metmuseum.org/art/collection/search/10966).
+- `met-kiss-meissen.jpg` — The Kiss, Meissen Manufactory. [Official collection record](https://www.metmuseum.org/art/collection/search/203064).
+- `met-venus-adonis.jpg` — Venus and Adonis, Peter Paul Rubens. [Official collection record](https://www.metmuseum.org/art/collection/search/437535).
+- `met-head-young-woman.jpg` — Head of a Young Woman, Jean-Baptiste Greuze. [Official collection record](https://www.metmuseum.org/art/collection/search/436582).
+- `met-goya-weeping.jpg` — Young Woman Weeping, Francisco de Goya. [Official collection record](https://www.metmuseum.org/art/collection/search/334006).
+- `met-disillusioned-medea.jpg` — The Disillusioned Medea, Paulus Bor. [Official collection record](https://www.metmuseum.org/art/collection/search/435713).
+- `met-radha-pining.jpg` — Radha Pining for Krishna, Unknown artist, Garhwal. [Official collection record](https://www.metmuseum.org/art/collection/search/662782).
+- `met-lamentation.jpg` — The Lamentation, Domenichino. [Official collection record](https://www.metmuseum.org/art/collection/search/439553).
+
+## Historic figures · National Gallery of Art Open Access
+
+The following NGA works are free and in the public domain under the museum’s Open Access policy. Item-level records and image details are in [SOURCES.json](./SOURCES.json).
+
+- `nga-napoleon-study.jpg` — *The Emperor Napoleon in His Study at the Tuileries*, Jacques-Louis David. [NGA collection record](https://www.nga.gov/artworks/46114-emperor-napoleon-his-study-tuileries).
+- `nga-george-washington.jpg` — *George Washington*, Gilbert Stuart. [NGA collection record](https://www.nga.gov/artworks/127695-george-washington).
+- `nga-marie-antoinette.jpg` — *Marie-Antoinette*, Charles-Eugene Duponchel. [NGA collection record](https://www.nga.gov/artworks/69533-marie-antoinette).
+- `nga-benjamin-franklin.jpg` — *Benjamin Franklin*, Jean-François Janinet. [NGA collection record](https://www.nga.gov/artworks/43339-benjamin-franklin).
+- `nga-louis-xiv.jpg` — *Louis XIV*, Robert Nanteuil. [NGA collection record](https://www.nga.gov/artworks/868-louis-xiv).

@@ -154,7 +154,7 @@ export default function Shell() {
       </aside>
       <div className="studio-main">
         <header
-          className={`studio-mobile-header${pathname === '/' ? ' is-home' : ''}${pathname === '/app/journal' ? ' is-journal' : ''}${pathname === '/explore' ? ' is-explore' : ''}${writing ? ' is-writing' : ''}`}
+          className={`studio-mobile-header${pathname === '/' ? ' is-home' : ''}${pathname === '/app/journal' ? ' is-journal' : ''}${pathname === '/explore' ? ' is-explore' : ''}${pathname === '/app/notifications' ? ' is-activity' : ''}${writing ? ' is-writing' : ''}`}
         >
           {pathname !== '/explore' && <Logo />}
           {writing && (

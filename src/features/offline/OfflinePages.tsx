@@ -116,7 +116,7 @@ export function OfflineDashboard({ library }: { library: boolean }) {
     <div className={`page journal-library${library ? '' : ' offline-home'}`}>
       {library ? (
         <>
-          <PageHeading eyebrow="Your journal / Library" title="My Journal" />
+          <PageHeading title="My Journal" />
           <p className="page-subtitle">Private pages saved on this device.</p>
         </>
       ) : (

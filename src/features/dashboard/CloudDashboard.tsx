@@ -89,6 +89,12 @@ export default function CloudDashboard({
   const [nextCursor, setNextCursor] = useState<JournalCursor | null>(null)
   const page = cursors.length - 1
   const after = cursors[page] ?? null
+  const currentPageKey = rows.map((row) => row.id).join('|')
+  const currentPublishedSnapshot =
+    publishedSnapshot?.key === currentPageKey ? publishedSnapshot : null
+  const publishedIds = currentPublishedSnapshot?.ids ?? null
+  const publicationCheckFailed =
+    currentPublishedSnapshot !== null && currentPublishedSnapshot.ids === null
   const [weekOffset, setWeekOffset] = useState(0)
   const { activeDates, streak, calendarState } = useCloudWritingDays(
     client,
@@ -286,7 +292,7 @@ export default function CloudDashboard({
     <JournalFilters
       pageHeading={
         library
-          ? { eyebrow: 'Your journal / Library', title: 'My Journal' }
+          ? { title: 'My Journal' }
           : undefined
       }
       action={
@@ -421,13 +427,7 @@ export default function CloudDashboard({
                           draft={r}
                           storage="cloud"
                           pinned={!!r.pinned_at}
-                          published={
-                            publishedSnapshot?.key !==
-                              rows.map((row) => row.id).join('|') ||
-                            publishedSnapshot.ids === null
-                              ? null
-                              : publishedSnapshot.ids.has(r.id)
-                          }
+                          published={publishedIds?.has(r.id) ?? null}
                           onPin={async (next) => {
                             if (!client) return false
                             const changed = await updatePinnedState(
@@ -458,7 +458,15 @@ export default function CloudDashboard({
                           <time dateTime={r.entry_date}>
                             {formatLocalDate(parseLocalDate(r.entry_date))}
                           </time>
-                          <span>Private source entry</span>
+                          <span>
+                            {publishedIds === null
+                              ? publicationCheckFailed
+                                ? 'Visibility unavailable'
+                                : 'Checking visibility…'
+                              : publishedIds.has(r.id)
+                                ? 'Published'
+                                : 'Private'}
+                          </span>
                         </div>
                         <Link
                           to={`/app/write/${r.id}`}

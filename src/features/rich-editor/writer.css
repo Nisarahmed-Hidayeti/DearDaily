@@ -165,7 +165,7 @@
 }
 .rich-writer .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  color: var(--muted);
+  color: color-mix(in srgb, var(--muted) 45%, white);
   float: left;
   height: 0;
   pointer-events: none;
@@ -790,12 +790,12 @@
 .page-appearance-controls {
   max-width: var(--writing-width);
   width: 100%;
-  margin: 8px auto;
+  margin: 4px auto 0;
 }
 .page-appearance-controls > button {
   padding: 6px 0;
   background: transparent;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--muted) 45%, white);
   font-size: 12px;
 }
 .page-appearance-controls > button:hover {
