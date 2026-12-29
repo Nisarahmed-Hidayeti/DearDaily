@@ -700,7 +700,14 @@
   }
 
   .editor-page .editor-title-row .story-youtube-toggle {
-    width: 42px;
+    width: 45px;
+    display: grid;
+    place-items: center;
+    line-height: 1;
+  }
+  .editor-page .editor-title-row > .editor-youtube {
+    margin-top: -9px;
+    transform: translateX(-4px);
   }
 
   .editor-page .rich-writer .tiptap,

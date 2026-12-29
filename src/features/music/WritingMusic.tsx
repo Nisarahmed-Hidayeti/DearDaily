@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Music2 } from 'lucide-react'
+import { Modal } from '../../components/Shared'
 import { YouTubeMusic } from './YouTubeMusic'
 import { youtubeVideoId, youtubeMusicEnabled } from './youtube'
 import { validateMusic, type PrivateMusic, type StoryMusic } from './music'
@@ -49,11 +51,16 @@ export function WritingMusic({
         disabled={disabled}
         onClick={() => setOpen(!open)}
       >
-        <span aria-hidden="true">♫</span>
+        <Music2 size={18} strokeWidth={1.8} aria-hidden="true" />
       </button>
       {open && (
-        <div className="writing-music-options">
+        <Modal
+          title="Add writing music"
+          className="writing-music-dialog"
+          onClose={() => setOpen(false)}
+        >
           <form
+            className="writing-music-dialog-form"
             onSubmit={(event) => {
               event.preventDefault()
               if (disabled) return
@@ -68,20 +75,26 @@ export function WritingMusic({
               setError('')
             }}
           >
-            <label>
+            <label htmlFor="writing-music-url" className="sr-only">
               YouTube link
-              <input
-                type="url"
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-                placeholder="https://youtu.be/…"
-                required
-                disabled={disabled}
-              />
             </label>
-            <button className="button secondary" disabled={disabled}>
+            <input
+              id="writing-music-url"
+              type="url"
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              placeholder="Paste a YouTube link"
+              required
+              disabled={disabled}
+            />
+            <button className="button writing-music-submit" disabled={disabled}>
               Attach music
             </button>
+            {error && (
+              <p className="writing-music-error" role="alert">
+                {error}
+              </p>
+            )}
           </form>
           {value && (
             <button
@@ -93,8 +106,7 @@ export function WritingMusic({
               Remove old attachment
             </button>
           )}
-          {error && <p role="alert">{error}</p>}
-        </div>
+        </Modal>
       )}
     </section>
   )

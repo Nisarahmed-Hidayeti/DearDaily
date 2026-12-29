@@ -658,6 +658,54 @@
   padding: 0.75rem 0;
   max-width: 42rem;
 }
+.writing-music-dialog.modal {
+  max-width: 440px;
+  padding: 24px;
+  text-align: start;
+}
+.writing-music-dialog .modal-header {
+  align-items: center;
+  margin-bottom: 14px;
+}
+.writing-music-dialog .modal-header h2 {
+  font-size: 23px;
+}
+.writing-music-dialog-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.writing-music-dialog-form label {
+  position: absolute;
+}
+.writing-music-dialog-form input {
+  flex: 1 1 170px;
+  width: auto;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.writing-music-dialog .writing-music-error {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--danger, #d46b78);
+}
+.writing-music-dialog .writing-music-dialog-form > .writing-music-submit {
+  flex: 0 0 auto;
+  width: auto;
+  height: 50px;
+  min-height: 50px;
+  margin: 0;
+  padding-inline: 16px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
 .writing-music-options form,
 .writing-music-options label {
   display: grid;

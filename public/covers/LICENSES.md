@@ -208,3 +208,13 @@ These images were checked in The Met API with `isPublicDomain: true`; The Met pu
 - `met-disillusioned-medea.jpg` — The Disillusioned Medea, Paulus Bor. [Official collection record](https://www.metmuseum.org/art/collection/search/435713).
 - `met-radha-pining.jpg` — Radha Pining for Krishna, Unknown artist, Garhwal. [Official collection record](https://www.metmuseum.org/art/collection/search/662782).
 - `met-lamentation.jpg` — The Lamentation, Domenichino. [Official collection record](https://www.metmuseum.org/art/collection/search/439553).
+
+## Historic figures · National Gallery of Art Open Access
+
+The following NGA works are free and in the public domain under the museum’s Open Access policy. Item-level records and image details are in [SOURCES.json](./SOURCES.json).
+
+- `nga-napoleon-study.jpg` — *The Emperor Napoleon in His Study at the Tuileries*, Jacques-Louis David. [NGA collection record](https://www.nga.gov/artworks/46114-emperor-napoleon-his-study-tuileries).
+- `nga-george-washington.jpg` — *George Washington*, Gilbert Stuart. [NGA collection record](https://www.nga.gov/artworks/127695-george-washington).
+- `nga-marie-antoinette.jpg` — *Marie-Antoinette*, Charles-Eugene Duponchel. [NGA collection record](https://www.nga.gov/artworks/69533-marie-antoinette).
+- `nga-benjamin-franklin.jpg` — *Benjamin Franklin*, Jean-François Janinet. [NGA collection record](https://www.nga.gov/artworks/43339-benjamin-franklin).
+- `nga-louis-xiv.jpg` — *Louis XIV*, Robert Nanteuil. [NGA collection record](https://www.nga.gov/artworks/868-louis-xiv).
