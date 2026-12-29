@@ -78,7 +78,7 @@ describe('theme preferences', () => {
     await userEvent.click(
       await screen.findByRole(
           'link',
-          { name: 'There is no hurry to become' },
+          { name: /^There is no hurry to become$/ },
           { timeout: 5000 },
         ),
     )
