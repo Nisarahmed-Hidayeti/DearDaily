@@ -1170,8 +1170,17 @@
   .home-dashboard-top {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "brand"
+      "copy";
     gap: 3px;
-    align-items: stretch;
+    align-items: start;
+  }
+  .home-dashboard-brand-row {
+    grid-area: brand;
+  }
+  .home-dashboard-copy {
+    grid-area: copy;
   }
   .home-dashboard-brand-row {
     display: flex;
