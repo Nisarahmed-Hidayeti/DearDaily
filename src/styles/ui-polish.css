@@ -240,6 +240,13 @@
   align-items: center;
 }
 
+@media (max-width: 560px) {
+  .journal-library .page-heading .page-heading-title {
+    font-size: 36px;
+    line-height: 1;
+  }
+}
+
 .journal-library .journal-search-toolbar {
   margin-top: 20px;
 }
