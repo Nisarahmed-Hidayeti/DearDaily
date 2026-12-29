@@ -1164,8 +1164,8 @@
     display: none;
   }
   .page .home-dashboard {
-    --home-gap: 7px;
-    gap: 7px;
+    --home-gap: 4px;
+    gap: 4px;
   }
   .page .home-dashboard .home-dashboard-top {
     display: grid;
@@ -1197,10 +1197,18 @@
   }
   .home-dashboard-copy {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
     min-width: 0;
+  }
+  .home-dashboard .home-date-desktop {
+    display: none;
+  }
+  .home-dashboard .home-date-mobile {
+    display: inline;
+    white-space: nowrap;
   }
   .home-dashboard .home-time {
     gap: 6px;
@@ -1209,10 +1217,18 @@
     letter-spacing: 0;
     text-transform: none;
   }
-  .home-dashboard-top time {
+  .home-dashboard-top .home-date-mobile {
     font-size: 13px;
     line-height: 1.25;
     letter-spacing: 0;
+  }
+  .page .home-dashboard .home-aside {
+    grid-template-rows: auto;
+    gap: 0;
+  }
+  .home-lead,
+  .home-shelf {
+    gap: 5px;
   }
   .home-dashboard-actions {
     gap: 6px;
