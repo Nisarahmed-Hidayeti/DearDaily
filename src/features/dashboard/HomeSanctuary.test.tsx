@@ -333,6 +333,13 @@ it('offers new illustrated ideas without creating pages and keeps the question i
   expect(ideas.querySelectorAll('a[href^="/app/write?prompt="]')).toHaveLength(
     3,
   )
+  for (const link of ideas.querySelectorAll<HTMLAnchorElement>('a.idea')) {
+    const params = new URL(link.href).searchParams
+    const cover = params.get('cover')
+    expect(params.get('prompt')).toBeTruthy()
+    expect(cover).toBeTruthy()
+    expect(photographicCovers.some((item) => item.id === cover)).toBe(true)
+  }
   fireEvent.click(screen.getByRole('button', { name: 'Another reflection' }))
   const href = screen
     .getByRole('link', { name: /Write this reflection/ })

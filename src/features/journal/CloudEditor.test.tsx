@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CloudEditor from './CloudEditor'
 import { newDraft, publishStory, saveEntry, unpublishStory } from './journalApi'
 import { getDeviceDraft, saveDeviceDraft } from './localDrafts'
+import { photographicCovers } from '../rich-editor/covers'
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({ client: {}, session: { user: { id: 'writer-a' } } }),
 }))
@@ -45,6 +46,31 @@ function editor(initialEntry = '/app/write') {
   )
 }
 describe('real editor presentation', () => {
+  it('offers a Writing Idea cover on a new account page and saves it only after selection', async () => {
+    const cover = photographicCovers[0]
+    editor(`/app/write?prompt=An%20idea&cover=${cover.id}`)
+    expect(
+      await screen.findByText(`Use “${cover.name}” as this page’s cover?`),
+    ).toBeInTheDocument()
+    expect(saveEntry).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Use cover' }))
+    await waitFor(
+      () =>
+        expect(saveEntry).toHaveBeenCalledWith(
+          {},
+          'writer-a',
+          expect.any(String),
+          expect.objectContaining({
+            writing_document: expect.objectContaining({
+              page: { cover: cover.id, position: 50 },
+            }),
+          }),
+          null,
+        ),
+      { timeout: 4000 },
+    )
+  })
+
   it('keeps sharing closed on Ctrl+S while writing saves automatically', async () => {
     editor()
     await userEvent.type(screen.getByLabelText('Entry title'), 'Shortcut page')
@@ -94,8 +120,12 @@ describe('real editor presentation', () => {
       'Publish this snapshot with only',
     )
     await userEvent.click(screen.getByRole('button', { name: 'Publish now' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Details & share' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Share & publish' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Details & share' }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Share & publish' }),
+    )
     await screen.findByRole('button', { name: 'Unpublish story' })
     expect(publishStory).toHaveBeenCalledWith(
       {},
@@ -162,5 +192,4 @@ describe('real editor presentation', () => {
       body: 'Synthetic transfer writing',
     })
   })
-
 })

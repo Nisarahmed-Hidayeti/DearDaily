@@ -383,7 +383,29 @@ function EntryForm({
           Journal <span>/</span> <span>Private page</span>
         </Link>
       </header>
-      <JournalPrompt />
+      <JournalPrompt
+        onUseCover={
+          existingId
+            ? undefined
+            : (cover) =>
+                setDraft((current) => {
+                  const document =
+                    current.writing_document ?? documentFromText(current.body)
+                  return {
+                    ...current,
+                    writing_document: {
+                      ...document,
+                      page: {
+                        ...document.page,
+                        cover,
+                        position: document.page?.position ?? 50,
+                      },
+                    },
+                    cover_preset: null,
+                  }
+                })
+        }
+      />
       {!online && dirty && (
         <p className="draft-notice" role="status">
           {state.savedLocally

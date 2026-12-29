@@ -180,8 +180,11 @@ export const homeCoverIds: PhotoCoverId[] = [
   'met-art-436833',
 ]
 
-const promptPath = (text: string) =>
-  '/app/write?prompt=' + encodeURIComponent(text)
+const promptPath = (text: string, cover?: PhotoCoverId) => {
+  const params = new URLSearchParams({ prompt: text })
+  if (cover) params.set('cover', cover)
+  return `/app/write?${params.toString()}`
+}
 const dayIndex = (day: string) => Math.abs(daysBetween('2000-01-01', day))
 
 export function DailyScene({
@@ -253,12 +256,12 @@ export function WritingIdeas({ today }: { today: string }) {
         </button>
       </div>
       <div className="ideas-grid" aria-live="polite">
-        {visibleIdeas.map(({ name, question, thumbnail, color }) => {
+        {visibleIdeas.map(({ name, question, cover, thumbnail, color }) => {
           return (
             <Link
               className="idea"
               key={name}
-              to={promptPath(question)}
+              to={promptPath(question, cover)}
               style={{ '--idea-color': color } as CSSProperties}
             >
               <img
