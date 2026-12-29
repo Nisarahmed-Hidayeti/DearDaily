@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { LoadingState, PageHeading } from '../../components/Shared'
+import { createUuid } from '../../lib/uuid'
 import { useAuth } from '../auth/AuthProvider'
 import { findOnThisDay, HomeSanctuary } from '../dashboard/HomeSanctuary'
 import { JournalFilters } from '../dashboard/JournalFilters'
@@ -240,7 +241,7 @@ function DeviceEditor({
   const { notifySaved, changed, online, message } = useOffline()!
   const { session } = useAuth()
   const writeGuard = useContext(OfflineWriteGuard)
-  const [id] = useState(() => existingId ?? crypto.randomUUID())
+  const [id] = useState(() => existingId ?? createUuid())
   const [draft, setDraft] = useState(newDraft)
   const [pending, setPending] = useState(false)
   const [loaded, setLoaded] = useState(!existingId)
@@ -316,7 +317,7 @@ function DeviceEditor({
           if (recoveryId.current) throw new DeviceEntryChanged()
           // Store the second editor’s writing locally. It stays out of the
           // sync queue unless the user chooses to keep it as a new entry.
-          recoveryId.current = crypto.randomUUID()
+          recoveryId.current = createUuid()
           continue
         }
         try {

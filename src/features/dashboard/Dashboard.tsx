@@ -7,9 +7,10 @@ import {
   useRef,
   useState,
 } from 'react'
-import { ArrowRight, BookOpen, Plus } from 'lucide-react'
+import { ArrowRight, BookOpen, Pin, Plus } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { LoadingState } from '../../components/Shared'
+import { formatLocalDate, parseLocalDate } from '../../lib/dates'
 import { useAuth } from '../auth/AuthProvider'
 import { RequireAccount } from '../auth/AuthPages'
 import { journalEnabled } from '../journal/journalApi'
@@ -17,6 +18,7 @@ import { CloudUnavailable } from '../journal/CloudUnavailable'
 import { entryTitle } from '../journal/journalApi'
 import {
   deviceDraftsChangedEvent,
+  setDeviceDraftPin,
   listDeviceDrafts,
   getDeviceDraft,
   saveDeviceDraftIfUnchanged,
@@ -41,6 +43,55 @@ const OfflineDashboard = lazy(() =>
   })),
 )
 const CloudDashboard = lazy(() => import('./CloudDashboard'))
+
+function DevicePinControl({
+  id,
+  label,
+  pinned,
+}: {
+  id: string
+  label: string
+  pinned: boolean
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  return (
+    <div className="pin-control" data-pinned={pinned}>
+      <button
+        type="button"
+        className="pin-button"
+        aria-label={`${pinned ? 'Unpin' : 'Pin'} ${label}`}
+        title={pinned ? 'Unpin' : 'Pin'}
+        disabled={busy}
+        onClick={async () => {
+          if (busy) return
+          setBusy(true)
+          setError('')
+          try {
+            if (!(await setDeviceDraftPin(id, !pinned)))
+              setError('Pin change could not be saved. Try again.')
+          } catch {
+            setError('Pin change could not be saved. Try again.')
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <Pin
+          size={16}
+          fill={pinned ? 'currentColor' : 'none'}
+          aria-hidden="true"
+        />
+      </button>
+      {error && (
+        <p className="pin-error" role="status">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
 
 function DeviceJournal({
   drafts,
@@ -95,45 +146,75 @@ function DeviceJournal({
         <EntryQuickActionsProvider>
           <div className="journal-gallery">
             {(library ? matching : matching.slice(0, 3)).map((draft) => {
+              const title = entryTitle(draft.title, draft.entry_date)
+              const cover = (
+                <div className="library-cover" aria-hidden="true">
+                  {draft.writing_document?.page ||
+                  (draft.cover_preset && draft.cover_preset !== 'none') ? (
+                    <PageCover
+                      size="thumbnail"
+                      privateMedia
+                      document={draft.writing_document}
+                      preset={draft.cover_preset}
+                    />
+                  ) : (
+                    <span>
+                      {entryIcon(draft.writing_document, draft.page_icon) ||
+                        '✧'}
+                    </span>
+                  )}
+                </div>
+              )
               const content = (
                 <>
-                  <div className="library-cover" aria-hidden="true">
-                    {draft.writing_document?.page ||
-                    (draft.cover_preset && draft.cover_preset !== 'none') ? (
-                      <PageCover
-                        size="thumbnail"
-                        privateMedia
-                        document={draft.writing_document}
-                        preset={draft.cover_preset}
-                      />
-                    ) : (
-                      <span>
-                        {entryIcon(draft.writing_document, draft.page_icon) ||
-                          '✧'}
-                      </span>
-                    )}
-                  </div>
+                  {cover}
                   <time className="tiny muted" dateTime={draft.entry_date}>
                     {draft.entry_date}
                   </time>
                   <h3 className="journal-card-title-spacer">
-                    {entryTitle(draft.title, draft.entry_date)}
+                    {title}
                   </h3>
                   <p>{draft.body.trim().slice(0, 150)}</p>
                 </>
               )
               return library ? (
-                <article className="pin-card" key={draft.id}>
-                  <Link to={`/app/write/${draft.id}`} className="entry-row">
-                    {content}
+                <article className="pin-card journal-story-card" key={draft.id}>
+                  <Link
+                    to={`/app/write/${draft.id}`}
+                    className="journal-story-cover"
+                    aria-label={`Open ${title}`}
+                  >
+                    {cover}
                   </Link>
-                  <div className="journal-card-actions">
+                  <div className="journal-card-actions journal-story-actions">
+                    <DevicePinControl
+                      id={draft.id}
+                      label={title}
+                      pinned={!!draft.pinnedAt}
+                    />
                     <EntryQuickActions
                       id={draft.id}
                       draft={draft}
                       storage="device"
                       pinned={!!draft.pinnedAt}
                     />
+                  </div>
+                  <div className="journal-story-content">
+                    <div className="journal-story-meta">
+                      <time dateTime={draft.entry_date}>
+                        {formatLocalDate(parseLocalDate(draft.entry_date))}
+                      </time>
+                      <span>Private entry</span>
+                    </div>
+                    <Link
+                      to={`/app/write/${draft.id}`}
+                      className="journal-story-title"
+                    >
+                      <h3>{title}</h3>
+                    </Link>
+                    <p className="journal-story-excerpt">
+                      {draft.body.trim().slice(0, 190)}
+                    </p>
                   </div>
                 </article>
               ) : (

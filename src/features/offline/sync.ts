@@ -5,6 +5,7 @@ import {
 } from '@supabase/supabase-js'
 import { documentAssetIds } from '../media/mediaApi'
 import { authConfig } from '../../lib/supabase/client'
+import { createUuid } from '../../lib/uuid'
 import {
   draftFingerprint,
   draftOf,
@@ -137,7 +138,7 @@ async function synchronize(
     signal.throwIfAborted()
     if (!entry.copy.dirty || entry.copy.conflict) continue
     const pending = entry.copy.pending ?? {
-      id: crypto.randomUUID(),
+      id: createUuid(),
       expectedVersion: entry.copy.version,
       draft: entry.copy.draft,
     }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Modal } from '../../components/Shared'
+import { createUuid } from '../../lib/uuid'
 import { useAuth } from '../auth/AuthProvider'
 import { RequirePrivateAssurance } from '../auth/AuthPages'
 import { ProfileImage, usePublicImages } from '../profile-images/ProfileImage'
@@ -335,7 +336,7 @@ function CommentsPanelView({ storyId }: Props) {
       id: requestRef.current?.body === body && requestRef.current?.parentId === parentId &&
           requestRef.current?.mode === postMode && requestRef.current?.identityEpoch === (postMode === 'named' ? identity?.identity_epoch ?? null : null)
         ? requestRef.current.id
-        : crypto.randomUUID(),
+        : createUuid(),
       storyId,
       threadId,
       parentId,

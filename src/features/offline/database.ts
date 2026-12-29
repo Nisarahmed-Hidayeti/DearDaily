@@ -7,6 +7,7 @@ import {
   type WrappedKey,
 } from './crypto'
 import type { Draft, JournalEntry } from '../journal/journalApi'
+import { createUuid } from '../../lib/uuid'
 
 export interface Vault {
   account: string
@@ -60,7 +61,7 @@ function openDatabase(): Promise<IDBDatabase> {
           const row = cursor.result
           if (!row) return
           if (!row.value.id)
-            row.update({ ...row.value, id: crypto.randomUUID() })
+            row.update({ ...row.value, id: createUuid() })
           row.continue()
         }
       }
@@ -170,7 +171,7 @@ export class OfflineJournal {
     const row = {
       account: this.account,
       id,
-      stamp: crypto.randomUUID(),
+      stamp: createUuid(),
       encrypted: await encryptRecord(this.key, this.account, id, copy),
     }
     await transaction(['vaults', 'entries'], 'readwrite', async (tx) => {

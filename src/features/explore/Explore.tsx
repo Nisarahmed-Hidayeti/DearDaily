@@ -15,10 +15,10 @@ import { LoadingState } from '../../components/Shared'
 import { RichRead } from '../rich-editor/RichRead'
 import { useAuth } from '../auth/AuthProvider'
 import { journalEnabled, readStories } from '../journal/journalApi'
+import { allJournalCategories } from '../journal/entryMetadata'
 import type { PublicStory } from '../journal/journalApi'
 import DemoExplore from './DemoExplore'
 import {
-  categories,
   communityEnabled,
   discoveryCandidates,
   listOwnStoryIds,
@@ -95,6 +95,7 @@ function PublicStories() {
     useState<ExploreFilterState>(emptyExploreFilters)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null)
+  const filterHistoryMarker = useRef<string | null>(null)
   const [filterPosition, setFilterPosition] = useState<{
     top: number
     right: number
@@ -455,7 +456,13 @@ function PublicStories() {
     observer.observe(sentinel)
     return () => observer.disconnect()
   }, [loadMoreError, more, status, loadingMore, loadNextPage])
-  const closeFilters = useCallback(() => setFiltersOpen(false), [])
+  const closeFilters = useCallback(() => {
+    const marker = filterHistoryMarker.current
+    filterHistoryMarker.current = null
+    if (marker && window.history.state?.exploreFilters === marker)
+      window.history.back()
+    setFiltersOpen(false)
+  }, [])
   function removeFilter(label: string) {
     resetFeedPagination()
     setFilters((current) => {
@@ -499,37 +506,41 @@ function PublicStories() {
       <header className="explore-intro">
         <div className="explore-heading-row">
           <h1>Explore</h1>
-          {communityEnabled && (
-            <div className="explore-filter-row">
-              <button
-                type="button"
-                className="explore-filter-trigger"
-                aria-label="Filters and sorting"
-                aria-haspopup="dialog"
-                aria-expanded={filtersOpen}
-                onClick={(event) => {
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  setFilterAnchor(event.currentTarget)
-                  setFilterPosition({
-                    top: Math.max(
-                      12,
-                      Math.min(rect.bottom + 8, window.innerHeight - 560),
-                    ),
-                    right: Math.max(12, window.innerWidth - rect.right),
-                  })
-                  setFiltersOpen(true)
-                }}
-              >
-                <SlidersHorizontal size={16} aria-hidden="true" />
-                {(hasFilters || sort !== 'random') && (
-                  <span
-                    className="explore-filter-indicator"
-                    aria-label="Explore options active"
-                  />
-                )}
-              </button>
-            </div>
-          )}
+          <div className="explore-filter-row">
+            <button
+              type="button"
+              className="explore-filter-trigger"
+              aria-label="Filters and sorting"
+              aria-haspopup="dialog"
+              aria-expanded={filtersOpen}
+              onClick={(event) => {
+                const marker = `explore-filters-${Date.now()}-${Math.random().toString(36).slice(2)}`
+                filterHistoryMarker.current = marker
+                window.history.pushState(
+                  { ...(window.history.state ?? {}), exploreFilters: marker },
+                  '',
+                )
+                const rect = event.currentTarget.getBoundingClientRect()
+                setFilterAnchor(event.currentTarget)
+                setFilterPosition({
+                  top: Math.max(
+                    12,
+                    Math.min(rect.bottom + 8, window.innerHeight - 560),
+                  ),
+                  right: Math.max(12, window.innerWidth - rect.right),
+                })
+                setFiltersOpen(true)
+              }}
+            >
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              {(hasFilters || sort !== 'random') && (
+                <span
+                  className="explore-filter-indicator"
+                  aria-label="Explore options active"
+                />
+              )}
+            </button>
+          </div>
         </div>
         <form
           className="explore-search"
@@ -635,17 +646,16 @@ function PublicStories() {
           </button>
         </div>
       )}
-      {communityEnabled && (
-        <form
-          className="explore-controls"
-          aria-label="Explore topics"
-          onSubmit={(e) => e.preventDefault()}
+      <form
+        className="explore-controls"
+        aria-label="Explore topics"
+        onSubmit={(e) => e.preventDefault()}
+      >
+        <div
+          className="explore-topics"
+          role="group"
+          aria-label="Story topics"
         >
-          <div
-            className="explore-topics"
-            role="group"
-            aria-label="Story topics"
-          >
             <button
               type="button"
               className={!category ? 'is-active' : ''}
@@ -660,7 +670,7 @@ function PublicStories() {
             >
               All stories
             </button>
-            {categories.map((item) => (
+            {['Uncategorized', ...allJournalCategories].map((item) => (
               <button
                 type="button"
                 key={item}
@@ -677,9 +687,8 @@ function PublicStories() {
                 {item}
               </button>
             ))}
-          </div>
-        </form>
-      )}
+        </div>
+      </form>
       {status === 'ready' && !rows.length && (
         <p className="explore-empty">
           {hasFilters && filters.moods.length && !rows.length
