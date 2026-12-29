@@ -1345,7 +1345,13 @@
     display: inline-flex;
     flex: 0 1 auto;
     min-width: 0;
-    font-size: 21px;
+    gap: 6px;
+    font-size: clamp(22px, 7vw, 34px);
+  }
+  .home-dashboard-brand-row > .logo img {
+    flex-basis: clamp(22px, 7.3vw, 28px);
+    width: clamp(22px, 7.3vw, 28px);
+    height: clamp(22px, 7.3vw, 28px);
   }
   .home-dashboard-copy {
     display: flex;
