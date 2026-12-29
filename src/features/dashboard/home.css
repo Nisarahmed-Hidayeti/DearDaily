@@ -1144,3 +1144,81 @@
     padding: 14px 16px;
   }
 }
+
+/* Compact Home header: brand and daily actions share one row on phones. */
+@media (max-width: 767px) {
+  .studio-mobile-header.is-home {
+    display: none;
+  }
+  .page .home-dashboard {
+    --home-gap: 7px;
+    gap: 7px;
+  }
+  .home-dashboard-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    align-items: stretch;
+  }
+  .home-dashboard-brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 42px;
+  }
+  .home-dashboard-brand-row > .logo {
+    display: inline-flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 21px;
+  }
+  .home-dashboard-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+  }
+  .home-dashboard .home-time {
+    gap: 6px;
+    margin: 0;
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .home-dashboard-top time {
+    font-size: 13px;
+    line-height: 1.25;
+    letter-spacing: 0;
+  }
+  .home-dashboard-actions {
+    gap: 6px;
+  }
+  .home-dashboard .home-activity-trigger {
+    width: 42px;
+    height: 42px;
+  }
+  .home-lead,
+  .home-shelf,
+  .home-aside {
+    gap: 8px;
+  }
+  .home-dashboard .home-section-heading {
+    margin-bottom: 4px;
+  }
+  .quick-entry {
+    padding: 14px 16px;
+    gap: 8px;
+  }
+  .home-dashboard .quick-entry textarea {
+    min-height: 52px;
+  }
+  .home-shelf .ideas-grid {
+    gap: 8px;
+  }
+  .home-shelf .ideas-grid .idea {
+    min-height: 92px;
+    padding: 12px 14px;
+  }
+}
