@@ -37,7 +37,7 @@ export function PageHeading({
   children,
   level = 1,
 }: {
-  eyebrow: string
+  eyebrow?: string
   title: string
   children?: ReactNode
   level?: 1 | 2

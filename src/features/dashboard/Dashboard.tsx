@@ -111,7 +111,7 @@ function DeviceJournal({
         headingId="device-pages-title"
         pageHeading={
           library
-            ? { eyebrow: 'Your journal / Library', title: 'My Journal' }
+            ? { title: 'My Journal' }
             : undefined
         }
         action={

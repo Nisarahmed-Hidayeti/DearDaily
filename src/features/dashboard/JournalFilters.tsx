@@ -24,7 +24,7 @@ export function JournalFilters({
 }: {
   heading?: string
   headingId?: string
-  pageHeading?: { eyebrow: string; title: string }
+  pageHeading?: { eyebrow?: string; title: string }
   defaultOrder?: JournalSort
   action?: ReactNode
   search: string

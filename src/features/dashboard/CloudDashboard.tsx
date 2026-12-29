@@ -286,7 +286,7 @@ export default function CloudDashboard({
     <JournalFilters
       pageHeading={
         library
-          ? { eyebrow: 'Your journal / Library', title: 'My Journal' }
+          ? { title: 'My Journal' }
           : undefined
       }
       action={
