@@ -17,6 +17,7 @@ import {
   ChevronRight,
   EyeOff,
   ImagePlus,
+  Flame,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Modal } from '../../components/Shared'
@@ -505,17 +506,28 @@ export function HomeSanctuary({
             }).format(parseLocalDate(today))}
           </time>
         </div>
-        {activity ??
-          (workspaceKey === 'guest' && showGuestActivity ? (
-            <Link
-              className="home-activity-trigger home-activity-guest"
-              to="/app/notifications"
-              aria-label="Activity"
-              title="Activity"
-            >
-              <Heart size={20} aria-hidden="true" />
-            </Link>
-          ) : null)}
+        <div className="home-dashboard-actions">
+          <span
+            className={`home-streak-home${streak > 0 ? ' is-active' : ''}`}
+            role="img"
+            aria-label={`${streak} day${streak === 1 ? '' : 's'} writing streak`}
+            title={`${streak} day${streak === 1 ? '' : 's'} writing streak`}
+          >
+            <Flame size={17} aria-hidden="true" />
+            <span>{streak}</span>
+          </span>
+          {activity ??
+            (workspaceKey === 'guest' && showGuestActivity ? (
+              <Link
+                className="home-activity-trigger home-activity-guest"
+                to="/app/notifications"
+                aria-label="Activity"
+                title="Activity"
+              >
+                <Heart size={20} aria-hidden="true" />
+              </Link>
+            ) : null)}
+        </div>
       </header>
       <div className="home-lead">
         {current ? (
