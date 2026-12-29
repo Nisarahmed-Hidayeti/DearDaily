@@ -128,7 +128,7 @@ function contract(path) {
   if (path === '/auth/callback') return { name: 'safe callback error state', selector: 'a[href="/auth/sign-in"]', heading: 'Let’s try that again.', final: path }
   if (path === '/app') return { name: 'legacy route redirect', selector: '.home-dashboard', final: '/' }
   if (path === '/app/entries/morning') return { name: 'demo entry detail', selector: 'h1', heading: 'The quiet before the world wakes', final: path }
-  if (path === '/explore/samples') return { name: 'fictional sample stories', selector: '.story-grid .story-card', heading: 'Different lives. Shared feelings.', final: path }
+  if (path === '/explore/samples') return { name: 'fictional sample stories', selector: '.story-grid .story-card', heading: 'Explore', final: path }
   if (path === '/explore/samples/not-found') return { name: 'missing sample story', selector: 'h1', heading: 'That page is missing.', final: path }
   if (path === `/explore/${uuid}` || path === `/explore/published/${uuid}`) return { name: 'seeded public story', selector: 'h1', heading: story.title, final: path }
   if (path === '/u/synthetic') return { name: 'seeded public profile', selector: 'h1', heading: profile.display_name, final: path }
