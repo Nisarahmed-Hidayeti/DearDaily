@@ -838,7 +838,7 @@
 
 /* The cover control follows the writing-paper inset; keep a clear step to the title. */
 .editor-page .writing-paper > .page-appearance-controls {
-  margin-bottom: 12px;
+  margin-bottom: 4px;
 }
 
 /* Keep the desktop music control compact while retaining a generous hit target. */
