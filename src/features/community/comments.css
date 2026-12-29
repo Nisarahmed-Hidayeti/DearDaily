@@ -441,13 +441,11 @@
   font-size: 11px;
 }
 
-.activity-page {
-  width: min(100%, 850px);
-  margin: 0 auto;
-  padding-bottom: 4rem;
+.activity-screen.activity-embedded {
+  padding: 0;
 }
 .activity-page-top {
-  margin: 0 0 1.2rem;
+  margin-bottom: 0.65rem;
 }
 .activity-page-top a {
   display: inline-flex;
@@ -456,87 +454,12 @@
   color: var(--muted);
   text-decoration: none;
 }
-.activity-unread-summary {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin: -0.6rem 0 1rem;
-  color: var(--accent);
-  font-size: 0.85rem;
-}
-.activity-feed {
-  display: grid;
-  gap: 0.8rem;
-}
-.activity-card {
-  position: relative;
-  padding: clamp(0.9rem, 2.5vw, 1.25rem);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-}
-.activity-card.is-unread {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
-}
-.activity-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-.activity-story-label {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.82rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.activity-story-label strong {
-  color: var(--text);
-}
 .activity-unread-dot {
   flex: 0 0 auto;
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 50%;
   background: var(--accent);
-}
-.activity-comment {
-  margin: 0.8rem 0 0.7rem;
-  color: var(--text);
-  font: 1.05rem/1.5 var(--font-display, Georgia, serif);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.activity-comment-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem;
-  font-size: 0.84rem;
-}
-.activity-comment-meta time,
-.activity-username {
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-.activity-username {
-  display: block;
-  margin-top: 0.2rem;
-}
-.activity-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.7rem;
-  margin-top: 0.8rem;
-}
-.activity-card-actions .button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: 2.45rem;
 }
 .comment-notification-target {
   margin: 0.8rem 0 1rem;
@@ -579,18 +502,6 @@
   cursor: pointer;
 }
 @media (max-width: 600px) {
-  .activity-page {
-    padding: 1rem 0.8rem 3rem;
-  }
-  .activity-card-actions {
-    justify-content: space-between;
-  }
-  .activity-comment {
-    font-size: 1rem;
-  }
-}
-
-@media (max-width: 600px) {
   .comments-panel {
     margin-top: 36px;
     padding-top: 20px;
@@ -630,31 +541,7 @@
   }
 }
 
-.activity-card-actions {
-  display: flex;
-  justify-content: flex-end;
-}
-.activity-card-open {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  color: var(--emphasis);
-  background: transparent;
-  cursor: pointer;
-}
-.activity-card-open:hover {
-  background: var(--surface);
-}
-.activity-card-open:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-/* Full Activity route. The inbox embedded in Home keeps its own layout. */
+/* Shared by the full Activity route and the desktop inbox. */
 .activity-screen {
   --activity-ui: system-ui, sans-serif;
   width: min(100%, 46rem);
@@ -686,128 +573,6 @@
   margin: 0;
   font: 500 clamp(1.75rem, 4vw, 2.4rem)/1.15 var(--serif);
   letter-spacing: -0.035em;
-}
-.activity-screen .writing-days {
-  --home-ui: var(--activity-ui);
-  --home-paper: var(--elevated);
-  display: grid;
-  grid-template-columns: minmax(0, auto) minmax(min(10rem, 55%), 1fr);
-  align-items: center;
-  padding: 4px 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: linear-gradient(125deg, color-mix(in srgb, var(--accent) 8%, var(--elevated)), var(--elevated));
-}
-.activity-screen .writing-days-heading {
-  margin: 0;
-  justify-content: flex-start;
-  gap: 7px;
-  padding-inline-start: 4px;
-}
-.activity-screen .writing-days-heading h2 {
-  margin: 0;
-  overflow-wrap: anywhere;
-  font: 500 1.1rem/1.2 var(--serif);
-  letter-spacing: -0.025em;
-}
-.activity-screen .writing-streak {
-  gap: 2px;
-  min-height: 26px;
-  min-width: 0;
-  padding: 0 6px;
-  border: 0;
-  color: var(--emphasis);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.activity-screen .home-week-nav {
-  justify-self: end;
-  width: fit-content;
-  max-width: 100%;
-  grid-template-columns: 40px minmax(0, auto) 40px;
-}
-.activity-screen .home-week-nav button {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0;
-  color: var(--text);
-  font: 550 0.84rem/1.3 var(--activity-ui);
-  border-radius: 12px;
-}
-.activity-screen .home-week-nav .writing-week-label {
-  display: block;
-  padding: 0 2px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.activity-screen .home-week-nav button:disabled {
-  cursor: default;
-  opacity: 0.4;
-}
-.activity-screen .home-week-nav .writing-week-label:disabled {
-  opacity: 1;
-  color: var(--muted);
-}
-.activity-screen .home-week-days {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  list-style: none;
-  padding: 0;
-  margin: 3px 0 0;
-  gap: 2px;
-}
-.activity-screen .home-week-day {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-  font: 500 0.79rem/1.3 var(--activity-ui);
-  color: var(--muted);
-  text-decoration: none;
-  border-radius: 12px;
-}
-.activity-screen .home-week-day strong {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  width: min(2.15rem, 100%);
-  aspect-ratio: 1;
-  font: 550 1rem/1 var(--activity-ui);
-  font-variant-numeric: tabular-nums;
-}
-.activity-screen .home-week-day.is-today {
-  color: var(--emphasis);
-}
-.activity-screen .is-today strong {
-  outline: 1.5px solid var(--emphasis);
-  outline-offset: 1px;
-}
-.activity-screen .home-week-day.is-written strong {
-  color: var(--on-accent);
-  background: var(--emphasis);
-}
-.activity-screen .home-week-day .day-check {
-  display: none;
-}
-.activity-screen .is-written .day-check {
-  display: grid;
-  position: absolute;
-  bottom: -3px;
-  left: calc(50% + 0.43rem);
-  width: 0.95rem;
-  height: 0.95rem;
-  color: var(--emphasis);
-  background: var(--elevated);
-  border: 1px solid;
-}
-.activity-screen .day-check svg {
-  width: 0.65rem;
-  height: 0.65rem;
-}
-.activity-screen .writing-days > small {
-  grid-column: 1 / -1;
 }
 .activity-section-title {
   justify-content: space-between;
@@ -931,7 +696,6 @@
 }
 @media (hover: hover) {
   .activity-heading a:hover,
-  .activity-screen .home-week-nav button:enabled:hover,
   .activity-row:hover {
     background: var(--surface);
   }
@@ -940,9 +704,6 @@
   background: color-mix(in srgb, var(--accent) 15%, var(--elevated));
 }
 @media (max-width: 370px) {
-  .activity-screen .writing-days-heading h2 {
-    font-size: 1rem;
-  }
   .activity-row {
     padding: 0.7rem;
     gap: 0.55rem;

@@ -102,6 +102,7 @@ describe('Home Activity entry point', () => {
     expect(
       await screen.findByRole('link', { name: 'Open full page' }),
     ).toHaveAttribute('href', '/app/notifications')
+    expect(screen.getByRole('region', { name: 'Writing days' })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     fireEvent.click(heart)

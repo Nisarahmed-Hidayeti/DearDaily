@@ -110,6 +110,7 @@ describe('full Activity inbox', () => {
     expect(
       await screen.findByRole('heading', { name: 'Activity' }),
     ).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Writing days' })).toBeVisible()
     expect(await screen.findByText('Synthetic story title')).toBeVisible()
     expect(screen.getByText(/A synthetic public comment\./)).toBeVisible()
     expect(screen.getByText('Anonymous')).toBeVisible()
@@ -191,10 +192,14 @@ describe('full Activity inbox', () => {
     )
   })
 
-  it('redirects a guest and asks a verified MFA account to step up', async () => {
-    await mountPage({ anonymous: true })
-    expect(await screen.findByText('Home route')).toBeVisible()
-    cleanup()
+  it('shows guests only the device calendar without querying account data', async () => {
+    const rpc = await mountPage({ anonymous: true })
+    expect(screen.getByRole('region', { name: 'Writing days' })).toBeVisible()
+    expect(screen.queryByText('Comments')).not.toBeInTheDocument()
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('asks a verified MFA account to step up', async () => {
     await mountPage({ aal: 'aal1', verifiedFactor: true })
     expect(
       await screen.findByRole('heading', { name: 'Verify your sign-in' }),
