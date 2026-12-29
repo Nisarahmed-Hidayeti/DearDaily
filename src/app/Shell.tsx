@@ -160,7 +160,7 @@ export default function Shell() {
         </details>
       </aside>
       <div className="studio-main">
-        <header className="studio-mobile-header">
+        <header className={`studio-mobile-header${pathname === '/' ? ' is-home' : ''}`}>
           <Logo />
           {writing && (
             <Link to="/app/journal" className="studio-writing-breadcrumb">
