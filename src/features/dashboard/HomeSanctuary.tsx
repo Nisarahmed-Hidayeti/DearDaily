@@ -504,17 +504,18 @@ export function HomeSanctuary({
             <Flame size={17} aria-hidden="true" />
             <span>{streak}</span>
           </span>
-          {activity ??
-            (showGuestActivity ? (
-              <Link
-                className="home-activity-trigger home-activity-guest"
-                to="/app/notifications"
-                aria-label="Activity"
-                title="Activity"
-              >
-                <Heart size={20} aria-hidden="true" />
-              </Link>
-            ) : null)}
+          {showGuestActivity ? (
+            <Link
+              className="home-activity-trigger home-activity-guest"
+              to="/app/notifications"
+              aria-label="Activity"
+              title="Activity"
+            >
+              <Heart size={20} aria-hidden="true" />
+            </Link>
+          ) : (
+            activity
+          )}
           </div>
         </div>
         <div className="home-dashboard-copy">
