@@ -790,7 +790,7 @@
 .page-appearance-controls {
   max-width: var(--writing-width);
   width: 100%;
-  margin: 8px auto;
+  margin: 4px auto 0;
 }
 .page-appearance-controls > button {
   padding: 6px 0;
