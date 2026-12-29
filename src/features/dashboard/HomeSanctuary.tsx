@@ -505,7 +505,7 @@ export function HomeSanctuary({
             <span>{streak}</span>
           </span>
           {activity ??
-            (workspaceKey === 'guest' && showGuestActivity ? (
+            (showGuestActivity ? (
               <Link
                 className="home-activity-trigger home-activity-guest"
                 to="/app/notifications"
