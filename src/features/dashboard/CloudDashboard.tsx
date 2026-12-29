@@ -458,7 +458,14 @@ export default function CloudDashboard({
                           <time dateTime={r.entry_date}>
                             {formatLocalDate(parseLocalDate(r.entry_date))}
                           </time>
-                          <span>Private source entry</span>
+                          <span>
+                            {publishedSnapshot?.key ===
+                              rows.map((row) => row.id).join('|') &&
+                            publishedSnapshot.ids !== null &&
+                            publishedSnapshot.ids.has(r.id)
+                              ? 'Published entry'
+                              : 'Private source entry'}
+                          </span>
                         </div>
                         <Link
                           to={`/app/write/${r.id}`}
