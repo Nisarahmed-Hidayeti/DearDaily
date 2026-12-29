@@ -78,6 +78,35 @@
   pointer-events: auto;
 }
 
+.journal-cover-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px 14px 18px;
+  color: var(--muted);
+  font-size: 12px;
+  pointer-events: auto;
+}
+
+.journal-cover-suggestion img {
+  width: 56px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: 7px;
+  object-fit: cover;
+}
+
+.journal-cover-suggestion span {
+  flex: 1;
+  min-width: 0;
+}
+
+.journal-cover-suggestion .button {
+  min-height: 34px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
 @media (max-width: 767px) {
   .journal-reflection-popover {
     inset-inline: 12px;

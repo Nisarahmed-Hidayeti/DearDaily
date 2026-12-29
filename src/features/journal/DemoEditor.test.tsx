@@ -12,6 +12,7 @@ import DemoEditor from './DemoEditor'
 import { listDeviceDrafts, saveDeviceDraft } from './localDrafts'
 import { availableMoods, journalCategories } from './entryMetadata'
 import { newDraft } from './journalApi'
+import { photographicCovers } from '../rich-editor/covers'
 
 describe('device-only writing experience', () => {
   beforeEach(() => localStorage.clear())
@@ -200,6 +201,29 @@ describe('device-only writing experience', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close reflection prompt' }))
     expect(screen.queryByRole('region', { name: 'A moment to reflect' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Journal body')).toHaveValue('')
+  })
+
+  it('offers the linked idea cover and saves it only after choosing Use cover', async () => {
+    const cover = photographicCovers[0]
+    render(
+      <MemoryRouter
+        initialEntries={[`/app/write?prompt=An%20idea&cover=${cover.id}`]}
+      >
+        <DemoEditor />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(`Use “${cover.name}” as this page’s cover?`)).toBeInTheDocument()
+    expect(listDeviceDrafts()).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Use cover' }))
+    await waitFor(() => {
+      expect(listDeviceDrafts()).toHaveLength(1)
+      expect(listDeviceDrafts()[0].writing_document?.page).toEqual({
+        cover: cover.id,
+        position: 50,
+      })
+    })
+    expect(listDeviceDrafts()[0].body).toBe('')
   })
 
   it('checkpoints a guest entry when the browser closes before the save timer', async () => {
