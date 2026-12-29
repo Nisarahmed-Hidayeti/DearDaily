@@ -523,11 +523,18 @@ export function HomeSanctuary({
             <PeriodIcon size={16} aria-hidden="true" />
             Good {['morning', 'afternoon', 'evening', 'night'][period]}
           </span>
-          <time dateTime={today}>
+          <time className="home-date-desktop" dateTime={today}>
             {new Intl.DateTimeFormat(undefined, {
               weekday: 'long',
               month: 'long',
               day: 'numeric',
+            }).format(parseLocalDate(today))}
+          </time>
+          <time className="home-date-mobile" dateTime={today} lang="tr">
+            {new Intl.DateTimeFormat('tr-TR', {
+              day: 'numeric',
+              month: 'long',
+              weekday: 'long',
             }).format(parseLocalDate(today))}
           </time>
         </div>
