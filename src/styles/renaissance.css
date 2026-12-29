@@ -1631,6 +1631,9 @@
 .explore-heading-row h1 {
   min-width: 0;
 }
+.explore-mobile-brand {
+  display: none;
+}
 .explore-intro h1 {
   margin: 0;
   font-size: clamp(38px, 4.4vw, 58px);
@@ -1874,6 +1877,20 @@
   }
   .explore-intro h1 {
     font-size: 34px;
+  }
+  .explore-mobile-brand {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+  }
+  .explore-mobile-brand .logo {
+    gap: 6px;
+    font-size: clamp(26px, 8.8vw, 34px);
+  }
+  .explore-mobile-brand .logo img {
+    flex-basis: clamp(23px, 7.3vw, 28px);
+    width: clamp(23px, 7.3vw, 28px);
+    height: clamp(23px, 7.3vw, 28px);
   }
   .explore-search {
     min-width: 0;

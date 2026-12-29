@@ -11,7 +11,7 @@ import { persistentMusicEnabled } from '../music/music'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowRight, Search, X, SlidersHorizontal } from 'lucide-react'
-import { LoadingState } from '../../components/Shared'
+import { LoadingState, Logo } from '../../components/Shared'
 import { RichRead } from '../rich-editor/RichRead'
 import { useAuth } from '../auth/AuthProvider'
 import { journalEnabled, readStories } from '../journal/journalApi'
@@ -541,6 +541,9 @@ function PublicStories() {
       <header className="explore-intro">
         <div className="explore-heading-row">
           <h1>Explore</h1>
+          <div className="explore-mobile-brand">
+            <Logo />
+          </div>
           <div className="explore-filter-row explore-filter-row-heading">
             {renderFilterTrigger('explore-filter-trigger-desktop')}
           </div>

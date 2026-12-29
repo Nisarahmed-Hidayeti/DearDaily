@@ -166,7 +166,7 @@ it('keeps the gallery and filters in My Journal', async () => {
     screen.getByRole('button', { name: 'Filters and sorting' }),
   ).toBeInTheDocument()
   expect(
-    await screen.findByRole('link', { name: 'Synthetic entry', exact: true }),
+    await screen.findByRole('link', { name: 'Synthetic entry' }),
   ).toHaveAttribute('href', '/app/write/fixture')
   expect(readHomeMemoryCandidates).not.toHaveBeenCalled()
 })
