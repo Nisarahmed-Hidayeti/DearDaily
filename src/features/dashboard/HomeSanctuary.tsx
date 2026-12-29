@@ -530,11 +530,11 @@ export function HomeSanctuary({
               day: 'numeric',
             }).format(parseLocalDate(today))}
           </time>
-          <time className="home-date-mobile" dateTime={today} lang="tr">
-            {new Intl.DateTimeFormat('tr-TR', {
-              day: 'numeric',
-              month: 'long',
+          <time className="home-date-mobile" dateTime={today} lang="en">
+            {new Intl.DateTimeFormat('en-US', {
               weekday: 'long',
+              month: 'long',
+              day: 'numeric',
             }).format(parseLocalDate(today))}
           </time>
         </div>
