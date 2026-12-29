@@ -695,6 +695,10 @@
     gap: 8px;
   }
 
+  .editor-page .editor-title-row > .title-input {
+    margin-inline-start: -18px;
+  }
+
   .editor-page .editor-title-row .story-youtube-toggle {
     width: 42px;
   }
