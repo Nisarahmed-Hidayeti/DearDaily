@@ -1243,6 +1243,13 @@
   gap: 10px;
   min-width: 0;
 }
+.home-dashboard .home-time {
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .home-dashboard-copy {
   order: 0;
 }
@@ -1309,8 +1316,8 @@
     display: none;
   }
   .page .home-dashboard {
-    --home-gap: 7px;
-    gap: 7px;
+    --home-gap: 4px;
+    gap: 4px;
   }
   .page .home-dashboard .home-dashboard-top {
     display: grid;
@@ -1341,11 +1348,20 @@
     font-size: 21px;
   }
   .home-dashboard-copy {
+    display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 4px 8px;
     margin-block: 5px;
     min-width: 0;
+  }
+  .home-dashboard .home-date {
+    display: inline;
+    white-space: nowrap;
+    font-size: 13px;
+    line-height: 1.25;
+    letter-spacing: 0;
   }
   .home-dashboard .home-time {
     gap: 6px;
@@ -1354,10 +1370,13 @@
     letter-spacing: 0;
     text-transform: none;
   }
-  .home-dashboard-top time {
-    font-size: 13px;
-    line-height: 1.25;
-    letter-spacing: 0;
+  .page .home-dashboard .home-aside {
+    grid-template-rows: auto;
+    gap: 0;
+  }
+  .home-lead,
+  .home-shelf {
+    gap: 5px;
   }
   .home-dashboard-actions {
     gap: 6px;
@@ -1369,7 +1388,7 @@
   .home-lead,
   .home-shelf,
   .home-aside {
-    gap: 8px;
+    gap: 5px;
   }
   .home-shelf {
     margin-block: -13px 4px;
