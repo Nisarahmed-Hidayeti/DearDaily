@@ -22,7 +22,7 @@ it('bundles licensed photographs and public-domain museum artwork, with validate
     )
     expect(cover.credit.length).toBeGreaterThan(2)
     expect(cover.source).toMatch(
-      /^https:\/\/(www\.pexels\.com\/photo|www\.metmuseum\.org\/art\/collection\/search|images\.nasa\.gov\/details|images\.unsplash\.com|unsplash\.com\/photos|science\.nasa\.gov\/asset\/webb|www\.rijksmuseum\.nl\/en\/collection\/object)\//,
+      /^https:\/\/(www\.pexels\.com\/photo|www\.metmuseum\.org\/art\/collection\/search|www\.nga\.gov\/artworks|images\.nasa\.gov\/details|images\.unsplash\.com|unsplash\.com\/photos|science\.nasa\.gov\/asset\/webb|www\.rijksmuseum\.nl\/en\/collection\/object)\//,
     )
     expect(
       validateDocument({

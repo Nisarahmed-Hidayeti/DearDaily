@@ -463,6 +463,41 @@ function PublicStories() {
       window.history.back()
     setFiltersOpen(false)
   }, [])
+  function openFilters(anchor: HTMLButtonElement) {
+    const marker = `explore-filters-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    filterHistoryMarker.current = marker
+    window.history.pushState(
+      { ...(window.history.state ?? {}), exploreFilters: marker },
+      '',
+    )
+    const rect = anchor.getBoundingClientRect()
+    setFilterAnchor(anchor)
+    setFilterPosition({
+      top: Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - 560)),
+      right: Math.max(12, window.innerWidth - rect.right),
+    })
+    setFiltersOpen(true)
+  }
+  function renderFilterTrigger(className: string) {
+    return (
+      <button
+        type="button"
+        className={`explore-filter-trigger ${className}`}
+        aria-label="Filters and sorting"
+        aria-haspopup="dialog"
+        aria-expanded={filtersOpen}
+        onClick={(event) => openFilters(event.currentTarget)}
+      >
+        <SlidersHorizontal size={16} aria-hidden="true" />
+        {(hasFilters || sort !== 'random') && (
+          <span
+            className="explore-filter-indicator"
+            aria-label="Explore options active"
+          />
+        )}
+      </button>
+    )
+  }
   function removeFilter(label: string) {
     resetFeedPagination()
     setFilters((current) => {
@@ -506,97 +541,68 @@ function PublicStories() {
       <header className="explore-intro">
         <div className="explore-heading-row">
           <h1>Explore</h1>
-          <div className="explore-filter-row">
-            <button
-              type="button"
-              className="explore-filter-trigger"
-              aria-label="Filters and sorting"
-              aria-haspopup="dialog"
-              aria-expanded={filtersOpen}
-              onClick={(event) => {
-                const marker = `explore-filters-${Date.now()}-${Math.random().toString(36).slice(2)}`
-                filterHistoryMarker.current = marker
-                window.history.pushState(
-                  { ...(window.history.state ?? {}), exploreFilters: marker },
-                  '',
-                )
-                const rect = event.currentTarget.getBoundingClientRect()
-                setFilterAnchor(event.currentTarget)
-                setFilterPosition({
-                  top: Math.max(
-                    12,
-                    Math.min(rect.bottom + 8, window.innerHeight - 560),
-                  ),
-                  right: Math.max(12, window.innerWidth - rect.right),
-                })
-                setFiltersOpen(true)
-              }}
-            >
-              <SlidersHorizontal size={16} aria-hidden="true" />
-              {(hasFilters || sort !== 'random') && (
-                <span
-                  className="explore-filter-indicator"
-                  aria-label="Explore options active"
-                />
-              )}
-            </button>
+          <div className="explore-filter-row explore-filter-row-heading">
+            {renderFilterTrigger('explore-filter-trigger-desktop')}
           </div>
         </div>
-        <form
-          className="explore-search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault()
-            const value = search.trim()
-            if (!value) return
-            const next = [
-              value,
-              ...recent.filter((item) => item !== value),
-            ].slice(0, 5)
-            setRecent(next)
-            writeRecentSearches(next)
-            setFocused(false)
-          }}
-        >
-          <Search size={20} aria-hidden="true" />
-          <label className="sr-only" htmlFor="explore-search-input">
-            Search public stories, topics, and people
-          </label>
-          <input
-            id="explore-search-input"
-            type="search"
-            maxLength={80}
-            placeholder="Stories, topics, people"
-            value={search}
-            onFocus={() => setFocused(true)}
-            onBlur={() => window.setTimeout(() => setFocused(false), 120)}
-            onChange={(event) => changeSearch(event.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => changeSearch('')}
-            >
-              <X size={17} />
-            </button>
-          )}
-          {focused && !search && recent.length > 0 && (
-            <div className="explore-recent" aria-label="Recent searches">
-              <span>Recent searches</span>
-              {recent.map((item) => (
-                <button
-                  type="button"
-                  key={item}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => changeSearch(item)}
-                >
-                  <Search size={13} /> {item}
-                </button>
-              ))}
-            </div>
-          )}
-        </form>
+        <div className="explore-search-toolbar">
+          <form
+            className="explore-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const value = search.trim()
+              if (!value) return
+              const next = [
+                value,
+                ...recent.filter((item) => item !== value),
+              ].slice(0, 5)
+              setRecent(next)
+              writeRecentSearches(next)
+              setFocused(false)
+            }}
+          >
+            <Search size={20} aria-hidden="true" />
+            <label className="sr-only" htmlFor="explore-search-input">
+              Search public stories, topics, and people
+            </label>
+            <input
+              id="explore-search-input"
+              type="search"
+              maxLength={80}
+              placeholder="Stories, topics, people"
+              value={search}
+              onFocus={() => setFocused(true)}
+              onBlur={() => window.setTimeout(() => setFocused(false), 120)}
+              onChange={(event) => changeSearch(event.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => changeSearch('')}
+              >
+                <X size={17} />
+              </button>
+            )}
+            {focused && !search && recent.length > 0 && (
+              <div className="explore-recent" aria-label="Recent searches">
+                <span>Recent searches</span>
+                {recent.map((item) => (
+                  <button
+                    type="button"
+                    key={item}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => changeSearch(item)}
+                  >
+                    <Search size={13} /> {item}
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
+          {renderFilterTrigger('explore-filter-trigger-mobile')}
+        </div>
       </header>
       {filtersOpen && (
         <ExploreFilters

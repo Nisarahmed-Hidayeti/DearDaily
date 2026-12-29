@@ -191,9 +191,9 @@ describe('full Activity inbox', () => {
     )
   })
 
-  it('redirects a guest and asks a verified MFA account to step up', async () => {
+  it('shows the guest activity empty state and asks a verified MFA account to step up', async () => {
     await mountPage({ anonymous: true })
-    expect(await screen.findByText('Home route')).toBeVisible()
+    expect(await screen.findByText('No story activity yet.')).toBeVisible()
     cleanup()
     await mountPage({ aal: 'aal1', verifiedFactor: true })
     expect(

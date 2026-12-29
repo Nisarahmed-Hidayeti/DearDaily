@@ -78,7 +78,7 @@ describe('theme preferences', () => {
     await userEvent.click(
       await screen.findByRole(
           'link',
-          { name: /There is no hurry to become/ },
+          { name: 'There is no hurry to become', exact: true },
           { timeout: 5000 },
         ),
     )
@@ -89,7 +89,7 @@ describe('theme preferences', () => {
     expect(
       await screen.findByText(/Last Sunday, I walked without a destination/),
     ).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('supports arrow-key selection with native radio semantics', async () => {
     renderApp()

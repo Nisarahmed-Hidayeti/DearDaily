@@ -266,10 +266,12 @@ export function HomeSanctuary({
   const selection = useMemo(() => {
     const rows = memories.length ? memories : onThisDay ? [onThisDay] : []
     const visibleRows = rows.filter((entry) => !hidden.includes(entry.id))
-    const eligible = visibleRows.filter((entry) => entry.entry_date < today)
-    const pool = eligible.length ? eligible : visibleRows
-    const previousLead = seenLeadIds.at(-1)
-    const noRepeatPool = pool.filter((entry) => entry.id !== previousLead)
+    const recentIds = new Set(recentEntries.map((entry) => entry.id))
+    const distinctRows = visibleRows.filter((entry) => !recentIds.has(entry.id))
+    const eligible = distinctRows.filter((entry) => entry.entry_date < today)
+    const pool = eligible.length ? eligible : distinctRows
+    const seen = new Set(seenLeadIds)
+    const noRepeatPool = pool.filter((entry) => !seen.has(entry.id))
     const shuffled = shuffleMemories(
       noRepeatPool.length ? noRepeatPool : pool,
       HOME_ROTATION_SEED,
@@ -280,7 +282,7 @@ export function HomeSanctuary({
       memories: chosen,
       seenIds: nextLead ? [...seenLeadIds, nextLead.id].slice(-500) : [],
     }
-  }, [memories, onThisDay, today, hidden, seenLeadIds])
+  }, [memories, onThisDay, today, hidden, seenLeadIds, recentEntries])
   const selected = selection.memories
   const [activeIndex, setActiveIndex] = useState(0)
   const [weekOffset, setWeekOffset] = useState(0)

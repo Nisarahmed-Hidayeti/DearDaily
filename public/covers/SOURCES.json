@@ -1867,7 +1867,7 @@
     {
       "id": "met-two-men-moon",
       "name": "Two Men Contemplating the Moon",
-      "collection": "Reflection & wonder",
+      "collection": "Museum art",
       "url": "https://images.metmuseum.org/CRDImages/ep/original/DP-31997-001-NEW.jpg",
       "original": "https://images.metmuseum.org/CRDImages/ep/original/DP-31997-001-NEW.jpg",
       "credit": "Caspar David Friedrich",
@@ -1877,14 +1877,14 @@
       "licenseURL": "https://www.metmuseum.org/policies/image-resources",
       "src": "/covers/two-men-moon.jpg",
       "thumbnail": "/covers/two-men-moon-thumb.jpg",
-      "width": 4000,
-      "height": 3237,
-      "sha256": "1e7b7e24910662f12be1425adff9eb92d8cfc161036b24e5a52020be06801f1f"
+      "width": 2560,
+      "height": 2072,
+      "sha256": "02b1f6310e0b03de6ccfc419ae12517534948dde6cb230bb0429a7b273866bcf"
     },
     {
       "id": "nga-two-lovers",
       "name": "The Two Lovers",
-      "collection": "Love & closeness",
+      "collection": "Museum art",
       "url": "https://api.nga.gov/iiif/ccb19c8b-28b4-4fc2-98b1-2c4eb8ac4f6d/full/!1600,1600/0/default.jpg",
       "original": "https://api.nga.gov/iiif/ccb19c8b-28b4-4fc2-98b1-2c4eb8ac4f6d/full/!1600,1600/0/default.jpg",
       "credit": "Gabriel de Saint-Aubin",
@@ -1901,7 +1901,7 @@
     {
       "id": "nga-lovers-walk",
       "name": "Lovers",
-      "collection": "Walking together",
+      "collection": "Museum art",
       "url": "https://api.nga.gov/iiif/a2af55fb-233b-4fa0-851e-b8628c58aeff/full/!1600,1600/0/default.jpg",
       "original": "https://api.nga.gov/iiif/a2af55fb-233b-4fa0-851e-b8628c58aeff/full/!1600,1600/0/default.jpg",
       "credit": "Antoine Jacquard",
@@ -1918,7 +1918,7 @@
     {
       "id": "nga-pair-lovers-landscape",
       "name": "Pair of Lovers in a Landscape",
-      "collection": "Quiet companionship",
+      "collection": "Museum art",
       "url": "https://api.nga.gov/iiif/7e89073b-98ae-4aa8-bff7-f0d223e98a0b/full/!1600,1600/0/default.jpg",
       "original": "https://api.nga.gov/iiif/7e89073b-98ae-4aa8-bff7-f0d223e98a0b/full/!1600,1600/0/default.jpg",
       "credit": "Albrecht Altdorfer",
@@ -1935,7 +1935,7 @@
     {
       "id": "nga-lovers-wenzel",
       "name": "The Lovers",
-      "collection": "A tender pause",
+      "collection": "Museum art",
       "url": "https://api.nga.gov/iiif/b0edbe2e-9f71-4c53-828e-c76eadfa3778/full/!1600,1600/0/default.jpg",
       "original": "https://api.nga.gov/iiif/b0edbe2e-9f71-4c53-828e-c76eadfa3778/full/!1600,1600/0/default.jpg",
       "credit": "Wenzel von Olmutz",
@@ -1952,7 +1952,7 @@
     {
       "id": "nga-two-lovers-fence",
       "name": "Two Lovers Seated in Front of a Fence",
-      "collection": "An embrace in nature",
+      "collection": "Museum art",
       "url": "https://api.nga.gov/iiif/e84a5ace-1a10-41fd-93e8-8d72ce724d89/full/!1600,1600/0/default.jpg",
       "original": "https://api.nga.gov/iiif/e84a5ace-1a10-41fd-93e8-8d72ce724d89/full/!1600,1600/0/default.jpg",
       "credit": "Sebald Beham",
@@ -1969,7 +1969,7 @@
     {
       "id": "nga-battle-of-love",
       "name": "The Battle of Love",
-      "collection": "Love in motion",
+      "collection": "Museum art",
       "url": "https://api.nga.gov/iiif/142d053c-f747-4414-afb6-132e67fa6960/full/!1600,1600/0/default.jpg",
       "original": "https://api.nga.gov/iiif/142d053c-f747-4414-afb6-132e67fa6960/full/!1600,1600/0/default.jpg",
       "credit": "Paul Cézanne",
@@ -1986,7 +1986,7 @@
     {
       "id": "nga-embracing-lovers",
       "name": "Embracing Lovers in Classical Dress",
-      "collection": "Held close",
+      "collection": "Museum art",
       "url": "https://api.nga.gov/iiif/f2fa47ab-05d8-49fb-9bd5-26032a12f5fd/full/!1600,1600/0/default.jpg",
       "original": "https://api.nga.gov/iiif/f2fa47ab-05d8-49fb-9bd5-26032a12f5fd/full/!1600,1600/0/default.jpg",
       "credit": "Heinrich Friedrich Füger",
@@ -2003,7 +2003,7 @@
     {
       "id": "nga-ill-assorted-couple",
       "name": "The Ill-Assorted Couple",
-      "collection": "Love and difference",
+      "collection": "Museum art",
       "url": "https://api.nga.gov/iiif/2c1ec478-1ae0-4778-9687-c8c5a88a39a4/full/!1600,1600/0/default.jpg",
       "original": "https://api.nga.gov/iiif/2c1ec478-1ae0-4778-9687-c8c5a88a39a4/full/!1600,1600/0/default.jpg",
       "credit": "Albrecht Dürer",
@@ -2020,7 +2020,7 @@
     {
       "id": "nga-ornament-lovers",
       "name": "Ornament Panel with Two Lovers",
-      "collection": "A world entwined",
+      "collection": "Museum art",
       "url": "https://api.nga.gov/iiif/e0108f4c-e9b4-482b-8e78-2c20f96d32a6/full/!1600,1600/0/default.jpg",
       "original": "https://api.nga.gov/iiif/e0108f4c-e9b4-482b-8e78-2c20f96d32a6/full/!1600,1600/0/default.jpg",
       "credit": "Israhel van Meckenem",
