@@ -229,7 +229,11 @@ it('shows at most three recent entries', async () => {
     </MemoryRouter>,
   )
   expect(await screen.findByRole('link', { name: /One/ })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /Three/ })).toBeInTheDocument()
+  expect(
+    screen
+      .getByRole('region', { name: /Recent pages/ })
+      .querySelector('a[href="/app/write/three"]'),
+  ).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /Four/ })).not.toBeInTheDocument()
 })
 

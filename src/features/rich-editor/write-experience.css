@@ -26,28 +26,28 @@
 }
 
 .journal-reflection-popover {
+  display: block;
+  position: fixed;
+  inset: calc(env(safe-area-inset-top) + 16px) 16px auto auto;
+  z-index: 60;
   width: min(380px, calc(100vw - 32px));
-  max-height: min(260px, calc(100dvh - 48px));
-  margin: auto;
+  max-height: min(180px, calc(100dvh - 32px));
+  margin: 0;
   padding: 0;
   overflow: auto;
   border: 1px solid color-mix(in srgb, var(--accent) 26%, currentColor);
   border-radius: 24px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 24px 80px rgb(0 0 0 / 36%);
-}
-
-.journal-reflection-popover::backdrop {
-  background: rgb(9 5 17 / 62%);
-  backdrop-filter: blur(4px);
+  box-shadow: 0 12px 36px rgb(0 0 0 / 24%);
+  pointer-events: none;
 }
 
 .journal-reflection-popover-content {
   display: flex;
   align-items: flex-start;
   gap: 18px;
-  padding: 24px;
+  padding: 16px 16px 16px 18px;
 }
 
 .journal-reflection-popover-content > div {
@@ -75,10 +75,20 @@
   background: color-mix(in srgb, var(--text) 8%, transparent);
   color: var(--text);
   cursor: pointer;
+  pointer-events: auto;
+}
+
+@media (max-width: 767px) {
+  .journal-reflection-popover {
+    inset-inline: 12px;
+    width: auto;
+    max-height: min(150px, calc(100dvh - 24px));
+    border-radius: 16px;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .journal-reflection-popover[open] {
+  .journal-reflection-popover {
     animation: reflection-pop-in 180ms ease-out both;
   }
 
