@@ -458,7 +458,7 @@ export default function CloudDashboard({
                           <time dateTime={r.entry_date}>
                             {formatLocalDate(parseLocalDate(r.entry_date))}
                           </time>
-                          <span className="journal-visibility-pill">
+                          <span>
                             {publishedSnapshot?.key ===
                               rows.map((row) => row.id).join('|') &&
                             publishedSnapshot.ids !== null &&

@@ -191,3 +191,15 @@ Japanese prints are presented in the “Japanese Prints · Rijksmuseum & The Met
 - `rijks-jp-rp-p-1956-764.jpg` — Quails and Poppies, Utagawa Hiroshige. [Official collection record](https://www.rijksmuseum.nl/en/collection/object/RP-P-1956-764--484be19e6634de76022c54a9def1ae75); Public Domain; Rijksmuseum linked data marks this image Public Domain.
 - `rijks-jp-rp-p-1971-41.jpg` — The Cliff at Kokufu, Utagawa Hiroshige. [Official collection record](https://www.rijksmuseum.nl/en/collection/object/RP-P-1971-41--a82a3818253563bd701fc744bec85ce0); Public Domain; Rijksmuseum linked data marks this image Public Domain.
 - `rijks-jp-ak-mak-924.jpg` — Kanagawa on the Tōkaidō Road, Utagawa Hiroshige. [Official collection record](https://www.rijksmuseum.nl/en/collection/object/AK-MAK-924--4f507a31d8c99cefca2d6904f33aabe3); Public Domain; Rijksmuseum linked data marks this image Public Domain.
+
+### Love & connection (The Met Open Access)
+
+The seven new images below were checked in The Met API with `isPublicDomain: true`; The Met publishes public-domain images under its CC0 Open Access program.
+
+- `met-love-stolen-kiss.jpg` — The Stolen Kiss, Jean Honoré Fragonard. [Official collection record](https://www.metmuseum.org/art/collection/search/436325).
+- `met-love-letter.jpg` — The Love Letter, Jean Honoré Fragonard. [Official collection record](https://www.metmuseum.org/art/collection/search/436322).
+- `met-curiosity.jpg` — Curiosity, Gerard ter Borch the Younger. [Official collection record](https://www.metmuseum.org/art/collection/search/435714).
+- `met-marriage-cupid-psyche.jpg` — The Marriage of Cupid and Psyche, Andrea Schiavone. [Official collection record](https://www.metmuseum.org/art/collection/search/437638).
+- `met-greek-lovers.jpg` — The Greek Lovers, Henry Peters Gray. [Official collection record](https://www.metmuseum.org/art/collection/search/10966).
+- `met-kiss-meissen.jpg` — The Kiss, Meissen Manufactory. [Official collection record](https://www.metmuseum.org/art/collection/search/203064).
+- `met-venus-adonis.jpg` — Venus and Adonis, Peter Paul Rubens. [Official collection record](https://www.metmuseum.org/art/collection/search/437535).

@@ -437,20 +437,12 @@
   letter-spacing: 0.025em;
 }
 
-.journal-library .journal-story-meta > .journal-visibility-pill {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  padding: 3px 7px;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  color: color-mix(in srgb, var(--text) 68%, var(--muted));
+.journal-library .journal-story-meta > span {
+  color: var(--accent);
   font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  text-transform: none;
-  white-space: nowrap;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .journal-library .journal-story-title {

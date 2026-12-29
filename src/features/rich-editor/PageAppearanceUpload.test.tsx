@@ -70,7 +70,7 @@ it('explains why offline uploads are disabled', async () => {
   expect(screen.getByText('Reconnect to upload a private cover.')).toBeVisible()
 })
 
-it('distinguishes shared gallery covers from private uploads for guest pages', async () => {
+it('keeps shared gallery covers available when private uploads are unavailable', async () => {
   render(
     <PageAppearance
       document={documentFromText('Guest writing')}
@@ -78,12 +78,8 @@ it('distinguishes shared gallery covers from private uploads for guest pages', a
     />,
   )
   await userEvent.click(screen.getByRole('button', { name: /Cover & page icon/ }))
-  expect(
-    screen.getByText(/gallery contains shared DearDaily cover images/i),
-  ).toBeVisible()
-  expect(
-    screen.getByText(/Private cover uploads are not enabled here/i),
-  ).toBeVisible()
+  expect(screen.getByLabelText('Upload cover')).toBeDisabled()
+  expect(screen.queryByText(/Private cover uploads are not enabled here/i)).toBeNull()
 })
 
 it('keeps the appearance dialog open on picker cancel but honors dialog cancel', async () => {

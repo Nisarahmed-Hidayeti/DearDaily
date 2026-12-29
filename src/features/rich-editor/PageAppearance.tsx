@@ -241,7 +241,7 @@ export function PageAppearance({
                       <input
                         type="file"
                         accept="image/*"
-                        aria-describedby={offline || !onUpload ? uploadHelpId : undefined}
+                        aria-describedby={offline ? uploadHelpId : undefined}
                         disabled={disabled || !onUpload || uploading || offline}
                         onChange={async (e) => {
                           const f = e.target.files?.[0]
@@ -297,11 +297,9 @@ export function PageAppearance({
                       </button>
                     )}
                   </div>
-                  {(offline || !onUpload) && (
+                  {offline && (
                     <small id={uploadHelpId} className="cover-upload-hint">
-                      {offline
-                        ? 'Reconnect to upload a private cover.'
-                        : 'The gallery contains shared DearDaily cover images. Private cover uploads are not enabled here.'}
+                      Reconnect to upload a private cover.
                     </small>
                   )}
                   {uploading && (
