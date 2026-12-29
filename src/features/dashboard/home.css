@@ -1100,7 +1100,26 @@
   display: none;
 }
 .home-dashboard-copy {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   min-width: 0;
+}
+.home-dashboard .home-date {
+  display: inline;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+.home-dashboard .home-time {
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .home-dashboard-copy {
   order: 0;
@@ -1158,10 +1177,6 @@
   }
 }
 
-.home-dashboard .home-date-mobile {
-  display: none;
-}
-
 /* Compact Home header: brand and daily actions share one row on phones. */
 @media (max-width: 767px) {
   .studio-mobile-header.is-home {
@@ -1207,24 +1222,12 @@
     gap: 4px 8px;
     min-width: 0;
   }
-  .home-dashboard .home-date-desktop {
-    display: none;
-  }
-  .home-dashboard .home-date-mobile {
-    display: inline;
-    white-space: nowrap;
-  }
   .home-dashboard .home-time {
     gap: 6px;
     margin: 0;
     font-size: 13px;
     letter-spacing: 0;
     text-transform: none;
-  }
-  .home-dashboard-top .home-date-mobile {
-    font-size: 13px;
-    line-height: 1.25;
-    letter-spacing: 0;
   }
   .page .home-dashboard .home-aside {
     grid-template-rows: auto;
