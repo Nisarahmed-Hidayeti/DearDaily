@@ -1066,4 +1066,55 @@ export const additionalCovers = [
     source:
       'https://www.rijksmuseum.nl/en/collection/object/AK-MAK-924--4f507a31d8c99cefca2d6904f33aabe3',
   },
+
+  {
+    id: 'met-two-men-moon', name: 'Two Men Contemplating the Moon', collection: 'Museum art',
+    src: '/covers/two-men-moon.jpg', thumbnail: '/covers/two-men-moon-thumb.jpg',
+    credit: 'Caspar David Friedrich', source: 'https://www.metmuseum.org/art/collection/search/438417',
+  },
+  {
+    id: 'nga-two-lovers', name: 'The Two Lovers', collection: 'Museum art',
+    src: '/covers/two-lovers.jpg', thumbnail: '/covers/two-lovers-thumb.jpg',
+    credit: 'Gabriel de Saint-Aubin', source: 'https://www.nga.gov/artworks/45791-two-lovers-les-deux-amants',
+  },
+  {
+    id: 'nga-lovers-walk', name: 'Lovers', collection: 'Museum art',
+    src: '/covers/lovers-walk.jpg', thumbnail: '/covers/lovers-walk-thumb.jpg',
+    credit: 'Antoine Jacquard', source: 'https://www.nga.gov/artworks/48269-lovers',
+  },
+  {
+    id: 'nga-pair-lovers-landscape', name: 'Pair of Lovers in a Landscape', collection: 'Museum art',
+    src: '/covers/pair-lovers-landscape.jpg', thumbnail: '/covers/pair-lovers-landscape-thumb.jpg',
+    credit: 'Albrecht Altdorfer', source: 'https://www.nga.gov/artworks/3591-pair-lovers-landscape',
+  },
+  {
+    id: 'nga-lovers-wenzel', name: 'The Lovers', collection: 'Museum art',
+    src: '/covers/lovers-wenzel.jpg', thumbnail: '/covers/lovers-wenzel-thumb.jpg',
+    credit: 'Wenzel von Olmutz', source: 'https://www.nga.gov/artworks/10821-lovers',
+  },
+  {
+    id: 'nga-two-lovers-fence', name: 'Two Lovers Seated in Front of a Fence', collection: 'Museum art',
+    src: '/covers/two-lovers-fence.jpg', thumbnail: '/covers/two-lovers-fence-thumb.jpg',
+    credit: 'Sebald Beham', source: 'https://www.nga.gov/artworks/4360-two-lover-seated-front-fence',
+  },
+  {
+    id: 'nga-battle-of-love', name: 'The Battle of Love', collection: 'Museum art',
+    src: '/covers/battle-of-love.jpg', thumbnail: '/covers/battle-of-love-thumb.jpg',
+    credit: 'Paul Cézanne', source: 'https://www.nga.gov/artworks/53120-battle-love',
+  },
+  {
+    id: 'nga-embracing-lovers', name: 'Embracing Lovers in Classical Dress', collection: 'Museum art',
+    src: '/covers/embracing-lovers.jpg', thumbnail: '/covers/embracing-lovers-thumb.jpg',
+    credit: 'Heinrich Friedrich Füger', source: 'https://www.nga.gov/artworks/127192-embracing-lovers-classical-dress-woman-classical-dress-looking',
+  },
+  {
+    id: 'nga-ill-assorted-couple', name: 'The Ill-Assorted Couple', collection: 'Museum art',
+    src: '/covers/ill-assorted-couple.jpg', thumbnail: '/covers/ill-assorted-couple-thumb.jpg',
+    credit: 'Albrecht Dürer', source: 'https://www.nga.gov/artworks/6572-ill-assorted-couple',
+  },
+  {
+    id: 'nga-ornament-lovers', name: 'Ornament Panel with Two Lovers', collection: 'Museum art',
+    src: '/covers/ornament-lovers.jpg', thumbnail: '/covers/ornament-lovers-thumb.jpg',
+    credit: 'Israhel van Meckenem', source: 'https://www.nga.gov/artworks/3382-ornament-panel-two-lovers',
+  },
 ] as const

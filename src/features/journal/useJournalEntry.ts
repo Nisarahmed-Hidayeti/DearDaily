@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react'
 import { useAuth } from '../auth/AuthProvider'
+import { createUuid } from '../../lib/uuid'
 import {
   draftOf,
   draftFingerprint,
@@ -32,7 +33,7 @@ export function useJournalEntry(
 ) {
   const { client, session } = useAuth()
   const userId = session!.user.id
-  const [id] = useState(() => existingId ?? newId ?? crypto.randomUUID())
+  const [id] = useState(() => existingId ?? newId ?? createUuid())
   const [loadInitially] = useState(Boolean(existingId))
   const [initialDraft] = useState(newDraft)
   const [draft, setDraft] = useState<Draft>(initialDraft)

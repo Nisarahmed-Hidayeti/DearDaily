@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useAuth } from '../auth/AuthProvider'
+import { createUuid } from '../../lib/uuid'
 import { createJournalKey, unlockJournalKey } from './crypto'
 import { addVault, listVaults, OfflineJournal, type Vault } from './database'
 import {
@@ -266,7 +267,7 @@ function DeviceProvider({ children }: { children: ReactNode }) {
     const key = await createJournalKey(session.user.id, passphrase)
     const newVault = {
       account: session.user.id,
-      id: crypto.randomUUID(),
+      id: createUuid(),
       key,
       complete: false,
     }

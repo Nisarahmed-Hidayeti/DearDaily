@@ -28,9 +28,6 @@ export function ExploreFilters({
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const marker = `explore-filters-${Date.now()}`
-    const state = { ...(history.state ?? {}), exploreFilters: marker }
-    window.history.pushState(state, '')
     const onPop = () => requestClose()
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -64,7 +61,6 @@ export function ExploreFilters({
       document.body.style.overflow = previousOverflow
       window.removeEventListener('popstate', onPop)
       window.removeEventListener('keydown', onKey)
-      if (window.history.state?.exploreFilters === marker) window.history.back()
       anchor?.focus({ preventScroll: true })
     }
   }, [requestClose, anchor])

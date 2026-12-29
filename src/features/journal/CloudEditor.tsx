@@ -1,6 +1,7 @@
 import { VoiceNotes } from '../audio/VoiceNotes'
 import { AudioReservationEstimate } from '../settings/StorageUsage'
 import { voiceNotesEnabled, type VoiceNote } from '../audio/audio'
+import { createUuid } from '../../lib/uuid'
 import { uploadVoice } from '../audio/audioApi'
 import { MoodPicker } from './MoodPicker'
 import { journalCategories } from './entryMetadata'
@@ -64,13 +65,13 @@ function CloudEditorForm({ id }: { id?: string }) {
   // A different existing entry still receives an independent component lifetime.
   const [entry, setNewPage] = useState(() => {
     return {
-      newId: crypto.randomUUID(),
+      newId: createUuid(),
       routeKey: location.key,
     }
   })
   if (!id && entry.routeKey !== location.key) {
     setNewPage({
-      newId: crypto.randomUUID(),
+      newId: createUuid(),
       routeKey: location.key,
     })
   }

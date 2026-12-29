@@ -7,7 +7,7 @@ import {
   MessageCircle,
   Moon,
 } from 'lucide-react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { avatars } from './communityApi'
 import { useAuth } from '../auth/AuthProvider'
 import { commentsFeatureEnabled } from './commentsApi'
@@ -169,7 +169,20 @@ export default function NotificationsPage({
       />
     )
   }
-  if (!permanent) return <Navigate replace to="/" />
+  if (!permanent) {
+    return (
+      <div className="activity-screen">
+        <ActivityHeading />
+        <div className="activity-section-title">
+          <h2>Comments</h2>
+        </div>
+        <section className="activity-empty">
+          <MessageCircle size={19} aria-hidden="true" />
+          <p>No story activity yet.</p>
+        </section>
+      </div>
+    )
+  }
   if (!commentsFeatureEnabled || !client) {
     return (
       <div className="activity-screen">
@@ -249,7 +262,17 @@ function MobileActivityPage({
         <p className="activity-mobile-note" role="status">
           Story activity is unavailable right now.
         </p>
-      ) : null}
+      ) : (
+        <>
+          <div className="activity-section-title">
+            <h2>Comments</h2>
+          </div>
+          <section className="activity-empty">
+            <MessageCircle size={19} aria-hidden="true" />
+            <p>No story activity yet.</p>
+          </section>
+        </>
+      )}
     </div>
   )
 }

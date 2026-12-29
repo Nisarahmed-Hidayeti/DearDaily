@@ -1,4 +1,5 @@
 import { studioPolishEnabled, writingFonts } from './studioPolish'
+import { createUuid } from '../../lib/uuid'
 import { type PrivateMusic } from '../music/music'
 import { VoiceNotes } from '../audio/VoiceNotes'
 import { type VoiceNote } from '../audio/audio'
@@ -139,7 +140,7 @@ export default function EditorPreview() {
             onChange={setNotes}
             localSources={sources}
             onUpload={async (blob) => {
-              const id = crypto.randomUUID(),
+              const id = createUuid(),
                 url = URL.createObjectURL(blob)
               objectUrls.current.push(url)
               setSources((s) => ({ ...s, [id]: url }))

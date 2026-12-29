@@ -13,9 +13,8 @@ import {
   UserRound,
   LogOut,
 } from 'lucide-react'
-import { DemoNotice, Logo, Modal } from '../components/Shared'
+import { Logo, Modal } from '../components/Shared'
 import { useAuth } from '../features/auth/AuthProvider'
-import { journalEnabled } from '../features/journal/journalApi'
 import type { ThemeId } from '../features/theme/themes'
 import './workspace.css'
 const navigation = [
@@ -25,7 +24,7 @@ const navigation = [
   { to: '/explore', label: 'Explore', icon: Compass },
 ]
 export default function Shell() {
-  const { session, signOut, loading } = useAuth()
+  const { session, signOut } = useAuth()
   const { pathname } = useLocation()
   const writing =
     pathname === '/app/write' ||
@@ -35,12 +34,6 @@ export default function Shell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const account = useRef<HTMLDetailsElement>(null)
-  const publicPage =
-    journalEnabled &&
-    (pathname === '/explore' ||
-      pathname.startsWith('/u/') ||
-      (pathname.startsWith('/explore/') &&
-        !pathname.startsWith('/explore/samples')))
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       if (account.current && !account.current.contains(event.target as Node))
@@ -161,22 +154,15 @@ export default function Shell() {
       </aside>
       <div className="studio-main">
         <header
-          className={`studio-mobile-header${pathname === '/' ? ' is-home' : ''}`}
+          className={`studio-mobile-header${pathname === '/' ? ' is-home' : ''}${pathname === '/app/journal' ? ' is-journal' : ''}${pathname === '/explore' ? ' is-explore' : ''}${writing ? ' is-writing' : ''}`}
         >
-          <Logo />
+          {pathname !== '/explore' && <Logo />}
           {writing && (
             <Link to="/app/journal" className="studio-writing-breadcrumb">
               Journal <span>/</span> <span>Private page</span>
             </Link>
           )}
         </header>
-        {!writing &&
-          pathname !== '/' &&
-          pathname !== '/app' &&
-          !pathname.startsWith('/dev/') &&
-          !publicPage &&
-          !session &&
-          !loading && <DemoNotice />}
         <main id="main" tabIndex={-1}>
           <QuickDraftProvider key={session?.user.id ?? 'guest'}>
             <Outlet

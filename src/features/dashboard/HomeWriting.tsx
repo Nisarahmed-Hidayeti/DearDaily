@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { createUuid } from '../../lib/uuid'
 import { newDraft, type Draft } from '../journal/journalApi'
 import { photographicCovers, type PhotoCoverId } from '../rich-editor/covers'
 import { daysBetween } from './homeMemories'
@@ -345,7 +346,7 @@ export function QuickEntry({
     if (!text.trim() || saving) return
     // Retain the same insert ID on retry if a connection drops after the write.
     const request = attemptRef.current ?? {
-      id: crypto.randomUUID(),
+      id: createUuid(),
       draft: { ...newDraft(), body: text },
     }
     attemptRef.current = request

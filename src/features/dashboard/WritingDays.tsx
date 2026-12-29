@@ -1,5 +1,5 @@
 import { useId, useRef, type TouchEvent } from 'react'
-import { ArrowLeft, ArrowRight, Check, Flame } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { parseLocalDate } from '../../lib/dates'
 import { localDay } from '../journal/journalApi'
@@ -116,8 +116,10 @@ export function WritingDays({
           aria-label={streakLabel}
           title={streakLabel}
         >
-          <Flame size={16} aria-hidden="true" />
-          <span>{streak}</span>
+          <Sparkles size={16} aria-hidden="true" />
+          <span key={streak} className="streak-count">
+            {streak}
+          </span>
         </span>
       </div>
       <nav className="home-week-nav" aria-label="Change week">

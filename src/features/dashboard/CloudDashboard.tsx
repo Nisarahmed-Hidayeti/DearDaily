@@ -8,6 +8,8 @@ import {
   readSortPreference,
   saveSortPreference,
 } from '../../lib/sortPreference'
+import { createUuid } from '../../lib/uuid'
+import { formatLocalDate, parseLocalDate } from '../../lib/dates'
 import { entryIcon } from '../rich-editor/emojis'
 import { PageCover } from '../rich-editor/PageCover'
 import {
@@ -71,7 +73,7 @@ export default function CloudDashboard({
       library ? 'newest' : 'random',
     ),
   )
-  const [shuffleSeed] = useState(() => crypto.randomUUID())
+  const [shuffleSeed] = useState(createUuid)
   const [homeData, setHomeData] = useState<{
     userId: string
     recent: HomeMemory[]
@@ -380,9 +382,13 @@ export default function CloudDashboard({
               <EntryQuickActionsProvider>
                 <div className="journal-gallery">
                   {(status === 'loading' ? [] : rows).map((r) => (
-                    <article className="pin-card" key={r.id}>
-                      <Link to={`/app/write/${r.id}`} className="entry-row">
-                        <div className="library-cover">
+                    <article className="pin-card journal-story-card" key={r.id}>
+                      <Link
+                        to={`/app/write/${r.id}`}
+                        className="journal-story-cover"
+                        aria-label={`Open ${entryTitle(r.title, r.entry_date)}`}
+                      >
+                        <div className="library-cover" aria-hidden="true">
                           {r.writing_document?.page ||
                           (r.cover_preset && r.cover_preset !== 'none') ? (
                             <PageCover
@@ -398,9 +404,67 @@ export default function CloudDashboard({
                             </span>
                           )}
                         </div>
-                        <div>
-                          <span className="tiny muted">{r.entry_date}</span>
-                          <h3 className="journal-card-title-spacer">
+                      </Link>
+                      <div className="journal-card-actions journal-story-actions">
+                        <PinControl
+                          id={r.id}
+                          label={entryTitle(r.title, r.entry_date)}
+                          pinned={!!r.pinned_at}
+                          scope="journal"
+                          onChange={() => {
+                            resetPage()
+                            setRefresh((current) => current + 1)
+                          }}
+                        />
+                        <EntryQuickActions
+                          id={r.id}
+                          draft={r}
+                          storage="cloud"
+                          pinned={!!r.pinned_at}
+                          published={
+                            publishedSnapshot?.key !==
+                              rows.map((row) => row.id).join('|') ||
+                            publishedSnapshot.ids === null
+                              ? null
+                              : publishedSnapshot.ids.has(r.id)
+                          }
+                          onPin={async (next) => {
+                            if (!client) return false
+                            const changed = await updatePinnedState(
+                              client,
+                              r.id,
+                              next,
+                              'journal',
+                            )
+                            if (changed)
+                              setRows((current) =>
+                                current.map((row) =>
+                                  row.id === r.id
+                                    ? {
+                                        ...row,
+                                        pinned_at: next
+                                          ? new Date().toISOString()
+                                          : null,
+                                      }
+                                    : row,
+                                ),
+                              )
+                            return changed
+                          }}
+                        />
+                      </div>
+                      <div className="journal-story-content">
+                        <div className="journal-story-meta">
+                          <time dateTime={r.entry_date}>
+                            {formatLocalDate(parseLocalDate(r.entry_date))}
+                          </time>
+                          <span>Private source entry</span>
+                        </div>
+                        <Link
+                          to={`/app/write/${r.id}`}
+                          className="journal-story-title"
+                        >
+                          <h3>
                             {entryIcon(r.writing_document, r.page_icon) && (
                               <span>
                                 {entryIcon(
@@ -411,62 +475,11 @@ export default function CloudDashboard({
                             )}
                             {entryTitle(r.title, r.entry_date)}
                           </h3>
-                          <p>{r.body.slice(0, 150)}</p>
-                          <span className="visibility">
-                            Private source entry
-                          </span>
-                        </div>
-                      </Link>
-                      <PinControl
-                        id={r.id}
-                        label={entryTitle(r.title, r.entry_date)}
-                        pinned={!!r.pinned_at}
-                        scope="journal"
-                        onChange={() => {
-                          resetPage()
-                          setRefresh((current) => current + 1)
-                        }}
-                      />
-                      {library && (
-                        <div className="journal-card-actions">
-                          <EntryQuickActions
-                            id={r.id}
-                            draft={r}
-                            storage="cloud"
-                            pinned={!!r.pinned_at}
-                            published={
-                              publishedSnapshot?.key !==
-                                rows.map((row) => row.id).join('|') ||
-                              publishedSnapshot.ids === null
-                                ? null
-                                : publishedSnapshot.ids.has(r.id)
-                            }
-                            onPin={async (next) => {
-                              if (!client) return false
-                              const changed = await updatePinnedState(
-                                client,
-                                r.id,
-                                next,
-                                'journal',
-                              )
-                              if (changed)
-                                setRows((current) =>
-                                  current.map((row) =>
-                                    row.id === r.id
-                                      ? {
-                                          ...row,
-                                          pinned_at: next
-                                            ? new Date().toISOString()
-                                            : null,
-                                        }
-                                      : row,
-                                  ),
-                                )
-                              return changed
-                            }}
-                          />
-                        </div>
-                      )}
+                        </Link>
+                        <p className="journal-story-excerpt">
+                          {r.body.slice(0, 190)}
+                        </p>
+                      </div>
                     </article>
                   ))}
                 </div>

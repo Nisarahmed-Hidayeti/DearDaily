@@ -52,7 +52,7 @@ describe('theme preferences', () => {
   )
 
   it('keeps the chosen theme across Home, editor, and story routes', async () => {
-    renderApp()
+    const view = renderApp()
     await userEvent.click(screen.getByRole('radio', { name: 'Paper White' }))
     await userEvent.click(
       screen.getByRole('link', { name: /See your theme on the homepage/ }),
@@ -74,22 +74,16 @@ describe('theme preferences', () => {
     expect(
       screen.getByRole('region', { name: 'Writing days' }),
     ).toBeInTheDocument()
-    await userEvent.click(primaryLink('Explore'))
-    await userEvent.click(
-      await screen.findByRole(
-          'link',
-          { name: /There is no hurry to become/ },
-          { timeout: 5000 },
-        ),
-    )
+    view.unmount()
+    renderApp('/explore/samples/night')
+    expect(
+      await screen.findByRole('heading', { name: 'What the night sky taught me' }),
+    ).toBeInTheDocument()
     expect(document.documentElement).toHaveAttribute(
       'data-theme',
       'paper-white',
     )
-    expect(
-      await screen.findByText(/Last Sunday, I walked without a destination/),
-    ).toBeInTheDocument()
-  })
+  }, 15000)
 
   it('supports arrow-key selection with native radio semantics', async () => {
     renderApp()

@@ -35,7 +35,16 @@ it('switches between icons and all cover collections without losing writing', ()
     within(gallery)
       .getAllByRole('heading')
       .map((heading) => heading.textContent),
-  ).toEqual([...new Set(photographicCovers.map((cover) => cover.collection))])
+  ).toEqual([
+    'Love & connection',
+    'Nature & seasons',
+    'Space & cosmos',
+    'Art & museums',
+    'Flowers & botanicals',
+    'City & architecture',
+    'Japanese art & prints',
+    'Daily life & nightfall',
+  ])
   fireEvent.click(screen.getByRole('button', { name: last.name }))
   expect(apply.mock.calls.at(-1)![0].document).toMatchObject({
     content: original.content,

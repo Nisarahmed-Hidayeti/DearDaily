@@ -1,81 +1,113 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowUpRight, ArrowLeft, LockKeyhole } from 'lucide-react'
-import { PageHeading, Scene } from '../../components/Shared'
+import { LockKeyhole, Search, SlidersHorizontal } from 'lucide-react'
+import { Scene } from '../../components/Shared'
 import { entries, stories } from '../../data/demo'
 export default function Explore() {
   const [filter, setFilter] = useState('All stories')
-  const filtered = stories.filter(
-    (s) => filter === 'All stories' || s.category === filter,
-  )
+  const [search, setSearch] = useState('')
+  const [sortOldest, setSortOldest] = useState(false)
+  const filtered = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase()
+    return stories
+      .filter((story) => filter === 'All stories' || story.category === filter)
+      .filter(
+        (story) =>
+          !query ||
+          [story.title, story.body, story.category, story.author.name]
+            .join(' ')
+            .toLocaleLowerCase()
+            .includes(query),
+      )
+      .slice()
+      .sort((a, b) =>
+        sortOldest ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
+      )
+  }, [filter, search, sortOldest])
   return (
     <div className="page explore">
-      <PageHeading
-        eyebrow="Out in the world"
-        title="Different lives. Shared feelings."
-      />
-      <p className="page-subtitle">
-        Explore stories, find a little perspective, feel a little less alone.
-      </p>
-      <h2 className="explore-label">
-        Explore stories <span className="badge">Fictional sample stories</span>
-      </h2>
-      <div className="filters" aria-label="Story categories">
-        {['All stories', 'Personal growth', 'Everyday life', 'Reflections'].map(
-          (category) => (
+      <header className="explore-intro">
+        <div className="explore-heading-row">
+          <h1>Explore</h1>
+          <div className="explore-filter-row">
             <button
-              aria-pressed={filter === category}
-              className={filter === category ? 'selected' : ''}
-              onClick={() => setFilter(category)}
-              key={category}
+              type="button"
+              className="explore-filter-trigger"
+              aria-label={`Sort sample stories ${sortOldest ? 'newest first' : 'oldest first'}`}
+              title={`Sort ${sortOldest ? 'newest first' : 'oldest first'}`}
+              onClick={() => setSortOldest((oldest) => !oldest)}
             >
-              {category}
+              <SlidersHorizontal size={16} aria-hidden="true" />
             </button>
-          ),
-        )}
+          </div>
+        </div>
+        <label className="explore-search" role="search">
+          <Search size={20} aria-hidden="true" />
+          <span className="sr-only">Search sample stories, topics, and people</span>
+          <input
+            type="search"
+            maxLength={80}
+            placeholder="Stories, topics, people"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+      </header>
+      <div className="explore-controls" aria-label="Explore topics">
+        <div className="explore-topics" role="group" aria-label="Story topics">
+          {['All stories', 'Personal growth', 'Everyday life', 'Reflections'].map(
+            (category) => (
+              <button
+                type="button"
+                aria-pressed={filter === category}
+                className={filter === category ? 'is-active' : ''}
+                onClick={() => setFilter(category)}
+                key={category}
+              >
+                {category}
+              </button>
+            ),
+          )}
+        </div>
       </div>
-      <div className="story-grid">
+      <div className="story-grid editorial-story-grid">
         {filtered.map((story) => (
-          <Link
-            to={`/explore/samples/${story.id}`}
-            className="story-card"
+          <article
+            className="story-card profile-pinned-card editorial-story-card"
+            data-art="cover"
             key={story.id}
           >
-            <div className="story-art">
+            <Link
+              to={`/explore/samples/${story.id}`}
+              className="story-art"
+              aria-label={`Read ${story.title}`}
+            >
               <Scene kind={story.scene} />
-              <span className="art-label">Sample story</span>
-              <span className="art-arrow">
-                <ArrowUpRight size={20} />
-              </span>
-            </div>
+            </Link>
             <div className="story-content">
-              <p className="eyebrow">
-                {story.category} <span>· {story.minutes} min read</span>
+              <h2>
+                <Link to={`/explore/samples/${story.id}`}>{story.title}</Link>
+              </h2>
+              <p className="story-excerpt">
+                {story.body.replace(/\s+/g, ' ').slice(0, 190)}…
               </p>
-              <h2>{story.title}</h2>
-              <p>{story.body.slice(0, 125)}…</p>
-              <div className="author">
-                <span className="avatar">{story.author.initials}</span>
-                <div>
-                  {story.author.name}
-                  <small>{story.date}</small>
-                </div>
+              <div className="story-metadata">
+                <span className="public-author">
+                  <span className="author-symbol" aria-hidden="true">
+                    {story.author.initials}
+                  </span>
+                  <span>{story.author.name}</span>
+                </span>
+                <span>{story.category}</span>
+                <time>{story.date}</time>
               </div>
             </div>
-          </Link>
+          </article>
         ))}
       </div>
       {filtered.length === 0 && (
-        <p className="panel">No sample stories in this category yet.</p>
+        <p className="panel explore-empty">No sample stories match that search.</p>
       )}
-      <div className="explore-end">
-        <span>✧</span>
-        <h2>Your ordinary might be someone’s inspiration.</h2>
-        <p>For now, start with a page that’s just for you.</p>
-        <Link className="text-link" to="/app/write">
-          Write your own story <ArrowUpRight size={16} />
-        </Link>
-      </div>
     </div>
   )
 }
@@ -93,34 +125,37 @@ export function StoryDetail({ personal = false }: { personal?: boolean }) {
   return (
     <div className="page detail">
       <Link className="text-link" to={personal ? '/app' : '/explore'}>
-        <ArrowLeft size={16} />
         Back to {personal ? 'your overview' : 'stories'}
       </Link>
-      <p className="eyebrow">
-        Fictional sample {personal ? 'entry' : 'story'} · {entry.date}
-      </p>
-      <h1>{entry.title}</h1>
-      {!personal && story && (
-        <div className="author">
-          <span className="avatar">{story.author.initials}</span>
-          {story.author.name} · {story.minutes} min read
-        </div>
-      )}
-      {personal && (
-        <span className="badge">
-          <LockKeyhole size={12} />
-          {entry.visibility} · Demo only
-        </span>
-      )}
+      <div className="story-cover-byline">
+        <p className="eyebrow">
+          {personal ? 'Private page' : story?.category ?? 'Sample story'}
+          {story && ` · ${story.minutes} min read`} · {entry.date}
+        </p>
+        {!personal && story && (
+          <span className="public-author">
+            <span className="author-symbol" aria-hidden="true">
+              {story.author.initials}
+            </span>
+            <span>{story.author.name}</span>
+          </span>
+        )}
+        {personal && (
+          <span className="badge">
+            <LockKeyhole size={12} />
+            {entry.visibility} · Demo only
+          </span>
+        )}
+      </div>
       <Scene kind={story?.scene} />
+      <div className="story-title-row">
+        <h1>{entry.title}</h1>
+      </div>
       <article>
         {entry.body.split('\n\n').map((paragraph, i) => (
           <p key={i}>{paragraph}</p>
         ))}
       </article>
-      <p className="detail-note">
-        This is fictional content created for the DearDaily prototype.
-      </p>
     </div>
   )
 }

@@ -199,6 +199,9 @@
   .studio-mobile-header .logo {
     font-size: 21px;
   }
+  .studio-mobile-header.is-explore {
+    display: none;
+  }
   .studio-writing-breadcrumb {
     display: inline-flex;
     align-items: center;
@@ -281,6 +284,14 @@
 }
 
 @media (max-width: 767px) {
+  .studio-mobile-header.is-journal {
+    display: none;
+  }
+
+  .studio-mobile-header.is-writing {
+    display: none;
+  }
+
   .studio-mobile-header {
     padding-top: calc(12px + env(safe-area-inset-top));
     padding-inline: max(18px, env(safe-area-inset-left))
@@ -392,6 +403,10 @@
 
 /* The desktop rail is always compact, independently of route or preferences. */
 @media (min-width: 768px) {
+  .studio-shell[data-writing='true'] .studio-brand {
+    display: none;
+  }
+
   .studio-sidebar {
     padding-inline: 9px;
   }

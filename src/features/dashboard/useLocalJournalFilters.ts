@@ -1,5 +1,6 @@
 import { useLocation } from 'react-router-dom'
 import { useState } from 'react'
+import { createUuid } from '../../lib/uuid'
 import {
   readSortPreference,
   saveSortPreference,
@@ -40,7 +41,7 @@ export function useLocalJournalFilters({
     const selected = new URLSearchParams(queryString).get('date')
     return selected && /^\d{4}-\d{2}-\d{2}$/.test(selected) ? selected : ''
   })
-  const [seed] = useState(() => crypto.randomUUID())
+  const [seed] = useState(createUuid)
 
   function onApply(nextOrder: JournalSort, nextMood: string, nextDate: string) {
     setOrder(nextOrder)

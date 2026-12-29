@@ -3,7 +3,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
 import {
@@ -17,7 +16,7 @@ import {
   ChevronRight,
   EyeOff,
   ImagePlus,
-  Flame,
+  Sparkles,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Logo, Modal } from '../../components/Shared'
@@ -29,9 +28,6 @@ import type { HomeMemory } from './homeMemories'
 import { WritingDays, type WritingCalendarState } from './WritingDays'
 import {
   memoryAgeLabel,
-  chooseNextHomeMemory,
-  placeHomeMemoryFirst,
-  selectHomeMemories,
   suggestedCover,
 } from './homeMemories'
 import {
@@ -41,6 +37,20 @@ import {
   type SaveThought,
 } from './HomeWriting'
 import './home.css'
+
+// One seed per page load gives Home a fresh rotation without randomizing during render.
+const HOME_ROTATION_SEED = Math.floor(Math.random() * 0x1_0000_0000) >>> 0
+
+function shuffleMemories<T>(entries: T[], seed: number) {
+  const shuffled = [...entries]
+  let state = seed || 1
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    const swap = state % (index + 1)
+    ;[shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]]
+  }
+  return shuffled
+}
 
 function useMobileActivityLink() {
   const query = '(max-width: 767px)'
@@ -237,7 +247,6 @@ export function HomeSanctuary({
   const { today, period } = useLocalTime()
   const showGuestActivity = useMobileActivityLink()
   const PeriodIcon = [Sunrise, Sun, Sunset, Moon][period]
-  const [seed] = useState(() => crypto.randomUUID())
   const hiddenKey = `deardaily.home-hidden.v1:${workspaceKey}`
   const rotationKey = `deardaily.home-lead.v1:${workspaceKey}`
   const [storedRotation] = useState(() => ({
@@ -258,21 +267,22 @@ export function HomeSanctuary({
     const rows = memories.length ? memories : onThisDay ? [onThisDay] : []
     const visibleRows = rows.filter((entry) => !hidden.includes(entry.id))
     const recentIds = new Set(recentEntries.map((entry) => entry.id))
-    const preferredRows = visibleRows.filter((entry) => !recentIds.has(entry.id))
-    const leadPool = preferredRows.length >= 5 ? preferredRows : visibleRows
-    const nextLead = chooseNextHomeMemory(leadPool, today, seed, seenLeadIds)
-    const chosen = selectHomeMemories(
-      visibleRows,
-      today,
-      seed,
-      5,
-      recentEntries.map((entry) => entry.id),
+    const distinctRows = visibleRows.filter((entry) => !recentIds.has(entry.id))
+    const eligible = distinctRows.filter((entry) => entry.entry_date < today)
+    const pool = eligible.length ? eligible : distinctRows
+    const seen = new Set(seenLeadIds)
+    const noRepeatPool = pool.filter((entry) => !seen.has(entry.id))
+    const shuffled = shuffleMemories(
+      noRepeatPool.length ? noRepeatPool : pool,
+      HOME_ROTATION_SEED,
     )
+    const chosen = shuffled.slice(0, 5)
+    const nextLead = chosen[0]
     return {
-      memories: placeHomeMemoryFirst(chosen, nextLead.entry),
-      seenIds: nextLead.seenIds,
+      memories: chosen,
+      seenIds: nextLead ? [...seenLeadIds, nextLead.id].slice(-500) : [],
     }
-  }, [memories, onThisDay, recentEntries, seed, today, hidden, seenLeadIds])
+  }, [memories, onThisDay, today, hidden, seenLeadIds, recentEntries])
   const selected = selection.memories
   const [activeIndex, setActiveIndex] = useState(0)
   const [weekOffset, setWeekOffset] = useState(0)
@@ -289,21 +299,6 @@ export function HomeSanctuary({
     undo: () => Promise<boolean>
   } | null>(null)
   const memoryTrack = useRef<HTMLDivElement>(null)
-  const memorySwipe = useRef<{
-    pointerId: number
-    startX: number
-    startY: number
-    horizontal: boolean
-  } | null>(null)
-  const suppressMemoryClick = useRef(false)
-  const suppressMemoryClickTimer = useRef<number | null>(null)
-  useEffect(
-    () => () => {
-      if (suppressMemoryClickTimer.current !== null)
-        window.clearTimeout(suppressMemoryClickTimer.current)
-    },
-    [],
-  )
   const writtenDates = [...new Set([
     ...activeDates,
     ...recentEntries.map((entry) => entry.entry_date),
@@ -342,7 +337,7 @@ export function HomeSanctuary({
     if (track && card && typeof track.scrollTo === 'function') {
       track.scrollTo({
         left: card.offsetLeft - track.offsetLeft,
-        behavior: 'instant',
+        behavior: 'smooth',
       })
     }
   }
@@ -366,55 +361,6 @@ export function HomeSanctuary({
       return candidateDistance < currentDistance ? candidate : closest
     }, 0)
     setActiveIndex((current) => (current === index ? current : index))
-  }
-
-  function startMemorySwipe(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== 'touch' || !event.isPrimary) return
-    if ((event.target as HTMLElement).closest('.home-memory-use')) return
-    memorySwipe.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      horizontal: false,
-    }
-  }
-
-  function moveMemorySwipe(event: ReactPointerEvent<HTMLDivElement>) {
-    const swipe = memorySwipe.current
-    if (!swipe || swipe.pointerId !== event.pointerId) return
-    const deltaX = event.clientX - swipe.startX
-    const deltaY = event.clientY - swipe.startY
-    if (Math.abs(deltaX) >= 12 && Math.abs(deltaX) > Math.abs(deltaY)) {
-      swipe.horizontal = true
-      event.preventDefault()
-    }
-  }
-
-  function finishMemorySwipe(event: ReactPointerEvent<HTMLDivElement>) {
-    const swipe = memorySwipe.current
-    if (!swipe || swipe.pointerId !== event.pointerId) return
-    memorySwipe.current = null
-    const deltaX = event.clientX - swipe.startX
-    const deltaY = event.clientY - swipe.startY
-    if (
-      swipe.horizontal &&
-      Math.abs(deltaX) >= 44 &&
-      Math.abs(deltaX) > Math.abs(deltaY)
-    ) {
-      suppressMemoryClick.current = true
-      if (suppressMemoryClickTimer.current !== null)
-        window.clearTimeout(suppressMemoryClickTimer.current)
-      suppressMemoryClickTimer.current = window.setTimeout(() => {
-        suppressMemoryClick.current = false
-        suppressMemoryClickTimer.current = null
-      }, 500)
-      goToMemory(shownIndex + (deltaX < 0 ? 1 : -1))
-    }
-  }
-
-  function cancelMemorySwipe(event: ReactPointerEvent<HTMLDivElement>) {
-    if (memorySwipe.current?.pointerId === event.pointerId)
-      memorySwipe.current = null
   }
 
   function changeWeek(next: number) {
@@ -501,7 +447,7 @@ export function HomeSanctuary({
             aria-label={`${streak} day${streak === 1 ? '' : 's'} writing streak`}
             title={`${streak} day${streak === 1 ? '' : 's'} writing streak`}
           >
-            <Flame size={17} aria-hidden="true" />
+            <Sparkles size={17} aria-hidden="true" />
             <span>{streak}</span>
           </span>
           {showGuestActivity ? (
@@ -535,14 +481,6 @@ export function HomeSanctuary({
       <div className="home-lead">
         {current ? (
           <section className="memory-stage" aria-label="Memory carousel">
-            <div className="home-section-heading">
-              <h1>From your journal</h1>
-              {selected.length > 1 && (
-                <span aria-live="polite" className="home-memory-count">
-                  {shownIndex + 1} / {selected.length}
-                </span>
-              )}
-            </div>
             <div
               ref={memoryTrack}
               className="home-memory-track"
@@ -550,20 +488,6 @@ export function HomeSanctuary({
               aria-label="Your memories"
               tabIndex={0}
               onScroll={syncActiveMemory}
-              onPointerDown={startMemorySwipe}
-              onPointerMove={moveMemorySwipe}
-              onPointerUp={finishMemorySwipe}
-              onPointerCancel={cancelMemorySwipe}
-              onClickCapture={(event) => {
-                if (!suppressMemoryClick.current) return
-                event.preventDefault()
-                event.stopPropagation()
-                suppressMemoryClick.current = false
-                if (suppressMemoryClickTimer.current !== null) {
-                  window.clearTimeout(suppressMemoryClickTimer.current)
-                  suppressMemoryClickTimer.current = null
-                }
-              }}
               onKeyDown={(event) => {
                 if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
                   event.preventDefault()
@@ -581,6 +505,14 @@ export function HomeSanctuary({
                     aria-label={`Memory ${index + 1} of ${selected.length}`}
                     data-memory-index={index}
                   >
+                    <div className="home-memory-header" aria-hidden={index !== shownIndex}>
+                      <span>From your journal</span>
+                      {selected.length > 1 && (
+                        <span className="home-memory-count">
+                          {index + 1} / {selected.length}
+                        </span>
+                      )}
+                    </div>
                     {fallback && onUseArtwork ? (
                       <button
                         className="home-memory-artwork-button"
@@ -638,7 +570,7 @@ export function HomeSanctuary({
                             }
                             aria-label={`Choose artwork for ${entryTitle(entry.title, entry.entry_date)}`}
                           >
-                            <ImagePlus size={17} aria-hidden="true" />
+                          <ImagePlus size={14} aria-hidden="true" />
                           </button>
                         )}
                         <button
@@ -647,7 +579,7 @@ export function HomeSanctuary({
                           aria-label={`Hide ${entryTitle(entry.title, entry.entry_date)} from Home`}
                           onClick={() => hideMemory(entry)}
                         >
-                          <EyeOff size={16} aria-hidden="true" />
+                          <EyeOff size={13} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -664,7 +596,7 @@ export function HomeSanctuary({
                   disabled={shownIndex === 0}
                   onClick={() => goToMemory(shownIndex - 1)}
                 >
-                  <ArrowLeft size={18} aria-hidden="true" />
+                  <ArrowLeft size={12} strokeWidth={1.5} aria-hidden="true" />
                 </button>
                 <div
                   className="home-carousel-dots"
@@ -689,7 +621,7 @@ export function HomeSanctuary({
                   disabled={shownIndex >= selected.length - 1}
                   onClick={() => goToMemory(shownIndex + 1)}
                 >
-                  <ArrowRight size={18} aria-hidden="true" />
+                  <ArrowRight size={12} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </div>
             )}

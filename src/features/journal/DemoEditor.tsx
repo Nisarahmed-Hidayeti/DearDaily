@@ -2,6 +2,7 @@ import { WritingMusic } from '../music/WritingMusic'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Feather, X } from 'lucide-react'
 import { formatLocalDate } from '../../lib/dates'
+import { createUuid } from '../../lib/uuid'
 import { Modal, LoadingState } from '../../components/Shared'
 import { downloadPublicStory } from './publicExport'
 import { entryTitle, exportMarkdown, newDraft, publicStoryTitle } from './journalApi'
@@ -91,10 +92,10 @@ export default function Editor() {
   // history mounted, but give a subsequent blank entry a fresh identity.
   const [entry, setEntry] = useState(() => ({
     routeId,
-    id: routeId ?? crypto.randomUUID(),
+    id: routeId ?? createUuid(),
   }))
   if (entry.routeId !== routeId) {
-    setEntry({ routeId, id: routeId ?? crypto.randomUUID() })
+    setEntry({ routeId, id: routeId ?? createUuid() })
   }
   return <DeviceEditor key={entry.id} id={entry.id} routeId={routeId} />
 }
@@ -494,7 +495,7 @@ function DeviceEditor({ id, routeId }: { id: string; routeId?: string }) {
             ) : (
               <textarea
                 id="entry-body"
-                placeholder="/"
+                placeholder="Start writing…"
                 value={body}
                 onChange={(e) => changeDraft({ body: e.target.value })}
               />

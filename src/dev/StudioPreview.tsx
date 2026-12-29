@@ -2,6 +2,7 @@
 import { BrowserRouter, useNavigate } from 'react-router-dom'
 import type { SupabaseClient, Session } from '@supabase/supabase-js'
 import { AppRoutes } from '../App'
+import { createUuid } from '../lib/uuid'
 import { documentFromText } from '../features/rich-editor/document'
 import { isThemeId } from '../features/theme/themes'
 const uid = '61000000-0000-4000-8000-000000000001'
@@ -115,7 +116,7 @@ function query(table: string) {
     let rows = found
     if (operation === 'insert') {
       rows = (Array.isArray(payload) ? payload : [payload]).map((p) => ({
-        id: crypto.randomUUID(),
+        id: createUuid(),
         user_id: uid,
         version: 1,
         created_at: stamp,

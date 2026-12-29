@@ -11,14 +11,14 @@ import { persistentMusicEnabled } from '../music/music'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowRight, Search, X, SlidersHorizontal } from 'lucide-react'
-import { LoadingState } from '../../components/Shared'
+import { LoadingState, Logo } from '../../components/Shared'
 import { RichRead } from '../rich-editor/RichRead'
 import { useAuth } from '../auth/AuthProvider'
 import { journalEnabled, readStories } from '../journal/journalApi'
+import { allJournalCategories } from '../journal/entryMetadata'
 import type { PublicStory } from '../journal/journalApi'
 import DemoExplore from './DemoExplore'
 import {
-  categories,
   communityEnabled,
   discoveryCandidates,
   listOwnStoryIds,
@@ -95,6 +95,7 @@ function PublicStories() {
     useState<ExploreFilterState>(emptyExploreFilters)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null)
+  const filterHistoryMarker = useRef<string | null>(null)
   const [filterPosition, setFilterPosition] = useState<{
     top: number
     right: number
@@ -455,7 +456,48 @@ function PublicStories() {
     observer.observe(sentinel)
     return () => observer.disconnect()
   }, [loadMoreError, more, status, loadingMore, loadNextPage])
-  const closeFilters = useCallback(() => setFiltersOpen(false), [])
+  const closeFilters = useCallback(() => {
+    const marker = filterHistoryMarker.current
+    filterHistoryMarker.current = null
+    if (marker && window.history.state?.exploreFilters === marker)
+      window.history.back()
+    setFiltersOpen(false)
+  }, [])
+  function openFilters(anchor: HTMLButtonElement) {
+    const marker = `explore-filters-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    filterHistoryMarker.current = marker
+    window.history.pushState(
+      { ...(window.history.state ?? {}), exploreFilters: marker },
+      '',
+    )
+    const rect = anchor.getBoundingClientRect()
+    setFilterAnchor(anchor)
+    setFilterPosition({
+      top: Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - 560)),
+      right: Math.max(12, window.innerWidth - rect.right),
+    })
+    setFiltersOpen(true)
+  }
+  function renderFilterTrigger(className: string) {
+    return (
+      <button
+        type="button"
+        className={`explore-filter-trigger ${className}`}
+        aria-label="Filters and sorting"
+        aria-haspopup="dialog"
+        aria-expanded={filtersOpen}
+        onClick={(event) => openFilters(event.currentTarget)}
+      >
+        <SlidersHorizontal size={16} aria-hidden="true" />
+        {(hasFilters || sort !== 'random') && (
+          <span
+            className="explore-filter-indicator"
+            aria-label="Explore options active"
+          />
+        )}
+      </button>
+    )
+  }
   function removeFilter(label: string) {
     resetFeedPagination()
     setFilters((current) => {
@@ -499,93 +541,71 @@ function PublicStories() {
       <header className="explore-intro">
         <div className="explore-heading-row">
           <h1>Explore</h1>
-          {communityEnabled && (
-            <div className="explore-filter-row">
+          <div className="explore-mobile-brand">
+            <Logo />
+          </div>
+          <div className="explore-filter-row explore-filter-row-heading">
+            {renderFilterTrigger('explore-filter-trigger-desktop')}
+          </div>
+        </div>
+        <div className="explore-search-toolbar">
+          <form
+            className="explore-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const value = search.trim()
+              if (!value) return
+              const next = [
+                value,
+                ...recent.filter((item) => item !== value),
+              ].slice(0, 5)
+              setRecent(next)
+              writeRecentSearches(next)
+              setFocused(false)
+            }}
+          >
+            <Search size={20} aria-hidden="true" />
+            <label className="sr-only" htmlFor="explore-search-input">
+              Search public stories, topics, and people
+            </label>
+            <input
+              id="explore-search-input"
+              type="search"
+              maxLength={80}
+              placeholder="Stories, topics, people"
+              value={search}
+              onFocus={() => setFocused(true)}
+              onBlur={() => window.setTimeout(() => setFocused(false), 120)}
+              onChange={(event) => changeSearch(event.target.value)}
+            />
+            {search && (
               <button
                 type="button"
-                className="explore-filter-trigger"
-                aria-label="Filters and sorting"
-                aria-haspopup="dialog"
-                aria-expanded={filtersOpen}
-                onClick={(event) => {
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  setFilterAnchor(event.currentTarget)
-                  setFilterPosition({
-                    top: Math.max(
-                      12,
-                      Math.min(rect.bottom + 8, window.innerHeight - 560),
-                    ),
-                    right: Math.max(12, window.innerWidth - rect.right),
-                  })
-                  setFiltersOpen(true)
-                }}
+                aria-label="Clear search"
+                onClick={() => changeSearch('')}
               >
-                <SlidersHorizontal size={16} aria-hidden="true" />
-                {(hasFilters || sort !== 'random') && (
-                  <span
-                    className="explore-filter-indicator"
-                    aria-label="Explore options active"
-                  />
-                )}
+                <X size={17} />
               </button>
-            </div>
-          )}
+            )}
+            {focused && !search && recent.length > 0 && (
+              <div className="explore-recent" aria-label="Recent searches">
+                <span>Recent searches</span>
+                {recent.map((item) => (
+                  <button
+                    type="button"
+                    key={item}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => changeSearch(item)}
+                  >
+                    <Search size={13} /> {item}
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
+          {renderFilterTrigger('explore-filter-trigger-mobile')}
         </div>
-        <form
-          className="explore-search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault()
-            const value = search.trim()
-            if (!value) return
-            const next = [
-              value,
-              ...recent.filter((item) => item !== value),
-            ].slice(0, 5)
-            setRecent(next)
-            writeRecentSearches(next)
-            setFocused(false)
-          }}
-        >
-          <Search size={20} aria-hidden="true" />
-          <label className="sr-only" htmlFor="explore-search-input">
-            Search public stories, topics, and people
-          </label>
-          <input
-            id="explore-search-input"
-            type="search"
-            maxLength={80}
-            placeholder="Stories, topics, people"
-            value={search}
-            onFocus={() => setFocused(true)}
-            onBlur={() => window.setTimeout(() => setFocused(false), 120)}
-            onChange={(event) => changeSearch(event.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => changeSearch('')}
-            >
-              <X size={17} />
-            </button>
-          )}
-          {focused && !search && recent.length > 0 && (
-            <div className="explore-recent" aria-label="Recent searches">
-              <span>Recent searches</span>
-              {recent.map((item) => (
-                <button
-                  type="button"
-                  key={item}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => changeSearch(item)}
-                >
-                  <Search size={13} /> {item}
-                </button>
-              ))}
-            </div>
-          )}
-        </form>
       </header>
       {filtersOpen && (
         <ExploreFilters
@@ -635,17 +655,16 @@ function PublicStories() {
           </button>
         </div>
       )}
-      {communityEnabled && (
-        <form
-          className="explore-controls"
-          aria-label="Explore topics"
-          onSubmit={(e) => e.preventDefault()}
+      <form
+        className="explore-controls"
+        aria-label="Explore topics"
+        onSubmit={(e) => e.preventDefault()}
+      >
+        <div
+          className="explore-topics"
+          role="group"
+          aria-label="Story topics"
         >
-          <div
-            className="explore-topics"
-            role="group"
-            aria-label="Story topics"
-          >
             <button
               type="button"
               className={!category ? 'is-active' : ''}
@@ -660,7 +679,7 @@ function PublicStories() {
             >
               All stories
             </button>
-            {categories.map((item) => (
+            {['Uncategorized', ...allJournalCategories].map((item) => (
               <button
                 type="button"
                 key={item}
@@ -677,9 +696,8 @@ function PublicStories() {
                 {item}
               </button>
             ))}
-          </div>
-        </form>
-      )}
+        </div>
+      </form>
       {status === 'ready' && !rows.length && (
         <p className="explore-empty">
           {hasFilters && filters.moods.length && !rows.length

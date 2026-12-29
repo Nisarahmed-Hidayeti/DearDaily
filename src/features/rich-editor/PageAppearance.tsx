@@ -12,6 +12,56 @@ import {
 import { photographicCovers, coverThumbnail, type PhotoCoverId } from './covers'
 import { PageCover } from './PageCover'
 
+const coverGroupOrder = [
+  'Love & connection',
+  'Nature & seasons',
+  'Space & cosmos',
+  'Art & museums',
+  'Flowers & botanicals',
+  'City & architecture',
+  'Japanese art & prints',
+  'Daily life & nightfall',
+]
+const coverGroupLabels: Record<string, string> = {
+  'Museum art': 'Art & museums',
+  'Japanese Prints · Rijksmuseum & The Met': 'Japanese art & prints',
+  'Black holes': 'Space & cosmos',
+  'Space & beyond': 'Space & cosmos',
+  'NASA Archive': 'Space & cosmos',
+  'Reflection & wonder': 'Space & cosmos',
+  'Love & closeness': 'Love & connection',
+  'Walking together': 'Love & connection',
+  'Quiet companionship': 'Love & connection',
+  'A tender pause': 'Love & connection',
+  'An embrace in nature': 'Love & connection',
+  'Love in motion': 'Love & connection',
+  'Held close': 'Love & connection',
+  'Love and difference': 'Love & connection',
+  'A world entwined': 'Love & connection',
+}
+const coverGroups = (() => {
+  const grouped = new Map<string, typeof photographicCovers[number][]>()
+  for (const cover of photographicCovers) {
+    const group = cover.id.startsWith('nga-')
+      ? 'Love & connection'
+      : cover.id === 'met-two-men-moon'
+        ? 'Love & connection'
+        : (coverGroupLabels[cover.collection] ?? cover.collection)
+    const covers = grouped.get(group) ?? []
+    covers.push(cover)
+    grouped.set(group, covers)
+  }
+  const collator = new Intl.Collator(undefined, { sensitivity: 'base' })
+  return coverGroupOrder
+    .filter((group) => grouped.has(group))
+    .map((group) => ({
+      group,
+      covers: grouped.get(group)!.sort((a, b) =>
+        collator.compare(a.name, b.name),
+      ),
+    }))
+})()
+
 export function PageAppearance({
   document,
   preset,
@@ -299,14 +349,7 @@ export function PageAppearance({
                     aria-label="Cover collections"
                     tabIndex={0}
                   >
-                    {[
-                      ...new Set(
-                        photographicCovers.map((cover) => cover.collection),
-                      ),
-                    ].map((group) => {
-                      const covers = photographicCovers.filter(
-                        (cover) => cover.collection === group,
-                      )
+                    {coverGroups.map(({ group, covers }) => {
                       return (
                         <section
                           className="cover-collection"
