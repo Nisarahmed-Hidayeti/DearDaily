@@ -38,6 +38,20 @@ import {
 } from './HomeWriting'
 import './home.css'
 
+// One seed per page load gives Home a fresh rotation without randomizing during render.
+const HOME_ROTATION_SEED = Math.floor(Math.random() * 0x1_0000_0000) >>> 0
+
+function shuffleMemories<T>(entries: T[], seed: number) {
+  const shuffled = [...entries]
+  let state = seed || 1
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    const swap = state % (index + 1)
+    ;[shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]]
+  }
+  return shuffled
+}
+
 function useMobileActivityLink() {
   const query = '(max-width: 767px)'
   const matchesMobile = () =>
@@ -256,11 +270,10 @@ export function HomeSanctuary({
     const pool = eligible.length ? eligible : visibleRows
     const previousLead = seenLeadIds.at(-1)
     const noRepeatPool = pool.filter((entry) => entry.id !== previousLead)
-    const shuffled = [...(noRepeatPool.length ? noRepeatPool : pool)]
-    for (let index = shuffled.length - 1; index > 0; index--) {
-      const swap = Math.floor(Math.random() * (index + 1))
-      ;[shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]]
-    }
+    const shuffled = shuffleMemories(
+      noRepeatPool.length ? noRepeatPool : pool,
+      HOME_ROTATION_SEED,
+    )
     const chosen = shuffled.slice(0, 5)
     const nextLead = chosen[0]
     return {
