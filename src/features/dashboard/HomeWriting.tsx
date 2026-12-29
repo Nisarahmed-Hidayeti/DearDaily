@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type CSSProperties,
 } from 'react'
 import {
   ArrowRight,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { newDraft, type Draft } from '../journal/journalApi'
+import { photographicCovers, type PhotoCoverId } from '../rich-editor/covers'
 import { daysBetween } from './homeMemories'
 
 const reflections = [
@@ -40,58 +42,142 @@ const reflections = [
   'What are you looking forward to?',
 ]
 
-const ideas = [
+export const writingIdeas = [
   [
     'Three good things',
     'What are three good things that happened today, however small?',
-    'met-art-436534',
   ],
-  [
-    'A letter to my future self',
-    'A year from now, I hope you remember…',
-    'met-lake-george',
-  ],
+  ['A letter to my future self', 'A year from now, I hope you remember…'],
   [
     'Clear my head',
     'What keeps coming back to mind? Put it here without trying to solve it.',
-    'met-art-11130',
   ],
-  [
-    'A tiny victory',
-    'What did you do today that once felt difficult?',
-    'met-art-436535',
-  ],
+  ['A tiny victory', 'What did you do today that once felt difficult?'],
   [
     'Someone I miss',
     'If you could have an hour with them, what would you talk about?',
-    'met-place-12460',
   ],
-  [
-    'A fresh start',
-    'What would you like to do differently tomorrow morning?',
-    'forest-light',
-  ],
-  [
-    'An unsent letter',
-    'What would you write if you never had to send it?',
-    'soft-blossoms',
-  ],
+  ['A fresh start', 'What would you like to do differently tomorrow morning?'],
+  ['An unsent letter', 'What would you write if you never had to send it?'],
   [
     'My favorite place',
     'Describe a place where you can be yourself. What does it sound like?',
-    'met-art-438817',
   ],
   [
     'A turning point',
     'When did a small decision change where you were headed?',
-    'met-art-436833',
   ],
-]
-const scenes = [
+  ['A kind thing I noticed', 'What small kindness stayed with you today?'],
+  ['A moment of courage', 'When did you show up even though it felt hard?'],
+  ['The long way home', 'What did you notice when you slowed down?'],
+  ['A song for today', 'What song fits today, and what does it bring back?'],
+  [
+    'Something I’m learning',
+    'What are you beginning to understand about yourself?',
+  ],
+  ['A little more wonder', 'What made you pause and look twice?'],
+  ['If this day had a color', 'What color would today be, and why?'],
+  ['A promise to myself', 'What is one gentle promise you want to keep?'],
+  [
+    'The version I’m becoming',
+    'What is changing in you, even if nobody else can see it?',
+  ],
+  [
+    'A day I want to remember',
+    'What detail would help you step back into this day later?',
+  ],
+  ['What I need tonight', 'What would help you feel a little more settled?'],
+  [
+    'A conversation that stayed',
+    'What did someone say that you’re still thinking about?',
+  ],
+  [
+    'My small sanctuary',
+    'Where do you feel most at ease, and what makes it yours?',
+  ],
+  ['A door I could open', 'What is one thing you’re curious enough to try?'],
+  ['Letting the day end', 'What can you set down for now?'],
+  ['A note of gratitude', 'What ordinary thing are you glad was there today?'],
+] as const
+
+const ideaColors = [
+  '#a879ee',
+  '#ef8ab8',
+  '#69b8c9',
+  '#e8a454',
+  '#85b98b',
+  '#718fe2',
+  '#cf83df',
+  '#d77867',
+  '#75b8a5',
+  '#c2a45f',
+  '#8b9be8',
+  '#e18694',
+  '#66a9d9',
+  '#b18bdc',
+  '#91b76d',
+  '#dc9c64',
+  '#729ac0',
+  '#c47f9f',
+  '#82b9c0',
+  '#b396e8',
+  '#d18773',
+  '#84ad79',
+  '#758fd4',
+  '#d2a06d',
+  '#ad86c3',
+] as const
+
+type DisplayIdea = {
+  name: string
+  question: string
+  cover: PhotoCoverId
+  thumbnail: string
+  color: string
+}
+
+export function sampleWritingIdeas(
+  random: () => number = Math.random,
+): DisplayIdea[] {
+  const remaining = writingIdeas.map(([name, question]) => ({ name, question }))
+  const selected: DisplayIdea[] = []
+  const covers = [...photographicCovers]
+  const colors = [...ideaColors]
+  while (selected.length < 3) {
+    const ideaIndex = Math.floor(random() * remaining.length)
+    const [{ name, question }] = remaining.splice(ideaIndex, 1)
+    const coverIndex = Math.floor(random() * covers.length)
+    const [cover] = covers.splice(coverIndex, 1)
+    const colorIndex = Math.floor(random() * colors.length)
+    const [color] = colors.splice(colorIndex, 1)
+    selected.push({
+      name,
+      question,
+      cover: cover.id,
+      thumbnail: cover.thumbnail,
+      color,
+    })
+  }
+  return selected
+}
+
+const scenes: PhotoCoverId[][] = [
   ['met-art-437317', 'misty-reflection'],
   ['met-landers-peak', 'met-art-438817'],
   ['pacific-dusk', 'met-art-437159'],
   ['met-art-436121', 'met-art-436121'],
+]
+export const homeCoverIds: PhotoCoverId[] = [
+  ...scenes.flat(),
+  'met-art-436534',
+  'met-lake-george',
+  'met-art-11130',
+  'met-art-436535',
+  'met-place-12460',
+  'forest-light',
+  'soft-blossoms',
+  'met-art-438817',
+  'met-art-436833',
 ]
 
 const promptPath = (text: string) =>
@@ -109,11 +195,12 @@ export function DailyScene({
   const index = dayIndex(today)
   const question = reflections[(index + step) % reflections.length]
   const picture = scenes[period][index % 2]
+  const pictureCover = photographicCovers.find((cover) => cover.id === picture)
   return (
     <section className="daily-scene" aria-label="Daily reflection prompt">
       <img
         className="daily-landscape"
-        src={'/covers/' + picture + '-thumb.jpg'}
+        src={pictureCover!.thumbnail}
         alt=""
         fetchPriority="high"
         width="800"
@@ -151,8 +238,8 @@ export function DailyScene({
 }
 
 export function WritingIdeas({ today }: { today: string }) {
-  const [offset, setOffset] = useState(0)
-  const start = (dayIndex(today) + offset) % ideas.length
+  void today
+  const [visibleIdeas, setVisibleIdeas] = useState(sampleWritingIdeas)
   return (
     <section className="writing-ideas" aria-labelledby="ideas-title">
       <div className="home-section-heading">
@@ -160,18 +247,22 @@ export function WritingIdeas({ today }: { today: string }) {
         <button
           type="button"
           className="ideas-shuffle"
-          onClick={() => setOffset((n) => n + 3)}
+          onClick={() => setVisibleIdeas(sampleWritingIdeas())}
         >
           <Shuffle size={15} aria-hidden="true" /> Shuffle
         </button>
       </div>
       <div className="ideas-grid" aria-live="polite">
-        {[0, 1, 2].map((i) => {
-          const [name, question, art] = ideas[(start + i) % ideas.length]
+        {visibleIdeas.map(({ name, question, thumbnail, color }) => {
           return (
-            <Link className="idea" key={art} to={promptPath(question)}>
+            <Link
+              className="idea"
+              key={name}
+              to={promptPath(question)}
+              style={{ '--idea-color': color } as CSSProperties}
+            >
               <img
-                src={'/covers/' + art + '-thumb.jpg'}
+                src={thumbnail}
                 alt=""
                 loading="lazy"
                 width="400"
