@@ -1370,6 +1370,17 @@
     letter-spacing: 0;
     text-transform: none;
   }
+  .page .home-dashboard .home-dashboard-top {
+    margin-bottom: 6px;
+  }
+  .writing-days .writing-days-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .writing-days .writing-days-heading .writing-streak {
+    grid-column: 2;
+    justify-self: center;
+  }
   .page .home-dashboard .home-aside {
     grid-template-rows: auto;
     gap: 0;
@@ -1390,8 +1401,11 @@
   .home-aside {
     gap: 5px;
   }
+  .home-lead {
+    gap: 10px;
+  }
   .home-shelf {
-    margin-block: -13px 4px;
+    margin-block: -4px 4px;
   }
   .home-dashboard .home-section-heading {
     margin-bottom: 4px;

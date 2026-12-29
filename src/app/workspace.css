@@ -202,6 +202,9 @@
   .studio-mobile-header.is-explore {
     display: none;
   }
+  .studio-mobile-header.is-activity {
+    display: none;
+  }
   .studio-writing-breadcrumb {
     display: inline-flex;
     align-items: center;

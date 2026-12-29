@@ -677,6 +677,11 @@
     letter-spacing: -0.04em;
   }
 
+  .editor-page .editor-canvas > .rich-writer,
+  .editor-page .editor-canvas > textarea#entry-body {
+    margin-top: 10px;
+  }
+
   .editor-page .writer-breadcrumb {
     display: none;
   }
