@@ -1885,7 +1885,7 @@
   }
   .explore-mobile-brand .logo {
     gap: 6px;
-    font-size: clamp(26px, 8.8vw, 34px);
+    font-size: 34px;
   }
   .explore-mobile-brand .logo img {
     flex-basis: clamp(23px, 7.3vw, 28px);
@@ -1914,6 +1914,7 @@
   }
   .explore-controls {
     gap: 7px;
+    padding-top: 6px;
     margin-bottom: 18px;
     padding-bottom: 10px;
   }

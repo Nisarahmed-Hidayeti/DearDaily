@@ -50,6 +50,11 @@ const loveCoverIds = new Set([
   'met-greek-lovers',
   'met-kiss-meissen',
   'met-venus-adonis',
+  'met-head-young-woman',
+  'met-goya-weeping',
+  'met-disillusioned-medea',
+  'met-radha-pining',
+  'met-lamentation',
 ])
 const coverGroups = (() => {
   const grouped = new Map<string, typeof photographicCovers[number][]>()

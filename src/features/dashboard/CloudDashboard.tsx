@@ -463,8 +463,8 @@ export default function CloudDashboard({
                               rows.map((row) => row.id).join('|') &&
                             publishedSnapshot.ids !== null &&
                             publishedSnapshot.ids.has(r.id)
-                              ? 'Published entry'
-                              : 'Private source entry'}
+                              ? 'Published'
+                              : 'Private'}
                           </span>
                         </div>
                         <Link

@@ -194,7 +194,7 @@ Japanese prints are presented in the “Japanese Prints · Rijksmuseum & The Met
 
 ### Love & connection (The Met Open Access)
 
-The seven new images below were checked in The Met API with `isPublicDomain: true`; The Met publishes public-domain images under its CC0 Open Access program.
+These images were checked in The Met API with `isPublicDomain: true`; The Met publishes public-domain images under its CC0 Open Access program.
 
 - `met-love-stolen-kiss.jpg` — The Stolen Kiss, Jean Honoré Fragonard. [Official collection record](https://www.metmuseum.org/art/collection/search/436325).
 - `met-love-letter.jpg` — The Love Letter, Jean Honoré Fragonard. [Official collection record](https://www.metmuseum.org/art/collection/search/436322).
@@ -203,3 +203,8 @@ The seven new images below were checked in The Met API with `isPublicDomain: tru
 - `met-greek-lovers.jpg` — The Greek Lovers, Henry Peters Gray. [Official collection record](https://www.metmuseum.org/art/collection/search/10966).
 - `met-kiss-meissen.jpg` — The Kiss, Meissen Manufactory. [Official collection record](https://www.metmuseum.org/art/collection/search/203064).
 - `met-venus-adonis.jpg` — Venus and Adonis, Peter Paul Rubens. [Official collection record](https://www.metmuseum.org/art/collection/search/437535).
+- `met-head-young-woman.jpg` — Head of a Young Woman, Jean-Baptiste Greuze. [Official collection record](https://www.metmuseum.org/art/collection/search/436582).
+- `met-goya-weeping.jpg` — Young Woman Weeping, Francisco de Goya. [Official collection record](https://www.metmuseum.org/art/collection/search/334006).
+- `met-disillusioned-medea.jpg` — The Disillusioned Medea, Paulus Bor. [Official collection record](https://www.metmuseum.org/art/collection/search/435713).
+- `met-radha-pining.jpg` — Radha Pining for Krishna, Unknown artist, Garhwal. [Official collection record](https://www.metmuseum.org/art/collection/search/662782).
+- `met-lamentation.jpg` — The Lamentation, Domenichino. [Official collection record](https://www.metmuseum.org/art/collection/search/439553).

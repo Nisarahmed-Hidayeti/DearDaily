@@ -1152,4 +1152,29 @@ export const additionalCovers = [
     src: '/covers/met-venus-adonis.jpg', thumbnail: '/covers/met-venus-adonis-thumb.jpg',
     credit: 'Peter Paul Rubens', source: 'https://www.metmuseum.org/art/collection/search/437535',
   },
+  {
+    id: 'met-head-young-woman', name: 'Head of a Young Woman', collection: 'Love & connection',
+    src: '/covers/met-head-young-woman.jpg', thumbnail: '/covers/met-head-young-woman-thumb.jpg',
+    credit: 'Jean-Baptiste Greuze', source: 'https://www.metmuseum.org/art/collection/search/436582',
+  },
+  {
+    id: 'met-goya-weeping', name: 'Young Woman Weeping', collection: 'Love & connection',
+    src: '/covers/met-goya-weeping.jpg', thumbnail: '/covers/met-goya-weeping-thumb.jpg',
+    credit: 'Francisco de Goya', source: 'https://www.metmuseum.org/art/collection/search/334006',
+  },
+  {
+    id: 'met-disillusioned-medea', name: 'The Disillusioned Medea', collection: 'Love & connection',
+    src: '/covers/met-disillusioned-medea.jpg', thumbnail: '/covers/met-disillusioned-medea-thumb.jpg',
+    credit: 'Paulus Bor', source: 'https://www.metmuseum.org/art/collection/search/435713',
+  },
+  {
+    id: 'met-radha-pining', name: 'Radha Pining for Krishna', collection: 'Love & connection',
+    src: '/covers/met-radha-pining.jpg', thumbnail: '/covers/met-radha-pining-thumb.jpg',
+    credit: 'Unknown artist, Garhwal', source: 'https://www.metmuseum.org/art/collection/search/662782',
+  },
+  {
+    id: 'met-lamentation', name: 'The Lamentation', collection: 'Love & connection',
+    src: '/covers/met-lamentation.jpg', thumbnail: '/covers/met-lamentation-thumb.jpg',
+    credit: 'Domenichino', source: 'https://www.metmuseum.org/art/collection/search/439553',
+  },
 ] as const
