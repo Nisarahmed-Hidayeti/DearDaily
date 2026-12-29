@@ -39,14 +39,24 @@ const coverGroupLabels: Record<string, string> = {
   'Love and difference': 'Love & connection',
   'A world entwined': 'Love & connection',
 }
+const loveCoverIds = new Set([
+  'met-two-men-moon',
+  'met-art-436106',
+  'met-art-436483',
+  'met-love-stolen-kiss',
+  'met-love-letter',
+  'met-curiosity',
+  'met-marriage-cupid-psyche',
+  'met-greek-lovers',
+  'met-kiss-meissen',
+  'met-venus-adonis',
+])
 const coverGroups = (() => {
   const grouped = new Map<string, typeof photographicCovers[number][]>()
   for (const cover of photographicCovers) {
-    const group = cover.id.startsWith('nga-')
+    const group = loveCoverIds.has(cover.id)
       ? 'Love & connection'
-      : cover.id === 'met-two-men-moon'
-        ? 'Love & connection'
-        : (coverGroupLabels[cover.collection] ?? cover.collection)
+      : (coverGroupLabels[cover.collection] ?? cover.collection)
     const covers = grouped.get(group) ?? []
     covers.push(cover)
     grouped.set(group, covers)

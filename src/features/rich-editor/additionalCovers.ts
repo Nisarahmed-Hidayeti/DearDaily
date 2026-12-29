@@ -1117,4 +1117,39 @@ export const additionalCovers = [
     src: '/covers/ornament-lovers.jpg', thumbnail: '/covers/ornament-lovers-thumb.jpg',
     credit: 'Israhel van Meckenem', source: 'https://www.nga.gov/artworks/3382-ornament-panel-two-lovers',
   },
+  {
+    id: 'met-love-stolen-kiss', name: 'The Stolen Kiss', collection: 'Love & connection',
+    src: '/covers/met-love-stolen-kiss.jpg', thumbnail: '/covers/met-love-stolen-kiss-thumb.jpg',
+    credit: 'Jean Honoré Fragonard', source: 'https://www.metmuseum.org/art/collection/search/436325',
+  },
+  {
+    id: 'met-love-letter', name: 'The Love Letter', collection: 'Love & connection',
+    src: '/covers/met-love-letter.jpg', thumbnail: '/covers/met-love-letter-thumb.jpg',
+    credit: 'Jean Honoré Fragonard', source: 'https://www.metmuseum.org/art/collection/search/436322',
+  },
+  {
+    id: 'met-curiosity', name: 'Curiosity', collection: 'Love & connection',
+    src: '/covers/met-curiosity.jpg', thumbnail: '/covers/met-curiosity-thumb.jpg',
+    credit: 'Gerard ter Borch the Younger', source: 'https://www.metmuseum.org/art/collection/search/435714',
+  },
+  {
+    id: 'met-marriage-cupid-psyche', name: 'The Marriage of Cupid and Psyche', collection: 'Love & connection',
+    src: '/covers/met-marriage-cupid-psyche.jpg', thumbnail: '/covers/met-marriage-cupid-psyche-thumb.jpg',
+    credit: 'Andrea Schiavone', source: 'https://www.metmuseum.org/art/collection/search/437638',
+  },
+  {
+    id: 'met-greek-lovers', name: 'The Greek Lovers', collection: 'Love & connection',
+    src: '/covers/met-greek-lovers.jpg', thumbnail: '/covers/met-greek-lovers-thumb.jpg',
+    credit: 'Henry Peters Gray', source: 'https://www.metmuseum.org/art/collection/search/10966',
+  },
+  {
+    id: 'met-kiss-meissen', name: 'The Kiss', collection: 'Love & connection',
+    src: '/covers/met-kiss-meissen.jpg', thumbnail: '/covers/met-kiss-meissen-thumb.jpg',
+    credit: 'Meissen Manufactory', source: 'https://www.metmuseum.org/art/collection/search/203064',
+  },
+  {
+    id: 'met-venus-adonis', name: 'Venus and Adonis', collection: 'Love & connection',
+    src: '/covers/met-venus-adonis.jpg', thumbnail: '/covers/met-venus-adonis-thumb.jpg',
+    credit: 'Peter Paul Rubens', source: 'https://www.metmuseum.org/art/collection/search/437535',
+  },
 ] as const

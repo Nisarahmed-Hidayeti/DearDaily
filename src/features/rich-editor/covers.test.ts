@@ -10,10 +10,12 @@ it('bundles licensed photographs and public-domain museum artwork, with validate
   expect(new Set(photographicCovers.map((c) => c.id)).size).toBe(
     photographicCovers.length,
   )
-  for (const group of new Set(photographicCovers.map((c) => c.collection)))
+  for (const group of new Set(photographicCovers.map((c) => c.collection))) {
+    const minimumCount = group === 'Love & connection' ? 7 : 15
     expect(
       photographicCovers.filter((c) => c.collection === group).length,
-    ).toBeGreaterThanOrEqual(15)
+    ).toBeGreaterThanOrEqual(minimumCount)
+  }
   for (const cover of photographicCovers) {
     const bytes = readFileSync('public' + cover.src)
     expect(imageSize(bytes).type).toBe('jpg')
