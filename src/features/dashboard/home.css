@@ -1158,6 +1158,10 @@
   }
 }
 
+.home-dashboard .home-date-mobile {
+  display: none;
+}
+
 /* Compact Home header: brand and daily actions share one row on phones. */
 @media (max-width: 767px) {
   .studio-mobile-header.is-home {
@@ -1240,7 +1244,7 @@
   .home-lead,
   .home-shelf,
   .home-aside {
-    gap: 8px;
+    gap: 5px;
   }
   .home-dashboard .home-section-heading {
     margin-bottom: 4px;
