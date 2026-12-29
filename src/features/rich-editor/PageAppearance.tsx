@@ -59,7 +59,6 @@ const loveCoverIds = new Set([
 const coverGroups = (() => {
   const grouped = new Map<string, typeof photographicCovers[number][]>()
   for (const cover of photographicCovers) {
-    if ('pickerHidden' in cover && cover.pickerHidden) continue
     const group = loveCoverIds.has(cover.id)
       ? 'Love & connection'
       : (coverGroupLabels[cover.collection] ?? cover.collection)
