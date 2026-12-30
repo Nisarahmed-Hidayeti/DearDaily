@@ -319,23 +319,17 @@ export function HomeSanctuary({
   } writing streak${todayWritten ? ', written today' : ', not written today'}`
 
   useEffect(() => {
-    if (!todayWritten) {
-      setDisplayedStreak(streak)
-      setStreakCelebrating(false)
-      return
+    const reduceMotion =
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    if (!todayWritten || reduceMotion) {
+      const frame = window.requestAnimationFrame(() => {
+        setDisplayedStreak(streak)
+        setStreakCelebrating(false)
+      })
+      return () => window.cancelAnimationFrame(frame)
     }
 
     const from = Math.max(0, streak - 1)
-    const reduceMotion =
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    if (reduceMotion) {
-      setDisplayedStreak(streak)
-      setStreakCelebrating(false)
-      return
-    }
-
-    setDisplayedStreak(from)
-    setStreakCelebrating(true)
     const duration = 560
     const startedAt = performance.now()
     let frame = 0
@@ -345,7 +339,11 @@ export function HomeSanctuary({
       setDisplayedStreak(Math.round(from + (streak - from) * eased))
       if (progress < 1) frame = window.requestAnimationFrame(countUp)
     }
-    frame = window.requestAnimationFrame(countUp)
+    frame = window.requestAnimationFrame(() => {
+      setDisplayedStreak(from)
+      setStreakCelebrating(true)
+      frame = window.requestAnimationFrame(countUp)
+    })
     const settle = window.setTimeout(() => setStreakCelebrating(false), 900)
 
     return () => {
