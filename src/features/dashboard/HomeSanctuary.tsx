@@ -245,6 +245,9 @@ export function HomeSanctuary({
   workspaceKey = 'guest',
 }: HomeSanctuaryProps) {
   const { today, period } = useLocalTime()
+  const todayWritten =
+    activeDates.includes(today) ||
+    recentEntries.some((entry) => entry.entry_date === today)
   const showGuestActivity = useMobileActivityLink()
   const PeriodIcon = [Sunrise, Sun, Sunset, Moon][period]
   const hiddenKey = `deardaily.home-hidden.v1:${workspaceKey}`
@@ -303,10 +306,51 @@ export function HomeSanctuary({
     ...activeDates,
     ...recentEntries.map((entry) => entry.entry_date),
   ])]
+  const [displayedStreak, setDisplayedStreak] = useState(() =>
+    todayWritten ? Math.max(0, streak - 1) : streak,
+  )
+  const [streakCelebrating, setStreakCelebrating] = useState(todayWritten)
   const shownIndex = Math.min(activeIndex, Math.max(0, selected.length - 1))
   const current = selected[shownIndex]
   const selectedMemoryCount = selected.length
   const firstSelectedMemoryId = selected[0]?.id
+  const streakLabel = `${streak} day${
+    streak === 1 ? '' : 's'
+  } writing streak${todayWritten ? ', written today' : ', not written today'}`
+
+  useEffect(() => {
+    const reduceMotion =
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    if (!todayWritten || reduceMotion) {
+      const frame = window.requestAnimationFrame(() => {
+        setDisplayedStreak(streak)
+        setStreakCelebrating(false)
+      })
+      return () => window.cancelAnimationFrame(frame)
+    }
+
+    const from = Math.max(0, streak - 1)
+    const duration = 560
+    const startedAt = performance.now()
+    let frame = 0
+    const countUp = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / duration)
+      const eased = 1 - (1 - progress) ** 3
+      setDisplayedStreak(Math.round(from + (streak - from) * eased))
+      if (progress < 1) frame = window.requestAnimationFrame(countUp)
+    }
+    frame = window.requestAnimationFrame(() => {
+      setDisplayedStreak(from)
+      setStreakCelebrating(true)
+      frame = window.requestAnimationFrame(countUp)
+    })
+    const settle = window.setTimeout(() => setStreakCelebrating(false), 900)
+
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.clearTimeout(settle)
+    }
+  }, [streak, todayWritten])
 
   useEffect(() => {
     if (!selectedMemoryCount) return
@@ -441,15 +485,18 @@ export function HomeSanctuary({
         <div className="home-dashboard-brand-row">
           <Logo />
           <div className="home-dashboard-actions">
-          <span
-            className={`home-streak-home${streak > 0 ? ' is-active' : ''}`}
-            role="img"
-            aria-label={`${streak} day${streak === 1 ? '' : 's'} writing streak`}
-            title={`${streak} day${streak === 1 ? '' : 's'} writing streak`}
-          >
-            <Sparkles size={17} aria-hidden="true" />
-            <span>{streak}</span>
-          </span>
+            <span
+              key={`${streak}-${todayWritten}`}
+              className={`home-streak-home${todayWritten ? ' is-today' : ''}${
+                streakCelebrating ? ' is-celebrating' : ''
+              }`}
+              role="img"
+              aria-label={streakLabel}
+              title={streakLabel}
+            >
+              <Sparkles size={17} aria-hidden="true" />
+              <span className="home-streak-count">{displayedStreak}</span>
+            </span>
           {showGuestActivity ? (
             <Link
               className="home-activity-trigger home-activity-guest"
