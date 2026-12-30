@@ -18,12 +18,22 @@ export function CommentChoices({
   mode,
   disabled,
   onMode,
+  showHelp = true,
 }: {
   mode: CommentMode
   disabled: boolean
   onMode: (mode: CommentMode) => void
+  showHelp?: boolean
 }) {
   const helpId = useId()
+  const helpText =
+    mode === 'named'
+      ? 'Only readers with a visible public profile can post.'
+      : mode === 'paused'
+        ? 'Existing comments stay visible. New replies are paused.'
+        : mode === 'off'
+          ? 'Hides the conversation and stops new comments.'
+          : ''
   return (
     <div className="comment-choices">
       <label className="comment-audience">
@@ -32,7 +42,7 @@ export function CommentChoices({
         <span className="comment-select">
           <select
             aria-label="Who can comment"
-            aria-describedby={helpId}
+            aria-describedby={showHelp && helpText ? helpId : undefined}
             value={mode}
             disabled={disabled}
             onChange={(e) => {
@@ -49,15 +59,11 @@ export function CommentChoices({
           <ChevronDown size={15} aria-hidden="true" />
         </span>
       </label>
-      <p className="comment-help" id={helpId}>
-        {mode === 'both' &&
-          'Signed-in readers can use their profile or post anonymously.'}
-        {mode === 'named' &&
-          'Only readers with a visible public profile can post.'}
-        {mode === 'paused' &&
-          'Existing comments stay visible. New replies are paused.'}
-        {mode === 'off' && 'Hides the conversation and stops new comments.'}
-      </p>
+      {showHelp && helpText && (
+        <p className="comment-help" id={helpId}>
+          {helpText}
+        </p>
+      )}
     </div>
   )
 }

@@ -222,8 +222,31 @@
 
 @media (max-width: 600px) {
   .explore-intro {
-    gap: 18px;
-    padding-bottom: 8px;
+    gap: 16px;
+    padding-bottom: 4px;
+  }
+
+  .journal-library .journal-search-toolbar {
+    margin-top: 6px;
+    padding-bottom: 4px;
+  }
+
+  .journal-library.dashboard .journal-search-toolbar,
+  .journal-library .home-memories .journal-search-toolbar {
+    margin-top: 6px;
+  }
+
+  .journal-library.dashboard .journal-search-toolbar {
+    padding-bottom: 0;
+  }
+
+  .studio-main .dashboard.journal-library > .journal-library-results {
+    padding-top: 0;
+  }
+
+  .journal-library .journal-gallery,
+  .journal-library .home-memories .journal-gallery {
+    margin-top: 0;
   }
 
   .explore-mobile-brand .logo {
@@ -1057,5 +1080,11 @@
   .home-week-compact .home-week-day i,
   .home-activity-trigger {
     transition: none;
+  }
+}
+/* Keep the Journal card list flush against the search on phone screens. */
+@media (max-width: 600px) {
+  .studio-main .dashboard.journal-library > .journal-library-results {
+    padding-top: 0;
   }
 }

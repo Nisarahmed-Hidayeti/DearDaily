@@ -176,7 +176,7 @@ it('opens the existing publish consent flow from a quick action without publishi
   const confirmation = await screen.findByRole('dialog', {
     name: 'Ready to publish?',
   })
-  expect(confirmation).toHaveTextContent('Publish this snapshot with only')
+  expect(confirmation).not.toHaveTextContent('Publish this snapshot with only')
   expect(
     await within(confirmation).findByLabelText('Who can comment'),
   ).toHaveValue('both')
@@ -185,10 +185,10 @@ it('opens the existing publish consent flow from a quick action without publishi
   ).not.toBeInTheDocument()
   expect(publishStory).not.toHaveBeenCalled()
   expect(
-    within(confirmation).getByRole('button', {
+    within(confirmation).queryByRole('button', {
       name: 'Review sharing choices',
     }),
-  ).toBeVisible()
+  ).not.toBeInTheDocument()
   await userEvent.click(
     within(confirmation).getByRole('button', { name: 'Cancel' }),
   )
@@ -196,7 +196,7 @@ it('opens the existing publish consent flow from a quick action without publishi
   expect(saveStoryCommentSettings).not.toHaveBeenCalled()
   expect(publishStory).not.toHaveBeenCalled()
 })
-it('reviews editable public choices once without changing private metadata or historical dates', async () => {
+it('uses private entry tags and category while keeping mood private', async () => {
   await showSharing()
   await waitFor(() =>
     expect(screen.getByLabelText('Entry title')).not.toHaveValue(''),
@@ -206,8 +206,8 @@ it('reviews editable public choices once without changing private metadata or hi
     { name: 'Journal body' },
     { timeout: 4000 },
   )
-  expect(screen.getByLabelText('Public category')).toHaveValue('Travel')
-  expect(screen.getByLabelText('Public tags')).toHaveValue('public, beta')
+  expect(screen.queryByLabelText('Public category')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Public tags')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Publish story' }))
   const dialog = screen.getByRole('dialog', { name: 'Ready to publish?' })
   expect(publishStory).not.toHaveBeenCalled()
@@ -229,7 +229,7 @@ it('reviews editable public choices once without changing private metadata or hi
       {
         public_username: 'quiet_writer',
         public_category: 'Travel',
-        public_tags: ['public', 'beta'],
+        public_tags: ['private-tag'],
         share_mood: false,
         share_voice_notes: false,
       },
@@ -250,7 +250,7 @@ it('reviews editable public choices once without changing private metadata or hi
   expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(editor)
 }, 15000)
 
-it('keeps private category and tags out of the public copy by default', async () => {
+it('shares the normal entry tags and category without sharing mood', async () => {
   vi.mocked(loadEntry).mockResolvedValue({
     ...fixture,
     writing_document: documentFromText(fixture.body),
@@ -259,8 +259,8 @@ it('keeps private category and tags out of the public copy by default', async ()
   await waitFor(() =>
     expect(screen.getByLabelText('Entry title')).not.toHaveValue(''),
   )
-  expect(screen.getByLabelText('Public category')).toHaveValue('Uncategorized')
-  expect(screen.getByLabelText('Public tags')).toHaveValue('')
+  expect(screen.queryByLabelText('Public category')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Public tags')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Publish story' }))
   const dialog = screen.getByRole('dialog', { name: 'Ready to publish?' })
   expect(publishStory).not.toHaveBeenCalled()
@@ -283,7 +283,7 @@ it('keeps private category and tags out of the public copy by default', async ()
       {
         public_username: null,
         public_category: 'Uncategorized',
-        public_tags: [],
+        public_tags: ['private-tag'],
         share_mood: false,
         share_voice_notes: false,
       },
@@ -360,10 +360,8 @@ it('retains legacy explicit public choices privately without copying private tag
     expect(screen.getByLabelText('Entry title')).not.toHaveValue(''),
   )
   await waitFor(() => expect(saveEntry).toHaveBeenCalled(), { timeout: 4000 })
-  await waitFor(() =>
-    expect(screen.getByLabelText('Public category')).toHaveValue('Travel'),
-  )
-  expect(screen.getByLabelText('Public tags')).toHaveValue('previous-public')
+  expect(screen.queryByLabelText('Public category')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Public tags')).not.toBeInTheDocument()
   await userEvent.click(
     screen.getByRole('button', { name: 'Update public story' }),
   )
@@ -464,33 +462,34 @@ async function finishPublishing(update = false) {
   await userEvent.click(confirm)
   await waitFor(() => expect(publishStory).toHaveBeenCalledOnce())
 }
-it('keeps a new story closed when the writer chooses Off, including through review', async () => {
+it('keeps a new story closed when Off is selected in the publish confirmation', async () => {
   await openSharing()
+  expect(screen.queryByLabelText('Who can comment')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Publish story' }))
   const picker = await screen.findByLabelText('Who can comment')
   expect(picker).toHaveValue('both')
   await userEvent.selectOptions(picker, 'off')
-  await userEvent.click(screen.getByRole('button', { name: 'Publish story' }))
   expect(await screen.findByLabelText('Who can comment')).toHaveValue('off')
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Review sharing choices' }),
-  )
-  expect(await screen.findByLabelText('Who can comment')).toHaveValue('off')
-  await finishPublishing()
+  const confirm = screen.getByRole('button', { name: 'Publish now' })
+  await waitFor(() => expect(confirm).toBeEnabled())
+  await userEvent.click(confirm)
+  await waitFor(() => expect(publishStory).toHaveBeenCalledOnce())
   expect(saveStoryCommentSettings).not.toHaveBeenCalled()
 })
-it('requires confirmation to reopen a closed story and saves without republishing the draft', async () => {
+it('requires confirmation to reopen a closed story before publishing the update', async () => {
   await openSharing(true)
+  expect(screen.queryByLabelText('Who can comment')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Update public story' }))
   const picker = await screen.findByLabelText('Who can comment')
   expect(picker).toHaveValue('off')
   await userEvent.selectOptions(picker, 'named')
-  const save = screen.getByRole('button', {
-    name: 'Save comment settings only',
-  })
-  expect(save).toBeDisabled()
-  await userEvent.click(
-    screen.getByLabelText(/previous comments may become visible/),
+  const consent = screen.getByLabelText(
+    /previous comments may become visible/,
   )
-  await userEvent.click(save)
+  await userEvent.click(consent)
+  const confirm = screen.getByRole('button', { name: 'Publish now' })
+  await waitFor(() => expect(confirm).toBeEnabled())
+  await userEvent.click(confirm)
   await waitFor(() =>
     expect(saveStoryCommentSettings).toHaveBeenCalledWith(
       auth.client,
@@ -500,7 +499,7 @@ it('requires confirmation to reopen a closed story and saves without republishin
       true,
     ),
   )
-  expect(publishStory).not.toHaveBeenCalled()
+  expect(publishStory).toHaveBeenCalledOnce()
 })
 it.each(['off', 'paused', 'named', 'both'] as const)(
   'keeps an existing %s preference on update',
@@ -511,11 +510,16 @@ it.each(['off', 'paused', 'named', 'both'] as const)(
       notifications_enabled: true,
     })
     await openSharing(true)
+    expect(screen.queryByLabelText('Who can comment')).toBeNull()
+    const update = screen.getByRole('button', { name: 'Update public story' })
+    await waitFor(() => expect(update).toBeEnabled())
+    await userEvent.click(update)
     expect(await screen.findByLabelText('Who can comment')).toHaveValue(mode)
     expect(
       screen.queryByLabelText(/Send me in-app notifications/),
     ).not.toBeInTheDocument()
-    await finishPublishing(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Publish now' }))
+    await waitFor(() => expect(publishStory).toHaveBeenCalledOnce())
     expect(saveStoryCommentSettings).not.toHaveBeenCalled()
   },
 )
@@ -528,7 +532,6 @@ it('never opens a discussion when the publication itself fails', async () => {
 it('keeps comments closed when rollout is unavailable', async () => {
   vi.mocked(commentsRolloutEnabled).mockResolvedValue(false)
   await openSharing()
-  await screen.findByText(/will publish with comments off/)
   expect(screen.queryByLabelText('Who can comment')).toBeNull()
   await finishPublishing()
   expect(saveStoryCommentSettings).not.toHaveBeenCalled()
@@ -536,7 +539,6 @@ it('keeps comments closed when rollout is unavailable', async () => {
 it('never falls back to both when existing settings cannot be loaded', async () => {
   vi.mocked(loadOwnerCommentSettings).mockResolvedValue({ is_owner: false })
   await openSharing(true)
-  await screen.findByText(/current settings will stay unchanged/)
   expect(screen.queryByLabelText('Who can comment')).toBeNull()
   await finishPublishing(true)
   expect(saveStoryCommentSettings).not.toHaveBeenCalled()
@@ -555,31 +557,20 @@ it('shows a warning if publishing succeeds but the choice cannot be verified', a
   expect(saveStoryCommentSettings).toHaveBeenCalledOnce()
 })
 
-it('can close an active discussion without publishing private edits', async () => {
+it('keeps comment controls out of the sharing details panel', async () => {
   vi.mocked(loadOwnerCommentSettings).mockResolvedValue({
     is_owner: true,
     mode: 'both',
     notifications_enabled: false,
   })
   await openSharing(true)
-  await userEvent.selectOptions(
-    await screen.findByLabelText('Who can comment'),
-    'off',
-  )
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Save comment settings only' }),
-  )
-  expect(await screen.findByText('Comment settings saved.')).toBeVisible()
-  expect(saveStoryCommentSettings).toHaveBeenCalledWith(
-    auth.client,
-    fixture.id,
-    'off',
-    true,
-    false,
-  )
-  expect(screen.getByLabelText('Who can comment')).toHaveValue('off')
-  expect(publishStory).not.toHaveBeenCalled()
+  expect(screen.queryByLabelText('Who can comment')).toBeNull()
+  expect(
+    screen.queryByRole('button', { name: 'Save comment settings only' }),
+  ).toBeNull()
+  expect(saveStoryCommentSettings).not.toHaveBeenCalled()
 })
+
 it('reconciles a lost response against the new story without resending the preference', async () => {
   vi.mocked(saveStoryCommentSettings).mockRejectedValueOnce(
     new Error('lost response'),

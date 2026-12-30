@@ -10,7 +10,7 @@ import RouteFocus from '../../app/RouteFocus'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DemoEditor from './DemoEditor'
 import { listDeviceDrafts, saveDeviceDraft } from './localDrafts'
-import { availableMoods, journalCategories } from './entryMetadata'
+import { moodOptions, journalCategories } from './entryMetadata'
 import { newDraft } from './journalApi'
 import { photographicCovers } from '../rich-editor/covers'
 
@@ -32,9 +32,10 @@ describe('device-only writing experience', () => {
     })
     expect(
       moodGroup.querySelectorAll('.moods button'),
-    ).toHaveLength(availableMoods.length)
-    await user.click(screen.getByRole('button', { name: 'All moods' }))
-    expect(moodGroup.querySelectorAll('.moods button')).toHaveLength(16)
+    ).toHaveLength(moodOptions.length)
+    expect(
+      screen.queryByRole('button', { name: 'All moods' }),
+    ).not.toBeInTheDocument()
     expect(
       Array.from(
         (screen.getByLabelText('Journal category') as HTMLSelectElement)

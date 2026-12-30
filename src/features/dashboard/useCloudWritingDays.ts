@@ -1,39 +1,27 @@
-import { useEffect, useMemo, useState } from 'react'
-import { journalStats } from '../journal/journalStats'
-import {
-  localDay,
-  readJournalOverview,
-  readJournalStreak,
-} from '../journal/journalApi'
-import type { WritingCalendarState } from './WritingDays'
-import { parseLocalDate } from '../../lib/dates'
-
-type Overview = Awaited<ReturnType<typeof readJournalOverview>>
-
-function dateWindow(today: string, weekOffset: number) {
-  const activityEnd = parseLocalDate(today)
-  activityEnd.setDate(activityEnd.getDate() + Math.ceil(weekOffset / 12) * 84)
-  const activity = journalStats([], activityEnd).activity
-  return { start: activity[0].date, end: activity.at(-1)!.date }
-}
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { weekStart } from './writingWeek'
+import { readSavedDates } from '../journal/readSavedDates'
+import { calculateWritingStreak, shiftDay } from '../journal/writingStreak'
+import { useLocalDay } from './useLocalDay'
 
 export function useCloudWritingDays(
-  client: Parameters<typeof readJournalOverview>[0] | null,
+  client: SupabaseClient | null,
   userId: string | null,
   weekOffset: number,
   enabled: boolean,
   refreshToken?: unknown,
 ) {
-  const today = localDay()
-  const range = useMemo(
-    () => dateWindow(today, weekOffset),
-    [today, weekOffset],
-  )
+  const today = useLocalDay()
+  // Include both neighbours when a protected date falls on a week boundary.
+  const monday = weekStart(today)
+  const start = shiftDay(monday, -71)
+  const olderWeek = weekOffset < -10 ? shiftDay(monday, weekOffset * 7) : null
   const [snapshot, setSnapshot] = useState<{
     userId: string
-    end: string
     today: string
-    overview: Overview
+    olderWeek: string | null
+    activeDates: string[]
     streak: number
   } | null>(null)
   const [error, setError] = useState(false)
@@ -42,50 +30,62 @@ export function useCloudWritingDays(
     client &&
     userId &&
     snapshot?.userId === userId &&
-    snapshot.end === range.end &&
     snapshot.today === today
       ? snapshot
       : null
 
   useEffect(() => {
     if (!enabled || !client || !userId) return
-    let active = true
-    let request = 0
+    let controller: AbortController | undefined
     const load = async () => {
-      const sequence = ++request
+      controller?.abort()
+      controller = new AbortController()
+      const { signal } = controller
       try {
-        const [overview, streak] = await Promise.all([
-          readJournalOverview(client, range.start, range.end),
-          readJournalStreak(client, today),
+        const [recent, older] = await Promise.all([
+          readSavedDates(client, userId, start, today, signal, true),
+          olderWeek
+            ? readSavedDates(
+                client,
+                userId,
+                shiftDay(olderWeek, -1),
+                shiftDay(olderWeek, 7),
+                signal,
+              )
+            : [],
         ])
-        if (!active || sequence !== request) return
-        setSnapshot({ userId, end: range.end, today, overview, streak })
+        if (signal.aborted) return
+        setSnapshot({
+          userId,
+          today,
+          olderWeek,
+          activeDates: [...recent, ...older],
+          streak: calculateWritingStreak(recent, today),
+        })
         setError(false)
       } catch {
-        if (active && sequence === request) setError(true)
+        if (!signal.aborted) setError(true)
       }
     }
     void load()
     window.addEventListener('focus', load)
     window.addEventListener('online', load)
     return () => {
-      active = false
+      controller?.abort()
       window.removeEventListener('focus', load)
       window.removeEventListener('online', load)
     }
-  }, [client, enabled, range.end, range.start, refreshToken, today, userId])
+  }, [client, enabled, olderWeek, start, refreshToken, today, userId])
 
+  const calendarState = error
+    ? 'error'
+    : current?.olderWeek === olderWeek
+      ? 'ready'
+      : 'loading'
   return {
-    activeDates: current
-      ? Object.keys(current.overview.activity).filter(
-          (key) => current.overview.activity[key] > 0,
-        )
-      : [],
+    today,
+    activeDates: current?.activeDates ?? [],
     streak: current?.streak ?? 0,
-    calendarState: current ? 'ready' : error ? 'error' : 'loading',
-  } satisfies {
-    activeDates: string[]
-    streak: number
-    calendarState: WritingCalendarState
-  }
+    calendarState,
+  } as const
 }

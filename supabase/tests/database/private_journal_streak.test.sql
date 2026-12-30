@@ -28,7 +28,7 @@ select is(public.private_journal_streak('2026-12-29'::date),100,'a saved entry y
 update public.journal_entries
 set status = 'draft'
 where user_id = auth.uid() and entry_date = '2026-12-27'::date;
-select is(public.private_journal_streak('2026-12-28'::date),1,'a missed date ends the streak');
+select is(public.private_journal_streak('2026-12-28'::date),99,'one missed day holds the streak without adding a writing day');
 
 select set_config('request.jwt.claims','{"sub":"99000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select is(public.private_journal_streak('2026-12-28'::date),0,'streak data is scoped to the signed-in owner');

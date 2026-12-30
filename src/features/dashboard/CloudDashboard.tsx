@@ -21,7 +21,7 @@ import {
 } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import { LoadingState } from '../../components/Shared'
+import { WorkspaceLoading } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import {
   entryTitle,
@@ -330,7 +330,9 @@ export default function CloudDashboard({
     <div className={`page dashboard ${library ? 'journal-library' : ''}`}>
       {library && filters}
       {library && status === 'loading' && (
-        <LoadingState>Loading your private entries…</LoadingState>
+        <WorkspaceLoading view="journal" embedded>
+          Loading your private pages…
+        </WorkspaceLoading>
       )}
       {library && status === 'error' && (
         <div role="alert">
@@ -352,23 +354,29 @@ export default function CloudDashboard({
       {
         <>
           {!library && (
-            <HomeSanctuary
-              memories={homeMemories}
-              recentEntries={homeRows}
-              publishedStories={publishedStories}
-              workspaceKey={userId ?? 'guest'}
-              onUseArtwork={useSuggestedArtwork}
-              activeDates={activeDates}
-              streak={streak}
-              onWeekChange={setWeekOffset}
-              calendarState={calendarState}
-              onSaveThought={async (id, draft) => {
-                if (!client || !userId) throw new Error('Sign in required')
-                await saveEntry(client, userId, id, draft, null)
-                setRefresh((n) => n + 1)
-              }}
-              activity={<CommentsNotifications />}
-            />
+            homeData?.userId === userId ? (
+              <HomeSanctuary
+                memories={homeMemories}
+                recentEntries={homeRows}
+                publishedStories={publishedStories}
+                workspaceKey={userId ?? 'guest'}
+                onUseArtwork={useSuggestedArtwork}
+                activeDates={activeDates}
+                streak={streak}
+                onWeekChange={setWeekOffset}
+                calendarState={calendarState}
+                onSaveThought={async (id, draft) => {
+                  if (!client || !userId) throw new Error('Sign in required')
+                  await saveEntry(client, userId, id, draft, null)
+                  setRefresh((n) => n + 1)
+                }}
+                activity={<CommentsNotifications />}
+              />
+            ) : (
+              <WorkspaceLoading view="home" embedded>
+                Gathering your saved pages…
+              </WorkspaceLoading>
+            )
           )}
           {library && (
             <section className="recent journal-library-results">

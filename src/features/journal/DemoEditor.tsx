@@ -272,6 +272,16 @@ function DeviceEditor({ id, routeId }: { id: string; routeId?: string }) {
   const details = (
     <>
       <section className="panel">
+        <label htmlFor="category">Journal category</label>
+        <select
+          id="category"
+          value={draft.category}
+          onChange={(e) => changeDraft({ category: e.target.value })}
+        >
+          {journalCategories.map((category) => (
+            <option key={category}>{category}</option>
+          ))}
+        </select>
         <label htmlFor="tags">Tags</label>
         <form
           className="tag-form"
@@ -306,16 +316,6 @@ function DeviceEditor({ id, routeId }: { id: string; routeId?: string }) {
             </span>
           ))}
         </div>
-        <label htmlFor="category">Journal category</label>
-        <select
-          id="category"
-          value={draft.category}
-          onChange={(e) => changeDraft({ category: e.target.value })}
-        >
-          {journalCategories.map((category) => (
-            <option key={category}>{category}</option>
-          ))}
-        </select>
         <MoodPicker
           value={mood}
           onChange={(value) => changeDraft({ mood: value })}

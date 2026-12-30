@@ -5,7 +5,6 @@ import { createUuid } from '../../lib/uuid'
 import { uploadVoice } from '../audio/audioApi'
 import { MoodPicker } from './MoodPicker'
 import { journalCategories } from './entryMetadata'
-import { publicCategories } from './publicationPlan'
 import { uploadEntryPhoto } from './entryPhotoUpload'
 import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
@@ -24,7 +23,7 @@ import {
 import { mediaEnabled, documentAssetIds } from '../media/mediaApi'
 import { useAppearance } from '../appearance/AppearanceProvider'
 import { PageAppearance } from '../rich-editor/PageAppearance'
-import { LoadingState } from '../../components/Shared'
+import { LoadingState, WorkspaceLoading } from '../../components/Shared'
 import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { communityEnabled, myProfile } from '../community/communityApi'
@@ -109,9 +108,6 @@ function EntryForm({
   const { appearance } = useAppearance()
   const font = appearance.font
   const [detailsOpen, setDetailsOpen] = useState(false)
-  const [detailsInitialPage, setDetailsInitialPage] = useState<
-    'details' | 'share'
-  >('details')
   const width = appearance.width
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
@@ -145,6 +141,7 @@ function EntryForm({
           <CommentChoices
             {...comments.current.selected}
             disabled={busy}
+            showHelp={false}
             onMode={(mode) => comments.choose({ mode })}
           />
           {comments.reopening && (
@@ -187,18 +184,25 @@ function EntryForm({
     ? `deardaily.publish-defaults.${session.user.id}`
     : null
   const [defaults, setDefaults] = useState<
-    Partial<Record<'byline' | 'music', boolean>>
+    Partial<Record<'byline' | 'music' | 'shareMood', boolean>>
   >(() => {
     try {
       const saved = preferenceKey
         ? JSON.parse(localStorage.getItem(preferenceKey) ?? '{}')
         : {}
-      return { byline: saved?.byline === true, music: saved?.music === true }
+      return {
+        byline: saved?.byline === true,
+        music: saved?.music === true,
+        shareMood: saved?.shareMood === true,
+      }
     } catch {
       return {}
     }
   })
-  function rememberDefault(name: 'byline' | 'music', checked: boolean) {
+  function rememberDefault(
+    name: 'byline' | 'music' | 'shareMood',
+    checked: boolean,
+  ) {
     const next = { ...defaults, [name]: checked }
     setDefaults(next)
     try {
@@ -276,15 +280,16 @@ function EntryForm({
     (state.publicMetadata
       ? {
           category: state.publicMetadata.public_category ?? 'Uncategorized',
-          tags: state.publicMetadata.public_tags?.join(', ') ?? '',
+          tags: draft.tags.join(', '),
           byline: !!state.publicMetadata.public_username,
           voiceNotes: false,
           shareMood: !!state.publicMetadata.public_mood,
         }
       : communityEnabled
         ? {
-            ...proposedPublicationPlan(),
+            ...proposedPublicationPlan(draft),
             byline: defaults.byline ?? false,
+            shareMood: defaults.shareMood ?? false,
           }
         : defaultPublicationPlan)
   const { byline } = plan
@@ -327,7 +332,7 @@ function EntryForm({
   }
   let invalidPublicTags = false
   try {
-    publicationTags(plan.tags)
+    publicationTags(draft.tags.join(', '))
   } catch {
     invalidPublicTags = true
   }
@@ -372,6 +377,12 @@ function EntryForm({
         : {}),
       voice_notes: [...(current.voice_notes ?? []), note],
     }))
+  if (existingId && !ready && !error)
+    return (
+      <WorkspaceLoading view="write">
+        Opening your saved page…
+      </WorkspaceLoading>
+    )
   return (
     <div
       className={`page editor-page ${richEditorEnabled ? 'editor-lab notion-editor' : ''} ${detailsOpen ? 'details-open' : ''}`}
@@ -615,7 +626,7 @@ function EntryForm({
         <EntryDetails
           open={detailsOpen}
           splitDesktop
-          initialPage={detailsInitialPage}
+          initialPage="details"
           onClose={() => {
             if (!busy) setDetailsOpen(false)
           }}
@@ -626,34 +637,6 @@ function EntryForm({
                   aria-label="Public story settings"
                   className="public-story-settings"
                 >
-                  <p className="muted">
-                    Choose public details separately. Your private category,
-                    tags and journal date stay private.
-                  </p>
-                  <label htmlFor="public-category">Public category</label>
-                  <select
-                    id="public-category"
-                    value={plan.category}
-                    disabled={!ready || busy}
-                    onChange={(event) =>
-                      patchPlan({ category: event.target.value })
-                    }
-                  >
-                    {publicCategories.map((category) => (
-                      <option key={category}>{category}</option>
-                    ))}
-                  </select>
-                  <label htmlFor="public-tags">Public tags</label>
-                  <input
-                    id="public-tags"
-                    value={plan.tags}
-                    maxLength={154}
-                    disabled={!ready || busy}
-                    onChange={(event) =>
-                      patchPlan({ tags: event.target.value })
-                    }
-                    placeholder="Optional, up to five"
-                  />
                   {profile?.visible && (
                     <label className="publication-check">
                       <input
@@ -690,6 +673,22 @@ function EntryForm({
                         <span>Include this music</span>
                       </label>
                     )}
+                  {communityEnabled && (
+                    <label className="publication-check">
+                      <input
+                        type="checkbox"
+                        checked={shareMood}
+                        disabled={!ready || busy}
+                        onChange={(event) => {
+                          const checked = event.target.checked
+                          patchPlan({ shareMood: checked })
+                          rememberDefault('shareMood', checked)
+                        }}
+                      />
+                      <Smile size={16} aria-hidden="true" />
+                      <span>Share this mood publicly</span>
+                    </label>
+                  )}
                   {voiceNotesEnabled &&
                     (draft.voice_notes?.length ?? 0) > 0 && (
                       <label className="publication-check">
@@ -716,21 +715,6 @@ function EntryForm({
                         <span>Include a copy of voice notes in public</span>
                       </label>
                     )}
-                  {communityEnabled && (
-                    <label className="publication-check">
-                      <input
-                        type="checkbox"
-                        checked={shareMood}
-                        disabled={!ready || busy}
-                        onChange={(event) =>
-                          patchPlan({ shareMood: event.target.checked })
-                        }
-                      />
-                      <Smile size={16} aria-hidden="true" />
-                      <span>Share this mood publicly</span>
-                    </label>
-                  )}
-                  {detailsOpen && commentOptions}
                   {voiceNotesEnabled &&
                     (published || !!draft.voice_notes?.length) && (
                       <p className="tiny muted">
@@ -833,7 +817,8 @@ function EntryForm({
                 )}
                 {row && (
                   <button
-                    className="text-link story-option delete-option"
+                    type="button"
+                    className="button publication-action delete-action"
                     disabled={busy}
                     onClick={() => {
                       setDetailsOpen(false)
@@ -848,6 +833,17 @@ function EntryForm({
           }
         >
           <section className="panel">
+            <label htmlFor="category">Journal category</label>
+            <select
+              id="category"
+              disabled={!ready}
+              value={draft.category}
+              onChange={(e) => patch({ category: e.target.value })}
+            >
+              {journalCategories.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
             <label htmlFor="tags">Tags</label>
             <form
               className="tag-form"
@@ -890,17 +886,6 @@ function EntryForm({
                 </span>
               ))}
             </div>
-            <label htmlFor="category">Journal category</label>
-            <select
-              id="category"
-              disabled={!ready}
-              value={draft.category}
-              onChange={(e) => patch({ category: e.target.value })}
-            >
-              {journalCategories.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
             <MoodPicker
               value={draft.mood}
               onChange={(mood) => patch({ mood })}
@@ -923,34 +908,15 @@ function EntryForm({
             if (!busy) dismissQuickAction()
           }}
         >
-          <p>
-            {confirmation === 'publish'
-              ? 'Publish this snapshot with only your chosen details and media. Your journal date and account data stay private.'
-              : confirmation === 'unpublish'
+          {confirmation !== 'publish' && (
+            <p>
+              {confirmation === 'unpublish'
                 ? 'Remove the public copy from DearDaily. Your private entry stays saved. This cannot remove copies already saved by other people.'
                 : 'Permanently delete your entry and its public copy, if any. Export a copy first if you need it.'}
-          </p>
+            </p>
+          )}
           {confirmation === 'publish' && (
             <div>
-              <div className="review-publication">
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="text-link"
-                  onClick={() => {
-                    setConfirmation(null)
-                    setDetailsInitialPage('share')
-                    setDetailsOpen(true)
-                  }}
-                >
-                  Review sharing choices
-                </button>
-                {shareMood && (
-                  <p>
-                    Public mood: <strong>{draft.mood}</strong>
-                  </p>
-                )}
-              </div>
               {commentOptions}
               {voiceNotesEnabled &&
                 shareVoiceNotes &&
@@ -1032,7 +998,7 @@ function EntryForm({
                         public_username:
                           byline && profile?.visible ? profile.username : null,
                         public_category: plan.category,
-                        public_tags: publicationTags(plan.tags),
+                        public_tags: publicationTags(draft.tags.join(', ')),
                         share_voice_notes: shareVoiceNotes,
                         share_mood: shareMood,
                       }

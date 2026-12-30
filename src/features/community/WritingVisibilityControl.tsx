@@ -17,8 +17,7 @@ export default function WritingVisibilityControl({
   onDefaultsChange?: (values: { streak: boolean; calendar: boolean }) => void
 }) {
   const { client } = useAuth()
-  const timeZone =
-    Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
   const useDefaults =
     defaultOn &&
     !initial.public_activity_live &&
@@ -116,8 +115,7 @@ export default function WritingVisibilityControl({
           disabled={(!saved && !defaultOn) || busy}
           onChange={(e) => {
             const next = { streak: e.target.checked, calendar }
-            if (defaultOn && !saved && !live)
-              void savePrivateDefaults(next)
+            if (defaultOn && !saved && !live) void savePrivateDefaults(next)
             else if (useDefaults && !live && !e.target.checked)
               void savePrivateDefaults(next)
             else if (e.target.checked || (!live && calendar)) setPending(next)
@@ -136,8 +134,7 @@ export default function WritingVisibilityControl({
           disabled={(!saved && !defaultOn) || busy}
           onChange={(e) => {
             const next = { streak, calendar: e.target.checked }
-            if (defaultOn && !saved && !live)
-              void savePrivateDefaults(next)
+            if (defaultOn && !saved && !live) void savePrivateDefaults(next)
             else if (useDefaults && !live && !e.target.checked)
               void savePrivateDefaults(next)
             else if (e.target.checked || (!live && streak)) setPending(next)
@@ -164,14 +161,14 @@ export default function WritingVisibilityControl({
         >
           <p>
             {pending.streak && pending.calendar
-              ? 'Your public profile will show your current consecutive-day writing streak and the dates you saved writing from 11 weeks before this Monday through today, grouped into Monday-to-Sunday weeks.'
+              ? 'Your public profile will show your current writing streak and the dates you saved writing from 11 weeks before this Monday through today, grouped into Monday-to-Sunday weeks.'
               : pending.calendar
                 ? 'Your public profile will show the dates you saved writing from 11 weeks before this Monday through today, grouped into Monday-to-Sunday weeks.'
-                : 'Your public profile will show your current streak of consecutive dates with a saved entry.'}{' '}
-            Dates follow your time zone ({timeZone}); a backdated saved entry
-            in that range is included. This updates as you write. Journal
-            entries, titles, moods and text stay private. You can turn off
-            either sharing choice at any time.
+                : 'Your public profile will show your current writing streak. Only saved days count, and two missed days in a row reset it.'}{' '}
+            Dates follow your time zone ({timeZone}); a backdated saved entry in
+            that range is included. This updates as you write. Journal entries,
+            titles, moods and text stay private. You can turn off either sharing
+            choice at any time.
           </p>
           {error && <p role="alert">{error}</p>}
           <div className="row">

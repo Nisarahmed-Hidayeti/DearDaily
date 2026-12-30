@@ -17,7 +17,7 @@ import {
 } from './editorCommands'
 import { parseMarkdown, serializeMarkdown } from './markdownBridge'
 import { writingExtensions } from './extensions'
-import { LoadingState } from '../../components/Shared'
+import { LoadingState, WorkspaceLoading } from '../../components/Shared'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
@@ -486,7 +486,12 @@ function ValidatedRichWriter({
       document.removeEventListener('pointerdown', outside)
     }
   }, [])
-  if (!editor) return <LoadingState>Preparing your writing space…</LoadingState>
+  if (!editor)
+    return (
+      <WorkspaceLoading view="write">
+        Preparing your writing space…
+      </WorkspaceLoading>
+    )
   async function addPhoto(file: File) {
     if (!editor || editor.isDestroyed || !onUpload || uploading) return
     let range = pendingPhoto.current ?? {
