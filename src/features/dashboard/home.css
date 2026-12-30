@@ -1230,6 +1230,110 @@
   }
 }
 
+/* Keep the Home status icons visible without enclosing tiles. */
+.home-dashboard .home-activity-trigger {
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--accent) 18%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 8%, transparent) 44%,
+    transparent 76%
+  );
+}
+
+.home-dashboard .home-activity-trigger:hover,
+.home-dashboard .home-activity-trigger[aria-expanded='true'] {
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--accent) 24%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 10%, transparent) 44%,
+    transparent 76%
+  );
+  color: var(--accent);
+}
+
+.home-dashboard .home-streak-home {
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  background: transparent;
+}
+
+.home-dashboard .home-streak-home > svg {
+  color: var(--muted);
+}
+
+.home-dashboard .home-streak-home.is-today {
+  color: var(--emphasis);
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--accent) 20%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 8%, transparent) 48%,
+    transparent 76%
+  );
+}
+
+.home-dashboard .home-streak-home.is-today > svg {
+  color: var(--accent);
+}
+
+.home-dashboard .home-streak-home.is-celebrating {
+  animation: home-streak-pop 850ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+.home-dashboard .home-streak-home.is-celebrating .home-streak-count {
+  display: inline-block;
+  animation: home-streak-count 560ms ease-out both;
+}
+
+@keyframes home-streak-pop {
+  0% { transform: translateY(0) rotate(0) scale(1); filter: none; }
+  34% {
+    transform: translateY(-4px) rotate(7deg) scale(1.05);
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 42%, transparent));
+  }
+  64% {
+    transform: translateY(1px) rotate(-3deg) scale(0.99);
+    filter: drop-shadow(0 0 2px color-mix(in srgb, var(--accent) 24%, transparent));
+  }
+  100% { transform: translateY(0) rotate(0) scale(1); filter: none; }
+}
+
+@keyframes home-streak-count {
+  0% { opacity: 0.55; transform: translateY(5px) scale(0.84); }
+  64% { opacity: 1; transform: translateY(-2px) scale(1.12); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-dashboard .home-streak-home.is-celebrating,
+  .home-dashboard .home-streak-home.is-celebrating .home-streak-count {
+    animation: none;
+  }
+}
+
+.home-dashboard .writing-days .writing-streak {
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--home-paper) 84%, var(--accent));
+}
+
+.home-dashboard .writing-days .writing-streak.is-active {
+  border: 0;
+  background: color-mix(in srgb, var(--home-paper) 76%, var(--accent));
+}
+
+.home-dashboard .writing-days .writing-streak > svg {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .home-dashboard-brand-row {
   display: contents;
 }

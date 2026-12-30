@@ -3,6 +3,7 @@ import { validateMusic } from '../music/music'
 import { entryIcon } from '../rich-editor/emojis'
 import { PublicAuthor } from './PublicAuthor'
 import { PageCover } from '../rich-editor/PageCover'
+import { suggestedCover } from '../dashboard/homeMemories'
 import { Link } from 'react-router-dom'
 import type { CommunityStory } from './communityApi'
 export function StoryCard({
@@ -28,6 +29,7 @@ export function StoryCard({
   const hasCover = Boolean(
     s.writing_document?.page || (s.cover_preset && s.cover_preset !== 'none'),
   )
+  const discoveryCover = editorial && !hasCover ? suggestedCover(s) : null
   const body = typeof s.body === 'string' ? s.body : ''
   const excerpt = body.replace(/\s+/g, ' ').trim().slice(0, 190)
   return (
@@ -35,7 +37,7 @@ export function StoryCard({
       className={`story-card profile-pinned-card${editorial ? ' editorial-story-card' : ''}`}
       data-story-id={s.id}
       data-editorial-index={editorial ? index : undefined}
-      data-art={editorial && !hasCover ? 'text' : 'cover'}
+      data-art="cover"
     >
       {onPinChange ? (
         <PinControl
@@ -48,30 +50,36 @@ export function StoryCard({
       ) : s.pinned_at ? (
         <PinnedStoryMark />
       ) : null}
-      {!(editorial && !hasCover) && (
-        <Link
-          to={`/explore/published/${s.id}`}
-          className="story-art"
-          aria-label={`Read ${s.title}`}
-        >
-          {hasCover ? (
-            <PageCover
-              size="thumbnail"
-              document={s.writing_document}
-              preset={s.cover_preset}
-              fallback={
-                <span className="story-icon-fallback" aria-hidden="true">
-                  {entryIcon(s.writing_document, s.page_icon) || '✧'}
-                </span>
-              }
-            />
-          ) : (
+      <Link
+        to={`/explore/published/${s.id}`}
+        className="story-art"
+        aria-label={`Read ${s.title}`}
+      >
+        {hasCover ? (
+          <PageCover
+            size="thumbnail"
+            document={s.writing_document}
+            preset={s.cover_preset}
+            fallback={
+              <span className="story-icon-fallback" aria-hidden="true">
+                {entryIcon(s.writing_document, s.page_icon) || '✧'}
+              </span>
+            }
+          />
+        ) : discoveryCover ? (
+          <img
+            className="story-default-cover"
+            src={discoveryCover.thumbnail}
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
             <span className="story-icon-fallback" aria-hidden="true">
               {entryIcon(s.writing_document, s.page_icon) || '✧'}
             </span>
-          )}
-        </Link>
-      )}
+        )}
+      </Link>
       <div className="story-content">
         <h2>
           <Link to={`/explore/published/${s.id}`}>
