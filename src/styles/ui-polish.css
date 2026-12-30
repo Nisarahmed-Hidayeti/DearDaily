@@ -466,7 +466,7 @@
   overflow: hidden;
   margin: 7px 0 0;
   color: var(--muted);
-  font: 400 12px/1.5 var(--serif);
+  font: 400 14px/1.5 var(--serif);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
