@@ -232,14 +232,16 @@ Production-preview direct visits followed by reloads passed on `/app/write`, `/a
 
 ## Palette contrast
 
-WCAG relative-luminance calculations on the source palette tokens gave these minimum ratios. Text includes primary, muted, accent, and emphasis against canvas, elevated, surface, and sidebar. Button checks cover gradient endpoints, hover, and accent; focus checks cover the four base surfaces.
+WCAG relative-luminance calculations on the current sRGB palette tokens give these minimum ratios. Text includes primary, muted, accent, and emphasis against canvas, elevated, surface, and sidebar. Button checks cover gradient endpoints, hover, and accent; focus checks cover the four base surfaces.
 
 | Theme           | Text minimum | Button label minimum | Focus minimum |
 | --------------- | ------------ | -------------------- | ------------- |
-| Midnight Purple | 6.59:1       | 5.68:1               | 10.36:1       |
-| Forest Green    | 7.32:1       | 7.22:1               | 11.21:1       |
-| Paper White     | 5.10:1       | 6.76:1               | 5.89:1        |
-| Obsidian Black  | 7.42:1       | 8.74:1               | 14.69:1       |
+| Midnight Purple | 5.74:1       | 6.06:1               | 10.09:1       |
+| Forest Green    | 6.92:1       | 8.67:1               | 10.60:1       |
+| Paper White     | 5.20:1       | 6.03:1               | 5.99:1        |
+| Obsidian Black  | 7.10:1       | 13.24:1              | 14.55:1       |
+| Warm Sepia      | 4.67:1       | 6.45:1               | 5.24:1        |
+| Deep Ocean      | 6.25:1       | 8.87:1               | 9.56:1        |
 
 All text pairs exceed 4.5:1; all focus pairs exceed 3:1. Decorative heatmap colors also carry textual date/activity descriptions rather than relying on color alone.
 

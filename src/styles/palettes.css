@@ -6,14 +6,14 @@
   --elevated: #151025;
   --surface: #211533;
   --sidebar: #120d21;
-  --accent: #c676ff;
-  --emphasis: #cea6ff;
+  --accent: #d85fff;
+  --emphasis: #e599ff;
   --text: #f6f3ff;
   --muted: #aaa5bd;
   --border: #302a44;
   --border-strong: #746285;
   --button-start: #cb97ff;
-  --button-end: #ad73f0;
+  --button-end: #d85fff;
   --button-hover: #d5b0ff;
   --on-accent: #1b102b;
   --focus: #dbb8ff;
@@ -36,22 +36,22 @@
   --elevated: #10251a;
   --surface: #1a3122;
   --sidebar: #0e2116;
-  --accent: #8ccba5;
-  --emphasis: #b5e4c3;
+  --accent: #4dd79a;
+  --emphasis: #a5f0cb;
   --text: #f0f7ee;
   --muted: #a6bcae;
   --border: #2e4839;
   --border-strong: #688b73;
-  --button-start: #b0dfbe;
-  --button-end: #81bc98;
-  --button-hover: #c6edce;
+  --button-start: #a5f0cb;
+  --button-end: #4dd79a;
+  --button-hover: #bbf5d7;
   --on-accent: #102719;
   --focus: #b8edc6;
   --heat-0: #23362a;
-  --heat-1: #365b41;
-  --heat-2: #4f875d;
-  --heat-3: #85b78c;
-  --heat-4: #bce2b4;
+  --heat-1: #2f523d;
+  --heat-2: #387e59;
+  --heat-3: #42b977;
+  --heat-4: #4dd79a;
   --sky-top: #10241d;
   --sky-middle: #36513c;
   --sky-horizon: #91ac83;
@@ -66,15 +66,15 @@
   --elevated: #ffffff;
   --surface: #eeece8;
   --sidebar: #f2f0ec;
-  --accent: #70532c;
-  --emphasis: #694b27;
+  --accent: #875800;
+  --emphasis: #875800;
   --text: #29261f;
   --muted: #60584b;
   --border: #d8d0c2;
   --border-strong: #938674;
-  --button-start: #715536;
-  --button-end: #604529;
-  --button-hover: #51391f;
+  --button-start: #875800;
+  --button-end: #875800;
+  --button-hover: #734800;
   --on-accent: #fffdf7;
   --focus: #785022;
   --heat-0: #e5dfd2;
@@ -96,22 +96,22 @@
   --elevated: #131313;
   --surface: #202020;
   --sidebar: #0d0d0d;
-  --accent: #c4c4c4;
-  --emphasis: #e2e2e2;
+  --accent: #d8deea;
+  --emphasis: #d8deea;
   --text: #f5f5f5;
   --muted: #ababab;
   --border: #333333;
   --border-strong: #747474;
-  --button-start: #e0e0e0;
-  --button-end: #b5b5b5;
-  --button-hover: #f0f0f0;
-  --on-accent: #171717;
-  --focus: #eeeeee;
+  --button-start: #f0f2f7;
+  --button-end: #d8deea;
+  --button-hover: #ffffff;
+  --on-accent: #17171b;
+  --focus: #f0f2f7;
   --heat-0: #272727;
-  --heat-1: #484848;
-  --heat-2: #767676;
-  --heat-3: #a6a6a6;
-  --heat-4: #dddddd;
+  --heat-1: #464958;
+  --heat-2: #717987;
+  --heat-3: #a2adbe;
+  --heat-4: #d8deea;
   --sky-top: #101010;
   --sky-middle: #333333;
   --sky-horizon: #858585;
@@ -140,22 +140,22 @@
   --elevated: #fff4dd;
   --surface: #e8d8bb;
   --sidebar: #eddfc5;
-  --accent: #805331;
-  --emphasis: #694b27;
+  --accent: #994421;
+  --emphasis: #994421;
   --text: #29261f;
   --muted: #60584b;
   --border: #d8d0c2;
   --border-strong: #938674;
-  --button-start: #715536;
-  --button-end: #604529;
-  --button-hover: #51391f;
+  --button-start: #994421;
+  --button-end: #994421;
+  --button-hover: #87391e;
   --on-accent: #fffdf7;
-  --focus: #785022;
+  --focus: #8f3d20;
   --heat-0: #e5dfd2;
-  --heat-1: #c8b89b;
-  --heat-2: #a58c65;
-  --heat-3: #83643f;
-  --heat-4: #5d4225;
+  --heat-1: #ecd5ca;
+  --heat-2: #d39d84;
+  --heat-3: #b76c4c;
+  --heat-4: #994421;
   --sky-top: #e6e2d6;
   --sky-middle: #d3cab5;
   --sky-horizon: #bba98a;
@@ -171,22 +171,22 @@
   --elevated: #102737;
   --surface: #173344;
   --sidebar: #0c2231;
-  --accent: #80c9dd;
-  --emphasis: #acddeb;
+  --accent: #36c8e8;
+  --emphasis: #91e7f6;
   --text: #eaf4f7;
   --muted: #a0b6c2;
   --border: #2a4351;
   --border-strong: #607f91;
-  --button-start: #9dd8e6;
-  --button-end: #71b6d0;
-  --button-hover: #b5e4ed;
+  --button-start: #91e7f6;
+  --button-end: #36c8e8;
+  --button-hover: #baf1f9;
   --on-accent: #081b25;
   --focus: #b0e4f2;
-  --heat-0: #272335;
-  --heat-1: #503b69;
-  --heat-2: #79559e;
-  --heat-3: #a675d2;
-  --heat-4: #d4acff;
+  --heat-0: #233541;
+  --heat-1: #244c5b;
+  --heat-2: #236c82;
+  --heat-3: #278fae;
+  --heat-4: #36c8e8;
   --sky-top: #10152c;
   --sky-middle: #3c3055;
   --sky-horizon: #ae7996;
@@ -197,56 +197,64 @@
 }
 
 /*
- * Keep the established sRGB palette as the fallback. On P3-capable screens,
- * give each color theme a small chroma lift while preserving its hue and
- * lightness. This only affects interface accents; user photos stay untouched.
+ * Keep sRGB colors as the fallback and provide display-P3 interface accents
+ * on wide-gamut screens. User photos stay untouched.
  */
 @supports (color: color(display-p3 1 1 1)) {
   @media (color-gamut: p3) {
     :root:not([data-theme]),
     [data-theme='midnight-purple'] {
-      --accent: color(display-p3 0.741 0.459 0.996);
-      --emphasis: color(display-p3 0.787 0.649 0.996);
+      --accent: color(display-p3 0.78884 0.4008 0.96882);
+      --emphasis: color(display-p3 0.85484 0.61304 0.97632);
       --button-start: color(display-p3 0.77 0.59 0.996);
-      --button-end: color(display-p3 0.651 0.446 0.938);
+      --button-end: color(display-p3 0.78884 0.4008 0.96882);
       --button-hover: color(display-p3 0.816 0.689 0.996);
       --focus: color(display-p3 0.84 0.721 0.996);
     }
 
     [data-theme='forest-green'] {
-      --accent: color(display-p3 0.591 0.794 0.652);
-      --emphasis: color(display-p3 0.739 0.892 0.769);
-      --button-start: color(display-p3 0.719 0.873 0.749);
-      --button-end: color(display-p3 0.546 0.735 0.601);
-      --button-hover: color(display-p3 0.8 0.928 0.812);
-      --focus: color(display-p3 0.755 0.928 0.781);
+      --accent: color(display-p3 0.46336 0.83197 0.62189);
+      --emphasis: color(display-p3 0.71124 0.9333 0.80555);
+      --button-start: color(display-p3 0.71124 0.9333 0.80555);
+      --button-end: color(display-p3 0.46336 0.83197 0.62189);
+      --button-hover: color(display-p3 0.78021 0.95435 0.85069);
+      --focus: color(display-p3 0.78021 0.95435 0.85069);
     }
 
     [data-theme='paper-white'] {
-      --accent: color(display-p3 0.427 0.328 0.182);
-      --emphasis: color(display-p3 0.4 0.297 0.162);
-      --button-start: color(display-p3 0.431 0.336 0.218);
-      --button-end: color(display-p3 0.365 0.273 0.167);
-      --button-hover: color(display-p3 0.308 0.226 0.127);
-      --focus: color(display-p3 0.455 0.317 0.147);
+      --accent: color(display-p3 0.50275 0.35319 0.10736);
+      --emphasis: color(display-p3 0.50275 0.35319 0.10736);
+      --button-start: color(display-p3 0.50275 0.35319 0.10736);
+      --button-end: color(display-p3 0.50275 0.35319 0.10736);
+      --button-hover: color(display-p3 0.4269 0.28991 0.08327);
+      --focus: color(display-p3 0.50275 0.35319 0.10736);
+    }
+
+    [data-theme='obsidian-black'] {
+      --accent: color(display-p3 0.8513 0.86982 0.9132);
+      --emphasis: color(display-p3 0.8513 0.86982 0.9132);
+      --button-start: color(display-p3 0.94258 0.94876 0.96676);
+      --button-end: color(display-p3 0.8513 0.86982 0.9132);
+      --button-hover: color(display-p3 1 1 1);
+      --focus: color(display-p3 0.94258 0.94876 0.96676);
     }
 
     [data-theme='warm-sepia'] {
-      --accent: color(display-p3 0.484 0.329 0.2);
-      --emphasis: color(display-p3 0.4 0.297 0.162);
-      --button-start: color(display-p3 0.431 0.336 0.218);
-      --button-end: color(display-p3 0.365 0.273 0.167);
-      --button-hover: color(display-p3 0.308 0.226 0.127);
-      --focus: color(display-p3 0.455 0.317 0.147);
+      --accent: color(display-p3 0.55852 0.28592 0.16597);
+      --emphasis: color(display-p3 0.55852 0.28592 0.16597);
+      --button-start: color(display-p3 0.55852 0.28592 0.16597);
+      --button-end: color(display-p3 0.55852 0.28592 0.16597);
+      --button-hover: color(display-p3 0.4918 0.24166 0.14699);
+      --focus: color(display-p3 0.52121 0.25823 0.15688);
     }
 
     [data-theme='deep-ocean'] {
-      --accent: color(display-p3 0.551 0.784 0.866);
-      --emphasis: color(display-p3 0.704 0.864 0.921);
-      --button-start: color(display-p3 0.652 0.843 0.901);
-      --button-end: color(display-p3 0.49 0.709 0.815);
-      --button-hover: color(display-p3 0.738 0.891 0.929);
-      --focus: color(display-p3 0.721 0.891 0.948);
+      --accent: color(display-p3 0.40002 0.77335 0.89482);
+      --emphasis: color(display-p3 0.64588 0.89725 0.95553);
+      --button-start: color(display-p3 0.64588 0.89725 0.95553);
+      --button-end: color(display-p3 0.40002 0.77335 0.89482);
+      --button-hover: color(display-p3 0.77358 0.93896 0.97069);
+      --focus: color(display-p3 0.64588 0.89725 0.95553);
     }
   }
 }

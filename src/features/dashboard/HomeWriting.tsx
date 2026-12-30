@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -12,15 +13,19 @@ import {
   ArrowUpRight,
   Check,
   Feather,
-  LockKeyhole,
   RefreshCw,
   Shuffle,
+  SmilePlus,
   Sparkles,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { createUuid } from '../../lib/uuid'
 import { newDraft, type Draft } from '../journal/journalApi'
+import { richEditorEnabled } from '../rich-editor/config'
 import { photographicCovers, type PhotoCoverId } from '../rich-editor/covers'
+import { documentFromText } from '../rich-editor/document'
+import { EmojiPicker } from '../rich-editor/EmojiPicker'
+import { compatibleLegacyIcon } from '../rich-editor/emojis'
 import { daysBetween } from './homeMemories'
 
 const reflections = [
@@ -284,8 +289,22 @@ export function WritingIdeas({ today }: { today: string }) {
 
 export type SaveThought = (id: string, draft: Draft) => Promise<void>
 
+function quickEntryDraft(text: string, icon: string): Draft {
+  const draft = { ...newDraft(), body: text }
+  if (!icon) return draft
+  if (!richEditorEnabled)
+    return { ...draft, body: text ? `${icon} ${text}` : icon }
+  return {
+    ...draft,
+    writing_document: { ...documentFromText(text), icon },
+    page_icon: compatibleLegacyIcon(icon),
+  }
+}
+
 function useQuickDraft() {
   const [text, setText] = useState('')
+  const [icon, setIcon] = useState('')
+  const hasContent = Boolean(text.trim() || icon)
   const [status, setStatus] = useState<'idle' | 'saving' | 'error' | 'saved'>(
     'idle',
   )
@@ -293,17 +312,20 @@ function useQuickDraft() {
   const [savedId, setSavedId] = useState('')
   const saving = status === 'saving'
   useEffect(() => {
-    if (!text.trim()) return
+    if (!hasContent) return
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = true
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [text])
+  }, [hasContent])
   return {
     text,
     setText,
+    icon,
+    setIcon,
+    hasContent,
     status,
     setStatus,
     attemptRef,
@@ -323,6 +345,61 @@ export function QuickDraftProvider({ children }: { children: ReactNode }) {
   return <DraftContext.Provider value={draft}>{children}</DraftContext.Provider>
 }
 
+function QuickEntryEmoji({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string
+  disabled: boolean
+  onChange: (icon: string) => void
+}) {
+  const pickerId = useId()
+  const picker = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const label = value ? `Change entry emoji ${value}` : 'Add entry emoji'
+  return (
+    <>
+      <button
+        type="button"
+        className="quick-emoji-trigger"
+        popoverTarget={pickerId}
+        aria-haspopup="dialog"
+        aria-label={label}
+        title={label}
+        disabled={disabled}
+      >
+        {value || <SmilePlus size={20} aria-hidden="true" />}
+      </button>
+      <div
+        ref={picker}
+        id={pickerId}
+        popover="auto"
+        className="quick-emoji-picker"
+        role="dialog"
+        aria-label="Entry emoji"
+        onToggle={(event) => setOpen(event.newState === 'open')}
+        onKeyDown={(event) => {
+          // Searching for an emoji must never submit the entry.
+          if (event.key === 'Enter' && event.target instanceof HTMLInputElement)
+            event.preventDefault()
+        }}
+      >
+        {open && (
+          <EmojiPicker
+            value={value}
+            disabled={disabled}
+            onChange={(next) => {
+              picker.current?.hidePopover()
+              if (next !== value) onChange(next)
+            }}
+          />
+        )}
+      </div>
+    </>
+  )
+}
+
 export function QuickEntry({
   onSave,
   guest,
@@ -332,9 +409,13 @@ export function QuickEntry({
 }) {
   const sharedDraft = useContext(DraftContext)
   const standaloneDraft = useQuickDraft()
+  const textId = useId()
   const {
     text,
     setText,
+    icon,
+    setIcon,
+    hasContent,
     status,
     setStatus,
     attemptRef,
@@ -342,12 +423,18 @@ export function QuickEntry({
     setSavedId,
     saving,
   } = sharedDraft ?? standaloneDraft
+  function edit(nextText: string, nextIcon: string) {
+    attemptRef.current = null
+    setText(nextText)
+    setIcon(nextIcon)
+    setStatus('idle')
+  }
   async function save() {
-    if (!text.trim() || saving) return
+    if (!hasContent || saving) return
     // Retain the same insert ID on retry if a connection drops after the write.
     const request = attemptRef.current ?? {
       id: createUuid(),
-      draft: { ...newDraft(), body: text },
+      draft: quickEntryDraft(text, icon),
     }
     attemptRef.current = request
     setStatus('saving')
@@ -356,6 +443,7 @@ export function QuickEntry({
       setSavedId(request.id)
       attemptRef.current = null
       setText('')
+      setIcon('')
       setStatus('saved')
     } catch {
       setStatus('error')
@@ -365,28 +453,33 @@ export function QuickEntry({
     <form
       className="quick-entry"
       aria-label="Quick entry"
+      aria-description={guest ? 'Saved only in this browser' : 'Private'}
       onSubmit={(e) => {
         e.preventDefault()
         void save()
       }}
     >
-      <label>
-        <span>
-          <Feather size={17} aria-hidden="true" />
-          Quick entry
-        </span>
+      <div className="quick-compose">
+        <div className="quick-heading">
+          <label htmlFor={textId}>
+            <Feather size={17} aria-hidden="true" />
+            Quick entry
+          </label>
+          <QuickEntryEmoji
+            value={icon}
+            disabled={saving}
+            onChange={(next) => edit(text, next)}
+          />
+        </div>
         <textarea
+          id={textId}
           value={text}
-          rows={2}
+          rows={3}
           readOnly={saving}
           maxLength={500}
           autoComplete="off"
           placeholder="What’s on your mind?"
-          onChange={(e) => {
-            attemptRef.current = null
-            setText(e.target.value)
-            setStatus('idle')
-          }}
+          onChange={(e) => edit(e.target.value, icon)}
           onKeyDown={(e) => {
             if (
               (e.metaKey || e.ctrlKey) &&
@@ -398,7 +491,7 @@ export function QuickEntry({
             }
           }}
         />
-      </label>
+      </div>
       <div className="quick-footer">
         <span role="status">
           {status === 'error' ? (
@@ -408,14 +501,9 @@ export function QuickEntry({
               <Check size={15} aria-hidden="true" />
               Saved · Open entry
             </Link>
-          ) : (
-            <>
-              <LockKeyhole size={13} aria-hidden="true" />
-              {guest ? 'This browser only' : 'Private'}
-            </>
-          )}
+          ) : null}
         </span>
-        <button type="submit" disabled={saving || !text.trim()}>
+        <button type="submit" disabled={saving || !hasContent}>
           {saving ? 'Saving…' : status === 'error' ? 'Retry' : 'Save'}
           <ArrowRight size={15} aria-hidden="true" />
         </button>

@@ -53,11 +53,13 @@ it('uses the richer Midnight Purple palette and readable button colors', () => {
     expect(rule!.style.getPropertyValue('--accent').trim()).toBe(
       themeAccents[defaultTheme],
     )
-    expect(themeAccents[defaultTheme]).toBe('#c676ff')
+    expect(themeAccents[defaultTheme]).toBe('#d85fff')
     expect(rule!.style.getPropertyValue('--button-start').trim()).toBe(
       '#cb97ff',
     )
-    expect(rule!.style.getPropertyValue('--button-end').trim()).toBe('#ad73f0')
+    expect(rule!.style.getPropertyValue('--button-end').trim()).toBe(
+      themeAccents[defaultTheme],
+    )
     expect(
       contrast(
         rule!.style.getPropertyValue('--bg').trim(),
@@ -70,6 +72,53 @@ it('uses the richer Midnight Purple palette and readable button colors', () => {
         contrast(rule!.style.getPropertyValue(token).trim(), foreground),
       ).toBeGreaterThanOrEqual(4.5)
   } finally {
+    style.remove()
+  }
+})
+
+it('uses each theme accent on its buttons and keeps both accent roles readable', () => {
+  const style = document.createElement('style')
+  style.textContent = readFileSync('src/styles/palettes.css', 'utf8')
+  document.head.append(style)
+  const root = document.documentElement
+  const previousTheme = root.getAttribute('data-theme')
+  try {
+    const rules = Array.from(style.sheet!.cssRules).filter(
+      (item): item is CSSStyleRule => 'selectorText' in item,
+    )
+    for (const theme of themes) {
+      root.dataset.theme = theme.id
+      const rule = rules.find((item) =>
+        item.selectorText.includes(`[data-theme='${theme.id}']`),
+      )
+      expect(rule, theme.name).toBeDefined()
+      const color = (token: string) =>
+        rule!.style.getPropertyValue(token).trim()
+      const accent = color('--accent')
+      const emphasis = color('--emphasis')
+      const buttonText = color('--on-accent')
+      expect(accent, theme.name).toBe(themeAccents[theme.id])
+      expect(color('--button-end'), theme.name).toBe(accent)
+      for (const token of ['--bg', '--elevated', '--surface', '--sidebar']) {
+        const surface = color(token)
+        expect(
+          contrast(surface, accent),
+          `${theme.name} accent against ${token}`,
+        ).toBeGreaterThanOrEqual(4.5)
+        expect(
+          contrast(surface, emphasis),
+          `${theme.name} emphasis against ${token}`,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+      for (const token of ['--button-start', '--button-end'])
+        expect(
+          contrast(color(token), buttonText),
+          `${theme.name} button label against ${token}`,
+        ).toBeGreaterThanOrEqual(4.5)
+    }
+  } finally {
+    if (previousTheme === null) delete root.dataset.theme
+    else root.dataset.theme = previousTheme
     style.remove()
   }
 })
@@ -96,6 +145,7 @@ it('keeps sRGB fallbacks and adds P3 accent tokens for wide-gamut displays', () 
       'midnight-purple',
       'forest-green',
       'paper-white',
+      'obsidian-black',
       'warm-sepia',
       'deep-ocean',
     ]
@@ -123,7 +173,7 @@ it('keeps sRGB fallbacks and adds P3 accent tokens for wide-gamut displays', () 
       paletteRules.some((rule) =>
         rule.selectorText.includes("[data-theme='obsidian-black']"),
       ),
-    ).toBe(false)
+    ).toBe(true)
   } finally {
     style.remove()
   }

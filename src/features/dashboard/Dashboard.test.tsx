@@ -72,7 +72,10 @@ it('uses only browser-local saved guest drafts and never fetches or uploads them
   expect(remote.recent).not.toHaveBeenCalled()
   expect(remote.memory).not.toHaveBeenCalled()
   expect(
-    screen.queryByRole('link', { name: /Activity/ }),
+    screen.getByRole('link', { name: /^Open Activity Center\./ }),
+  ).toHaveAttribute('href', '/app/notifications')
+  expect(
+    screen.queryByRole('link', { name: 'Activity' }),
   ).not.toBeInTheDocument()
 })
 

@@ -10,10 +10,12 @@ Central color source: `src/styles/palettes.css`. Layout and typography live in `
 
 | Preset          | Canvas (`--bg`) | Surface | Accent  | Text    | Muted   |
 | --------------- | --------------- | ------- | ------- | ------- | ------- |
-| Midnight Purple | #090A12         | #191827 | #B888F8 | #F6F3FF | #AAA5BD |
-| Forest Green    | #09120F         | #192C22 | #8CCBA5 | #F0F7EE | #A6BCAE |
-| Paper White     | #FAF8F3         | #EEEAE2 | #70532C | #29261F | #686155 |
-| Obsidian Black  | #050505         | #1C1C1C | #C4C4C4 | #F5F5F5 | #ABABAB |
+| Midnight Purple | #0E061D         | #211533 | #D85FFF | #F6F3FF | #AAA5BD |
+| Forest Green    | #0B1A12         | #1A3122 | #4DD79A | #F0F7EE | #A6BCAE |
+| Paper White     | #FAF9F6         | #EEECE8 | #875800 | #29261F | #60584B |
+| Obsidian Black  | #050505         | #202020 | #D8DEEA | #F5F5F5 | #ABABAB |
+| Warm Sepia      | #F3E6CF         | #E8D8BB | #994421 | #29261F | #60584B |
+| Deep Ocean      | #081C2B         | #173344 | #36C8E8 | #EAF4F7 | #A0B6C2 |
 
 Shared roles include `--elevated`, `--sidebar`, `--emphasis`, `--border`, `--border-strong`, `--focus`, `--on-accent`, and button start/end/hover tokens. Five `--heat-*` colors form each activity scale. Sky, moon, ridge, and glow tokens recolor CSS illustrations; Paper White lowers their opacity to keep text readable. Derived color mixes are scoped to each `data-theme` so miniature previews render independently of the active theme.
 
