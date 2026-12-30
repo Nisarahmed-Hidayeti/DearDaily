@@ -240,7 +240,7 @@ function MobileActivityPage({
     }
   }, [permanent])
 
-  const today = localDay()
+  const today = accountCalendar.today
   const activeDates = permanent ? accountCalendar.activeDates : guestDates
   const streak = permanent
     ? accountCalendar.streak

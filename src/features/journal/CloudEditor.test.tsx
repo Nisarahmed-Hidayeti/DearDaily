@@ -116,7 +116,7 @@ describe('real editor presentation', () => {
     expect(publishStory).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Publish story' }))
     expect(publishStory).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog')).toHaveTextContent(
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(
       'Publish this snapshot with only',
     )
     await userEvent.click(screen.getByRole('button', { name: 'Publish now' }))

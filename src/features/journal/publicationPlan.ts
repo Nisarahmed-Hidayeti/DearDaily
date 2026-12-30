@@ -58,14 +58,13 @@ export function publicationTags(value: string) {
 }
 
 /** Proposal only. No public write occurs before the final explicit confirmation. */
-export function proposedPublicationPlan(): PublicationPlan {
+export function proposedPublicationPlan(draft: { tags: string[] }): PublicationPlan {
   return {
-    // Private journal metadata must not become public through a guessed
-    // publication plan. Users can choose public metadata explicitly.
+    // Keep category and identity separate; tags and mood follow the entry.
     category: 'Uncategorized',
-    tags: '',
+    tags: draft.tags.join(', '),
     byline: false,
     voiceNotes: false,
-    shareMood: false,
+    shareMood: true,
   }
 }

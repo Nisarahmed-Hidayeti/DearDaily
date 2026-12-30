@@ -2,12 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import Dashboard from './Dashboard'
+import { readSavedDates } from '../journal/readSavedDates'
 import CloudDashboard from './CloudDashboard'
 import {
   readHomeMemoryCandidates,
   readHomePublishedStories,
-  readJournalOverview,
-  readJournalStreak,
   readJournalPage,
   localDay,
   readRecentHomeEntries,
@@ -24,6 +23,7 @@ const authState = vi.hoisted(() => ({
   },
 }))
 
+vi.mock('../journal/readSavedDates', () => ({ readSavedDates: vi.fn() }))
 vi.mock('../offline/OfflineProvider', () => ({ useOffline: () => null }))
 vi.mock('../auth/AuthPages', () => ({
   RequireAccount: ({ children }: { children: React.ReactNode }) => children,
@@ -43,8 +43,6 @@ vi.mock('../journal/journalApi', async (original) => ({
   ...(await original<typeof import('../journal/journalApi')>()),
   journalEnabled: true,
   readJournalPage: vi.fn(),
-  readJournalOverview: vi.fn(),
-  readJournalStreak: vi.fn(),
   readRecentHomeEntries: vi.fn(),
   readHomeMemoryCandidates: vi.fn(),
   readHomePublishedStories: vi.fn(),
@@ -60,12 +58,7 @@ beforeEach(() => {
     }),
   }
   vi.clearAllMocks()
-  vi.mocked(readJournalStreak).mockResolvedValue(2)
-  vi.mocked(readJournalOverview).mockResolvedValue({
-    total: 1,
-    words: 2,
-    activity: { '2026-12-01': 1 },
-  })
+  vi.mocked(readSavedDates).mockResolvedValue(['2026-12-01'])
   vi.mocked(readRecentHomeEntries).mockResolvedValue([
     {
       id: 'fixture',
@@ -306,11 +299,7 @@ it('puts Activity on Home only and sends it to the full inbox', async () => {
 
 it('opens the selected day on a client-side switch from Home to the signed-in journal', async () => {
   const today = localDay()
-  vi.mocked(readJournalOverview).mockResolvedValue({
-    total: 1,
-    words: 2,
-    activity: { [today]: 1 },
-  })
+  vi.mocked(readSavedDates).mockResolvedValue([today])
   vi.mocked(readJournalPage).mockResolvedValue({ rows: [], next: null })
   render(
     <MemoryRouter>

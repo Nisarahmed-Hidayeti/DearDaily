@@ -7,6 +7,11 @@ const config = await readFile(
   new URL('../netlify.toml', import.meta.url),
   'utf8',
 )
+const homepage = await readFile(new URL('../index.html', import.meta.url), 'utf8')
+const bootRoute = await readFile(
+  new URL('../public/boot-route.js', import.meta.url),
+  'utf8',
+)
 
 assert.match(
   config,
@@ -28,6 +33,16 @@ assert.match(csp, /worker-src 'self' blob:/)
 assert.doesNotMatch(
   csp,
   /(?:^|[\s;'])unsafe-eval(?:[\s;']|$)|script-src[^;]*unsafe-inline|https:\/\/\*(?:[\x2f;\s]|$)|\*\s*(?:;|$)/,
+)
+assert.match(
+  homepage,
+  /<script src="\/boot-route\.js"><\/script>/,
+  'First-paint route selection must use a same-origin script permitted by CSP',
+)
+assert.match(
+  bootRoute,
+  /location\.pathname\.startsWith\('\/explore'\)/,
+  'The boot script selects the Explore first-paint loader from the current route',
 )
 assert.doesNotMatch(
   config,
@@ -52,4 +67,5 @@ assert.match(
 
 console.log('PASS Netlify browser permissions policy')
 console.log('PASS enforced resource policy and narrow external allowlist')
+console.log('PASS first-paint loader routing stays within the strict CSP')
 console.log('PASS production-only registration UI configuration')

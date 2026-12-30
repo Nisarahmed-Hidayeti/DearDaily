@@ -2,6 +2,7 @@
 <html lang="en" data-theme="midnight-purple">
   <head>
     <meta charset="UTF-8" />
+    <script src="/boot-route.js"></script>
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
@@ -83,19 +84,283 @@
         ]
       }
     </script>
+    <style>
+      .boot-loading {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        box-sizing: border-box;
+        min-height: 100vh;
+        min-height: 100svh;
+        overflow: hidden;
+        padding: 22px clamp(16px, 4vw, 36px) 28px;
+        color: #f6f3ff;
+        background:
+          radial-gradient(ellipse at 58% 8%, rgba(142, 72, 204, 0.14), transparent 54%),
+          radial-gradient(circle, rgba(198, 118, 255, 0.075) 1px, transparent 1.4px) 0 0 / 10px 10px,
+          #0e061d;
+        font: 14px/1.5 Georgia, 'Times New Roman', serif;
+      }
+      .boot-home { display: none; }
+      html[data-boot-route="home"] .boot-home { display: block; }
+      html[data-boot-route="explore"] .boot-explore { display: block; }
+      .boot-loading-inner {
+        width: min(100%, 1180px);
+        margin: 0 auto;
+      }
+      .boot-loading-status {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 0 0 18px;
+        color: #aaa5bd;
+      }
+      .boot-loading-mark {
+        color: #c676ff;
+        font-size: 21px;
+        line-height: 1;
+        animation: boot-mark-breathe 2.2s ease-in-out infinite;
+      }
+      .boot-loading-line,
+      .boot-loading-card {
+        display: block;
+        overflow: hidden;
+        border: 1px solid rgba(206, 166, 255, 0.12);
+        background: linear-gradient(105deg, #211533 0%, #39244f 48%, #211533 100%);
+        background-size: 220% 100%;
+        animation: boot-shimmer 2.8s ease-in-out infinite;
+      }
+      .boot-loading-line { height: 12px; border-radius: 6px; }
+      .boot-loading-heading { width: min(310px, 58%); height: 34px; margin-bottom: 10px; }
+      .boot-loading-subheading { width: min(390px, 76%); height: 12px; opacity: 0.72; }
+      .boot-loading-greeting { display: flex; gap: 12px; margin-top: 20px; }
+      .boot-loading-greeting .boot-loading-line:first-child { width: 96px; }
+      .boot-loading-greeting .boot-loading-line:last-child { width: min(200px, 48%); }
+      .boot-loading-memory {
+        display: grid;
+        align-content: end;
+        justify-items: start;
+        gap: 10px;
+        min-height: clamp(145px, 22vw, 218px);
+        margin-top: 16px;
+        padding: 17px;
+        border-radius: 18px;
+        background: linear-gradient(125deg, #28163b, #1b102b 58%, #241433);
+      }
+      .boot-loading-label { width: 94px; height: 9px; }
+      .boot-loading-title { width: min(280px, 72%); height: 22px; }
+      .boot-loading-date { width: 118px; height: 9px; }
+      .boot-loading-compose {
+        display: grid;
+        align-content: start;
+        gap: 14px;
+        min-height: 103px;
+        margin-top: 14px;
+        padding: 15px;
+        border-radius: 15px;
+        background-color: #151025;
+      }
+      .boot-loading-compose .boot-loading-line:first-child { width: 122px; height: 13px; }
+      .boot-loading-compose .boot-loading-line:last-child { width: 62%; height: 18px; opacity: 0.74; }
+      .boot-loading-prompts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+      .boot-loading-prompts .boot-loading-card { min-height: 62px; border-radius: 12px; }
+      .boot-explore {
+        display: none;
+        padding: clamp(24px, 3vw, 36px) clamp(20px, 4vw, 48px) 80px;
+        background-color: #0e061d;
+        background-image:
+          radial-gradient(circle, rgba(170, 165, 189, 0.1) 0.8px, transparent 1.2px),
+          radial-gradient(circle, rgba(170, 165, 189, 0.1) 0.8px, transparent 1.2px);
+        background-position: 0 0, 4px 4px;
+        background-size: 8px 8px;
+      }
+      .boot-explore-inner { width: min(100%, 1220px); margin: 0 auto; }
+      .boot-explore-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .boot-explore-title {
+        margin: 0;
+        font-size: clamp(34px, 4.4vw, 58px);
+        line-height: 1.1;
+        letter-spacing: -0.055em;
+      }
+      .boot-explore-brand { display: flex; align-items: center; gap: 6px; font-size: clamp(34px, 3.4vw, 42px); white-space: nowrap; }
+      .boot-explore-brand img { width: 27px; height: 27px; object-fit: contain; }
+      .boot-explore-search-row { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 10px; align-items: center; }
+      .boot-explore-search,
+      .boot-explore-filter {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        color: #aaa1c2;
+        border: 1px solid #302a44;
+        background: rgba(31, 19, 48, 0.78);
+      }
+      .boot-explore-search { min-width: 0; height: 52px; gap: 13px; padding: 0 19px; border-radius: 999px; }
+      .boot-explore-search svg { width: 20px; height: 20px; flex: 0 0 auto; }
+      .boot-explore-search span { color: #aaa1c2; font-size: 16px; }
+      .boot-explore-filter { width: 48px; height: 48px; justify-content: center; border-radius: 15px; }
+      .boot-explore-filter svg { width: 19px; height: 19px; }
+      .boot-explore-topics {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 15px 0 18px;
+        padding-bottom: 12px;
+        overflow: hidden;
+        border-bottom: 1px solid rgba(206, 166, 255, 0.12);
+        white-space: nowrap;
+      }
+      .boot-explore-topic { flex: 0 0 auto; padding: 10px 15px; border: 1px solid transparent; border-radius: 999px; color: #aaa1c2; font-size: 14px; }
+      .boot-explore-topic.is-active { border-color: #302a44; background: #211533; color: #f6f3ff; }
+      .boot-explore-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+      .boot-explore-story { min-width: 0; }
+      .boot-explore-story > div { height: 140px; border-radius: 7px; }
+      .boot-explore-story > span { display: block; width: 75%; height: 16px; margin-top: 14px; border-radius: 4px; }
+      .boot-explore-story > span:last-child { width: 50%; height: 10px; }
+      .boot-explore-story > div,
+      .boot-explore-story > span {
+        box-sizing: border-box;
+        border: 1px solid color-mix(in srgb, #302a44 75%, transparent);
+        background: linear-gradient(105deg, color-mix(in srgb, #211533 86%, transparent) 0%, color-mix(in srgb, #151025 90%, #c676ff) 46%, color-mix(in srgb, #211533 86%, transparent) 100%);
+        background-size: 220% 100%;
+        animation: workspace-skeleton-drift 2.8s ease-in-out infinite;
+      }
+      .boot-explore-story > span:last-child { animation-delay: 130ms; }
+      .boot-explore-nav {
+        position: absolute;
+        inset: auto 0 0;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 4px;
+        min-height: 61px;
+        padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid #302a44;
+        background: #120d21;
+        box-sizing: border-box;
+      }
+      .boot-explore-nav-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-width: 0;
+        min-height: 50px;
+        border-radius: 14px;
+        color: #a99cbd;
+        font-size: 10px;
+        line-height: 1.1;
+      }
+      .boot-explore-nav-item svg { width: 24px; height: 24px; }
+      .boot-explore-nav-item.is-active { color: #f6f3ff; background: rgba(198, 118, 255, 0.11); }
+      @media (prefers-reduced-motion: no-preference) {
+        @keyframes workspace-skeleton-drift {
+          0%, 100% { background-position: 100% 50%; }
+          50% { background-position: 0% 50%; }
+        }
+      }
+      @media (max-width: 600px) {
+        .boot-explore { padding: 14px 20px 80px; }
+        .boot-explore-heading { margin-bottom: 15px; }
+        .boot-explore-title { font-size: 34px; }
+        .boot-explore-brand { gap: 6px; font-size: 34px; }
+        .boot-explore-brand img { width: 27px; height: 27px; }
+        .boot-explore-search-row { grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; }
+        .boot-explore-search { height: 48px; padding: 0 15px; }
+        .boot-explore-search span { font-size: 13px; }
+        .boot-explore-filter { width: 44px; height: 44px; border-radius: 14px; }
+        .boot-explore-topics { margin-top: 13px; margin-bottom: 17px; padding-bottom: 10px; }
+        .boot-explore-topic { padding: 9px 13px; }
+        .boot-explore-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+      }
+      @keyframes boot-shimmer {
+        0%, 100% { background-position: 100% 50%; }
+        50% { background-position: 0% 50%; }
+      }
+      @keyframes boot-mark-breathe {
+        0%, 100% { opacity: 0.62; transform: scale(0.94); }
+        50% { opacity: 1; transform: scale(1.03); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-loading-mark, .boot-loading-line, .boot-loading-card, .boot-explore-story > div, .boot-explore-story > span { animation: none; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"><!-- homepage-preview -->
-      <main class="page dashboard guest-sanctuary">
-        <section class="home-welcome">
-          <h1>DearDaily — Your personal journal</h1>
-          <p class="home-subtitle">Life happens once. Remember it forever.</p>
-          <p>Write your thoughts, preserve your memories and discover meaningful stories. Start your free online journal without creating an account.</p>
-          <a class="button" href="/app/write">Write today</a>
-          <p><a href="/online-journal">Online journal</a> · <a href="/explore">Explore stories</a> · <a href="/journal-prompts">Journal prompts</a> · <a href="/journal-guide.html">Journaling guide</a> · <a href="/about.html">About DearDaily</a></p>
-        </section>
+    <div id="root">
+      <main class="boot-loading boot-home" role="status" aria-busy="true">
+        <div class="boot-loading-inner">
+          <p class="boot-loading-status"><span class="boot-loading-mark" aria-hidden="true">✧</span><span>Opening your home…</span></p>
+          <div aria-hidden="true">
+            <span class="boot-loading-line boot-loading-heading"></span>
+            <span class="boot-loading-line boot-loading-subheading"></span>
+            <div class="boot-loading-greeting">
+              <span class="boot-loading-line"></span>
+              <span class="boot-loading-line"></span>
+            </div>
+            <div class="boot-loading-card boot-loading-memory">
+              <span class="boot-loading-line boot-loading-label"></span>
+              <span class="boot-loading-line boot-loading-title"></span>
+              <span class="boot-loading-line boot-loading-date"></span>
+            </div>
+            <div class="boot-loading-card boot-loading-compose">
+              <span class="boot-loading-line"></span>
+              <span class="boot-loading-line"></span>
+            </div>
+            <div class="boot-loading-prompts">
+              <span class="boot-loading-card"></span>
+              <span class="boot-loading-card"></span>
+            </div>
+          </div>
+        </div>
       </main>
-    <!-- /homepage-preview --></div>
+      <main class="boot-loading boot-explore" aria-busy="true">
+        <div class="boot-explore-inner">
+          <header class="boot-explore-heading">
+            <h1 class="boot-explore-title">Explore</h1>
+            <div class="boot-explore-brand"><img src="/brand/deardaily-64.png" alt="" /> <span>DearDaily<span style="color:#c676ff">.</span></span></div>
+          </header>
+          <div class="boot-explore-search-row" aria-hidden="true">
+            <div class="boot-explore-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Stories, topics, people</span></div>
+            <div class="boot-explore-filter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3m4 0h9M13 4v6M7 14v6"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></div>
+          </div>
+          <div class="boot-explore-topics" aria-hidden="true">
+            <span class="boot-explore-topic is-active">All stories</span>
+            <span class="boot-explore-topic">Uncategorized</span>
+            <span class="boot-explore-topic">Personal</span>
+            <span class="boot-explore-topic">Gratitude</span>
+          </div>
+          <div class="boot-explore-grid" aria-hidden="true">
+            <div class="boot-explore-story"><div></div><span></span><span></span></div>
+            <div class="boot-explore-story"><div></div><span></span><span></span></div>
+            <div class="boot-explore-story"><div></div><span></span><span></span></div>
+          </div>
+        </div>
+        <nav class="boot-explore-nav" aria-label="Mobile navigation" aria-hidden="true">
+          <span class="boot-explore-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></span>
+          <span class="boot-explore-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg><span>Journal</span></span>
+          <span class="boot-explore-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m18 2 4 4L8 20l-5 1 1-5L18 2Z"/><path d="m15 5 4 4"/></svg><span>Write</span></span>
+          <span class="boot-explore-nav-item is-active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/></svg><span>Explore</span></span>
+          <span class="boot-explore-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Account</span></span>
+        </nav>
+      </main>
+    </div>
+    <noscript>
+      <style>.boot-loading { display: none; } .boot-noscript { max-width: 680px; margin: 10vh auto; padding: 24px; color: #f6f3ff; font: 16px/1.6 Georgia, serif; } .boot-noscript a { color: #c676ff; }</style>
+      <!-- homepage-preview -->
+      <main class="boot-noscript">
+        <h1>DearDaily — Your personal journal</h1>
+        <p>Life happens once. Remember it forever.</p>
+        <p>Write your thoughts, preserve your memories and discover meaningful stories. Start your free online journal without creating an account.</p>
+        <p><a href="/app/write">Write today</a> · <a href="/online-journal">Online journal</a> · <a href="/explore">Explore stories</a> · <a href="/journal-prompts">Journal prompts</a></p>
+      </main>
+      <!-- /homepage-preview -->
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

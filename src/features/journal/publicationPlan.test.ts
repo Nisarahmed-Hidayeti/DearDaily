@@ -39,20 +39,20 @@ it('rejects injected preferences and never stores arbitrary ownership or style f
     expect(() => validatePublicationPlan(value)).toThrow()
 })
 
-it('keeps private metadata out of the initial public proposal and opts into no identity', () => {
+it('copies entry tags into the public proposal and opts into no identity', () => {
   const draft = {
     category: 'Study',
     tags: Array.from({ length: 10 }, (_, i) => 'tag' + i),
   }
-  const proposal = proposedPublicationPlan()
+  const proposal = proposedPublicationPlan({ tags: draft.tags })
   expect(proposal).toEqual({
     category: 'Uncategorized',
-    tags: '',
+    tags: draft.tags.join(', '),
     byline: false,
     voiceNotes: false,
-    shareMood: false,
+    shareMood: true,
   })
   expect(draft.tags).toHaveLength(10)
   expect(validatePublicationPlan(proposal)).toEqual(proposal)
-  expect(proposedPublicationPlan().category).toBe('Uncategorized')
+  expect(proposedPublicationPlan({ tags: [] }).category).toBe('Uncategorized')
 })

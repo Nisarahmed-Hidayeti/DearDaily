@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { ArrowRight, BookOpen, Pin, Plus } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
-import { LoadingState } from '../../components/Shared'
+import { WorkspaceLoading } from '../../components/Shared'
 import { formatLocalDate, parseLocalDate } from '../../lib/dates'
 import { useAuth } from '../auth/AuthProvider'
 import { RequireAccount } from '../auth/AuthPages'
@@ -27,7 +27,6 @@ import {
 import { PageCover } from '../rich-editor/PageCover'
 import { entryIcon } from '../rich-editor/emojis'
 import { HomeSanctuary } from './HomeSanctuary'
-import { calculateWritingStreak } from './WritingDays'
 import type { HomeMemory } from './homeMemories'
 import type { PhotoCoverId } from '../rich-editor/covers'
 import { JournalFilters } from './JournalFilters'
@@ -314,7 +313,6 @@ function GuestHome() {
         memories={memories}
         recentEntries={recentEntries}
         activeDates={activeDates}
-        streak={calculateWritingStreak(activeDates)}
         workspaceKey="guest"
         onSaveThought={async (id, draft) => {
           const result = await saveDeviceDraftIfUnchanged(draft, id, null)
@@ -370,8 +368,13 @@ export default function Dashboard({ library = false }: { library?: boolean }) {
   const { search } = useLocation()
   // Home and the journal share a route component. Initialize filters from the new URL.
   const viewKey = library ? 'journal' + search : 'home'
+  const loadingView = library ? 'journal' : 'home'
   if (offline?.localMode && !offline.ready)
-    return <LoadingState>Opening your offline journal…</LoadingState>
+    return (
+      <WorkspaceLoading view={loadingView}>
+        Opening your offline journal…
+      </WorkspaceLoading>
+    )
   if (offline?.localMode && offline.device)
     return (
       <OfflineDashboard
@@ -379,12 +382,23 @@ export default function Dashboard({ library = false }: { library?: boolean }) {
         library={library}
       />
     )
-  if (loading) return <LoadingState>Restoring your account…</LoadingState>
+  if (loading)
+    return (
+      <WorkspaceLoading view={loadingView}>
+        Restoring your account…
+      </WorkspaceLoading>
+    )
   if (session && !journalEnabled) return <CloudUnavailable />
   if (session)
     return (
       <RequireAccount>
-        <Suspense fallback={<LoadingState>Opening your journal…</LoadingState>}>
+        <Suspense
+          fallback={
+            <WorkspaceLoading view={loadingView}>
+              {library ? 'Opening your journal…' : 'Opening your home…'}
+            </WorkspaceLoading>
+          }
+        >
           <CloudDashboard
             key={session.user.id + ':' + viewKey}
             library={library}

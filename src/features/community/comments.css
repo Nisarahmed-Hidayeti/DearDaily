@@ -819,6 +819,7 @@
 .activity-screen .home-week-day .day-check {
   display: none;
 }
+.activity-screen .is-frozen .day-check,
 .activity-screen .is-written .day-check {
   display: grid;
   position: absolute;

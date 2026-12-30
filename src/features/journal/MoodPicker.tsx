@@ -1,4 +1,4 @@
-import { availableMoods, moodOptions, type Mood } from './entryMetadata'
+import { moodOptions, type Mood } from './entryMetadata'
 import { useState } from 'react'
 export function MoodPicker({
   value,
@@ -12,8 +12,6 @@ export function MoodPicker({
   preview?: boolean
 }) {
   const [open, setOpen] = useState(preview)
-  const [all, setAll] = useState(false)
-  const options = preview || all ? moodOptions : availableMoods
   return (
     <fieldset disabled={disabled} className="mood-picker">
       <legend>Mood (optional)</legend>
@@ -33,7 +31,7 @@ export function MoodPicker({
       {open && (
         <>
           <div className="moods">
-            {options.map(([mood, icon]) => (
+            {moodOptions.map(([mood, icon]) => (
               <button
                 type="button"
                 key={mood}
@@ -51,15 +49,6 @@ export function MoodPicker({
               </button>
             ))}
           </div>
-          {!preview && (
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => setAll(!all)}
-            >
-              {all ? 'Show fewer moods' : 'All moods'}
-            </button>
-          )}
         </>
       )}
     </fieldset>

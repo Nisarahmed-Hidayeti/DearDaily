@@ -1,6 +1,6 @@
 import { QuickDraftProvider } from '../features/dashboard/HomeWriting'
 import { OwnProfileAvatar } from '../features/profile-images/ProfileImage'
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState, useEffect, Suspense } from 'react'
 import { communityEnabled } from '../features/community/communityApi'
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom'
 import {
@@ -13,9 +13,16 @@ import {
   UserRound,
   LogOut,
 } from 'lucide-react'
-import { Logo, Modal } from '../components/Shared'
+import {
+  LoadingState,
+  Logo,
+  Modal,
+  WorkspaceLoading,
+  type WorkspaceLoadingView,
+} from '../components/Shared'
 import { useAuth } from '../features/auth/AuthProvider'
 import type { ThemeId } from '../features/theme/themes'
+import { ExploreLoading } from '../features/explore/ExploreLoading'
 import './workspace.css'
 const navigation = [
   { to: '/', label: 'Home', icon: House },
@@ -30,6 +37,31 @@ export default function Shell() {
     pathname === '/app/write' ||
     pathname.startsWith('/app/write/') ||
     pathname === '/dev/editor-workshop'
+  const loadingView: WorkspaceLoadingView | null =
+    pathname === '/' || pathname === '/app'
+      ? 'home'
+      : pathname === '/app/journal'
+        ? 'journal'
+        : pathname.startsWith('/app/write')
+          ? 'write'
+          : pathname.startsWith('/explore')
+            ? 'explore'
+            : null
+  const routeLoading = pathname.startsWith('/explore') ? (
+    <ExploreLoading />
+  ) : loadingView ? (
+    <WorkspaceLoading view={loadingView}>
+      {loadingView === 'home'
+        ? 'Opening your home…'
+        : loadingView === 'journal'
+          ? 'Opening your journal…'
+          : loadingView === 'write'
+            ? 'Preparing your writing space…'
+            : 'Opening Explore…'}
+    </WorkspaceLoading>
+  ) : (
+    <LoadingState>Opening your space…</LoadingState>
+  )
   const [previewTheme, setPreviewTheme] = useState<ThemeId>()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -165,9 +197,11 @@ export default function Shell() {
         </header>
         <main id="main" tabIndex={-1}>
           <QuickDraftProvider key={session?.user.id ?? 'guest'}>
-            <Outlet
-              context={import.meta.env.DEV ? { setPreviewTheme } : undefined}
-            />
+            <Suspense fallback={routeLoading}>
+              <Outlet
+                context={import.meta.env.DEV ? { setPreviewTheme } : undefined}
+              />
+            </Suspense>
           </QuickDraftProvider>
         </main>
       </div>

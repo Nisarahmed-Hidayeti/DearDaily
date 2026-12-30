@@ -171,3 +171,113 @@ export function LoadingState({ children }: { children: ReactNode }) {
     </p>
   )
 }
+
+export type WorkspaceLoadingView = 'home' | 'journal' | 'write' | 'explore'
+
+export function WorkspaceLoading({
+  view,
+  children,
+  embedded = false,
+}: {
+  view: WorkspaceLoadingView
+  children: ReactNode
+  embedded?: boolean
+}) {
+  return (
+    <section
+      className={`workspace-loading workspace-loading-${view}${embedded ? ' is-embedded' : ''}`}
+      aria-busy="true"
+    >
+      <p className="workspace-loading-status" role="status">
+        <span className="workspace-loading-mark" aria-hidden="true">
+          ✧
+        </span>
+        <span>{children}</span>
+      </p>
+      <div className="workspace-loading-skeleton" aria-hidden="true">
+        {!embedded && (
+          <div className="workspace-loading-heading">
+            <span className="workspace-skeleton-block is-heading" />
+            <span className="workspace-skeleton-block is-subheading" />
+          </div>
+        )}
+        {view === 'home' && (
+          <>
+            <div className="workspace-loading-home-line">
+              <span className="workspace-skeleton-block is-short" />
+              <span className="workspace-skeleton-block is-date" />
+            </div>
+            <div className="workspace-loading-memory workspace-skeleton-panel">
+              <span className="workspace-skeleton-block is-label" />
+              <span className="workspace-skeleton-block is-memory-title" />
+              <span className="workspace-skeleton-block is-memory-date" />
+            </div>
+            <div className="workspace-loading-compose workspace-skeleton-panel">
+              <span className="workspace-skeleton-block is-compose-title" />
+              <span className="workspace-skeleton-block is-compose-line" />
+            </div>
+            <div className="workspace-loading-prompt-row">
+              <span className="workspace-skeleton-panel" />
+              <span className="workspace-skeleton-panel" />
+            </div>
+          </>
+        )}
+        {view === 'journal' && (
+          <>
+            {!embedded && (
+              <div className="workspace-loading-filter-row">
+                <span className="workspace-skeleton-panel" />
+                <span className="workspace-skeleton-panel" />
+                <span className="workspace-skeleton-panel" />
+              </div>
+            )}
+            <div className="workspace-loading-card-grid">
+              {[0, 1, 2, 3].map((item) => (
+                <div className="workspace-loading-journal-card" key={item}>
+                  <span className="workspace-skeleton-panel" />
+                  <span className="workspace-skeleton-block is-card-title" />
+                  <span className="workspace-skeleton-block is-card-meta" />
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        {view === 'write' && (
+          <div className="workspace-loading-paper workspace-skeleton-panel">
+            <div className="workspace-loading-paper-tools">
+              <span className="workspace-skeleton-panel" />
+              <span className="workspace-skeleton-panel" />
+            </div>
+            <span className="workspace-skeleton-block is-paper-title" />
+            <span className="workspace-skeleton-block is-paper-line" />
+            <span className="workspace-skeleton-block is-paper-line" />
+            <span className="workspace-skeleton-block is-paper-line is-paper-line-short" />
+          </div>
+        )}
+        {view === 'explore' && (
+          <>
+            {!embedded && (
+              <>
+                <span className="workspace-loading-search workspace-skeleton-panel" />
+                <div className="workspace-loading-filter-row">
+                  {[0, 1, 2, 3].map((item) => (
+                    <span className="workspace-skeleton-panel" key={item} />
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="workspace-loading-card-grid workspace-loading-explore-grid">
+              {[0, 1, 2].map((item) => (
+                <div className="workspace-loading-explore-card" key={item}>
+                  <span className="workspace-skeleton-panel" />
+                  <span className="workspace-skeleton-block is-card-title" />
+                  <span className="workspace-skeleton-block is-card-meta" />
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}

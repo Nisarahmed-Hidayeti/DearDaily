@@ -1,3 +1,4 @@
+import { calculateWritingStreak } from './writingStreak'
 import type { ActivityDay } from '../../data/demo'
 import { localDay } from './journalApi'
 import type { JournalEntry } from './journalApi'
@@ -8,18 +9,7 @@ export function journalStats(
   const counts = new Map<string, number>()
   for (const { entry_date } of rows)
     counts.set(entry_date, (counts.get(entry_date) ?? 0) + 1)
-  const cursor = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate(),
-    12,
-  )
-  if (!counts.has(localDay(cursor))) cursor.setDate(cursor.getDate() - 1)
-  let streak = 0
-  while (counts.has(localDay(cursor))) {
-    streak++
-    cursor.setDate(cursor.getDate() - 1)
-  }
+  const streak = calculateWritingStreak(counts.keys(), localDay(today))
   const end = new Date(
     today.getFullYear(),
     today.getMonth(),

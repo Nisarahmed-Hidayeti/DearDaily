@@ -5,8 +5,13 @@ import { journalEnabled } from '../journal/journalApi'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, LockKeyhole } from 'lucide-react'
-import { Logo } from '../../components/Shared'
+import {
+  LoadingState,
+  Logo,
+  WorkspaceLoading,
+} from '../../components/Shared'
 import { useAuth } from './AuthProvider'
+import { ExploreLoading } from '../explore/ExploreLoading'
 import { authConfig } from '../../lib/supabase/client'
 import { authRedirect, safeNext } from '../../lib/supabase/config'
 import './auth.css'
@@ -1012,14 +1017,13 @@ function AccountAssuranceGate({
   }
 
   if (state.status === 'ready') return children
+  if (state.status === 'checking') return <AccountAssuranceLoading />
   return (
     <main id="main" tabIndex={-1} className="auth-layout account-mfa-prompt">
       <Logo />
       <section className="panel auth-card" aria-labelledby="mfa-title">
         <h1 id="mfa-title">Verify your sign-in</h1>
-        {state.status === 'checking' ? (
-          <p role="status">Checking your account security…</p>
-        ) : state.status === 'error' ? (
+        {state.status === 'error' ? (
           <>
             <p role="alert">{state.message}</p>
             <button
@@ -1167,4 +1171,22 @@ function AccountAssuranceGate({
       </section>
     </main>
   )
+}
+
+function AccountAssuranceLoading() {
+  const { pathname } = useLocation()
+  if (pathname.startsWith('/explore')) return <ExploreLoading />
+  if (pathname === '/' || pathname === '/app')
+    return <WorkspaceLoading view="home">Opening your home…</WorkspaceLoading>
+  if (pathname === '/app/journal')
+    return (
+      <WorkspaceLoading view="journal">Opening your journal…</WorkspaceLoading>
+    )
+  if (pathname.startsWith('/app/write'))
+    return (
+      <WorkspaceLoading view="write">
+        Preparing your writing space…
+      </WorkspaceLoading>
+    )
+  return <LoadingState>Opening your space…</LoadingState>
 }

@@ -10,7 +10,6 @@ import {
   ChevronRight,
   EyeOff,
   ImagePlus,
-  Sparkles,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Logo, Modal } from '../../components/Shared'
@@ -27,6 +26,8 @@ import {
   WritingIdeas,
   type SaveThought,
 } from './HomeWriting'
+import { calculateWritingStreak } from '../journal/writingStreak'
+import { StreakBadge } from './StreakBadge'
 import './home.css'
 
 // One seed per page load gives Home a fresh rotation without randomizing during render.
@@ -232,16 +233,13 @@ export function HomeSanctuary({
   activeDates = [],
   onSaveThought,
   calendarState = 'ready',
-  streak = 0,
+  streak,
   activity,
   onWeekChange,
   onUseArtwork,
   workspaceKey = 'guest',
 }: HomeSanctuaryProps) {
   const { today, period } = useLocalTime()
-  const todayWritten =
-    activeDates.includes(today) ||
-    recentEntries.some((entry) => entry.entry_date === today)
   const showGuestActivity = useMobileActivityLink()
   const PeriodIcon = [Sunrise, Sun, Sunset, Moon][period]
   const hiddenKey = `deardaily.home-hidden.v1:${workspaceKey}`
@@ -302,52 +300,11 @@ export function HomeSanctuary({
       ...recentEntries.map((entry) => entry.entry_date),
     ]),
   ]
-  const [displayedStreak, setDisplayedStreak] = useState(() =>
-    todayWritten ? Math.max(0, streak - 1) : streak,
-  )
-  const [streakCelebrating, setStreakCelebrating] = useState(todayWritten)
+  const displayStreak = streak ?? calculateWritingStreak(activeDates, today)
   const shownIndex = Math.min(activeIndex, Math.max(0, selected.length - 1))
   const current = selected[shownIndex]
   const selectedMemoryCount = selected.length
   const firstSelectedMemoryId = selected[0]?.id
-  const streakLabel = `${streak} day${
-    streak === 1 ? '' : 's'
-  } writing streak${todayWritten ? ', written today' : ', not written today'}`
-
-  useEffect(() => {
-    const reduceMotion =
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    if (!todayWritten || reduceMotion) {
-      const frame = window.requestAnimationFrame(() => {
-        setDisplayedStreak(streak)
-        setStreakCelebrating(false)
-      })
-      return () => window.cancelAnimationFrame(frame)
-    }
-
-    const from = Math.max(0, streak - 1)
-    const duration = 560
-    const startedAt = performance.now()
-    let frame = 0
-    const countUp = (now: number) => {
-      const progress = Math.min(1, (now - startedAt) / duration)
-      const eased = 1 - (1 - progress) ** 3
-      setDisplayedStreak(Math.round(from + (streak - from) * eased))
-      if (progress < 1) frame = window.requestAnimationFrame(countUp)
-    }
-    frame = window.requestAnimationFrame(() => {
-      setDisplayedStreak(from)
-      setStreakCelebrating(true)
-      frame = window.requestAnimationFrame(countUp)
-    })
-    const settle = window.setTimeout(() => setStreakCelebrating(false), 900)
-
-    return () => {
-      window.cancelAnimationFrame(frame)
-      window.clearTimeout(settle)
-    }
-  }, [streak, todayWritten])
-
   useEffect(() => {
     if (!selectedMemoryCount) return
     try {
@@ -486,18 +443,15 @@ export function HomeSanctuary({
         <div className="home-dashboard-brand-row">
           <Logo />
           <div className="home-dashboard-actions">
-            <Link
-              to="/app/notifications"
-              key={`${streak}-${todayWritten}`}
-              className={`home-streak-home${todayWritten ? ' is-today' : ''}${
-                streakCelebrating ? ' is-celebrating' : ''
-              }`}
-              aria-label={`Open Activity Center. ${streakLabel}`}
-              title={`Activity Center · ${streakLabel}`}
-            >
-              <Sparkles size={17} aria-hidden="true" />
-              <span className="home-streak-count">{displayedStreak}</span>
-            </Link>
+            <StreakBadge
+              activeDates={activeDates}
+              today={today}
+              count={displayStreak}
+              workspace={workspaceKey}
+              calendarState={calendarState}
+              weekOffset={weekOffset}
+              onWeekChange={changeWeek}
+            />
             {showGuestActivity ? (
               <Link
                 className="home-activity-trigger home-activity-guest"
