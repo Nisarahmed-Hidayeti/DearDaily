@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,10 +20,7 @@ import { PageCover } from '../rich-editor/PageCover'
 import type { PhotoCoverId } from '../rich-editor/covers'
 import type { HomeMemory } from './homeMemories'
 import { WritingDays, type WritingCalendarState } from './WritingDays'
-import {
-  memoryAgeLabel,
-  suggestedCover,
-} from './homeMemories'
+import { memoryAgeLabel, suggestedCover } from './homeMemories'
 import {
   DailyScene,
   QuickEntry,
@@ -55,8 +46,7 @@ function shuffleMemories<T>(entries: T[], seed: number) {
 function useMobileActivityLink() {
   const query = '(max-width: 767px)'
   const matchesMobile = () =>
-    typeof window !== 'undefined' &&
-    window.matchMedia?.(query).matches === true
+    typeof window !== 'undefined' && window.matchMedia?.(query).matches === true
   const [mobile, setMobile] = useState(matchesMobile)
 
   useEffect(() => {
@@ -158,7 +148,11 @@ function readLeadHistory(key: string) {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
     return Array.isArray(value)
-      ? [...new Set(value.filter((id): id is string => typeof id === 'string'))].slice(-500)
+      ? [
+          ...new Set(
+            value.filter((id): id is string => typeof id === 'string'),
+          ),
+        ].slice(-500)
       : []
   } catch {
     return []
@@ -302,10 +296,12 @@ export function HomeSanctuary({
     undo: () => Promise<boolean>
   } | null>(null)
   const memoryTrack = useRef<HTMLDivElement>(null)
-  const writtenDates = [...new Set([
-    ...activeDates,
-    ...recentEntries.map((entry) => entry.entry_date),
-  ])]
+  const writtenDates = [
+    ...new Set([
+      ...activeDates,
+      ...recentEntries.map((entry) => entry.entry_date),
+    ]),
+  ]
   const [displayedStreak, setDisplayedStreak] = useState(() =>
     todayWritten ? Math.max(0, streak - 1) : streak,
   )
@@ -359,7 +355,12 @@ export function HomeSanctuary({
     } catch {
       // Home still works when browser storage is unavailable.
     }
-  }, [firstSelectedMemoryId, rotationKey, selectedMemoryCount, selection.seenIds])
+  }, [
+    firstSelectedMemoryId,
+    rotationKey,
+    selectedMemoryCount,
+    selection.seenIds,
+  ])
   const visibleMemories = selected.map((entry) => {
     const cover = appliedArtwork[entry.id]
     return cover
@@ -485,30 +486,30 @@ export function HomeSanctuary({
         <div className="home-dashboard-brand-row">
           <Logo />
           <div className="home-dashboard-actions">
-            <span
+            <Link
+              to="/app/notifications"
               key={`${streak}-${todayWritten}`}
               className={`home-streak-home${todayWritten ? ' is-today' : ''}${
                 streakCelebrating ? ' is-celebrating' : ''
               }`}
-              role="img"
-              aria-label={streakLabel}
-              title={streakLabel}
+              aria-label={`Open Activity Center. ${streakLabel}`}
+              title={`Activity Center · ${streakLabel}`}
             >
               <Sparkles size={17} aria-hidden="true" />
               <span className="home-streak-count">{displayedStreak}</span>
-            </span>
-          {showGuestActivity ? (
-            <Link
-              className="home-activity-trigger home-activity-guest"
-              to="/app/notifications"
-              aria-label="Activity"
-              title="Activity"
-            >
-              <Heart size={20} aria-hidden="true" />
             </Link>
-          ) : (
-            activity
-          )}
+            {showGuestActivity ? (
+              <Link
+                className="home-activity-trigger home-activity-guest"
+                to="/app/notifications"
+                aria-label="Activity"
+                title="Activity"
+              >
+                <Heart size={20} aria-hidden="true" />
+              </Link>
+            ) : (
+              activity
+            )}
           </div>
         </div>
         <div className="home-dashboard-copy">
@@ -552,7 +553,10 @@ export function HomeSanctuary({
                     aria-label={`Memory ${index + 1} of ${selected.length}`}
                     data-memory-index={index}
                   >
-                    <div className="home-memory-header" aria-hidden={index !== shownIndex}>
+                    <div
+                      className="home-memory-header"
+                      aria-hidden={index !== shownIndex}
+                    >
                       <span>From your journal</span>
                       {selected.length > 1 && (
                         <span className="home-memory-count">
@@ -617,7 +621,7 @@ export function HomeSanctuary({
                             }
                             aria-label={`Choose artwork for ${entryTitle(entry.title, entry.entry_date)}`}
                           >
-                          <ImagePlus size={14} aria-hidden="true" />
+                            <ImagePlus size={14} aria-hidden="true" />
                           </button>
                         )}
                         <button
