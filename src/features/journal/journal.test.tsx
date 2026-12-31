@@ -2,13 +2,19 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useJournalEntry } from './useJournalEntry'
 import { journalStats } from './journalStats'
-import { JournalSaveError, newDraft, saveEntry } from './journalApi'
+import {
+  JournalSaveError,
+  newDraft,
+  removeEntry,
+  saveEntry,
+} from './journalApi'
 import type { JournalEntry } from './journalApi'
 vi.mock('../auth/AuthProvider', () => ({
   useAuth: () => ({ client: {}, session: { user: { id: 'test-owner' } } }),
 }))
 vi.mock('./journalApi', async (original) => ({
   ...(await original<typeof import('./journalApi')>()),
+  removeEntry: vi.fn(),
   saveEntry: vi.fn(),
   readStories: vi.fn().mockResolvedValue([]),
 }))
@@ -123,6 +129,47 @@ describe('journal save lifecycle', () => {
     })
     expect(result.current.dirty).toBe(true)
     expect(result.current.error).toContain('cloud entry may have changed')
+  })
+  it('removes a saved row when its content is cleared completely', async () => {
+    vi.clearAllMocks()
+    vi.mocked(saveEntry).mockImplementation(
+      async (_client, userId, id, draft, version) => ({
+        ...draft,
+        id,
+        user_id: userId,
+        version: (version ?? 0) + 1,
+        created_at: 'now',
+        updated_at: 'now',
+      }),
+    )
+    vi.mocked(removeEntry).mockResolvedValue()
+    const { result } = renderHook(() => useJournalEntry())
+    await act(async () => {
+      result.current.setDraft({
+        ...newDraft(),
+        title: 'A saved page',
+        body: 'Writing for today',
+      })
+    })
+    await act(async () => {
+      await result.current.save()
+    })
+    expect(result.current.row?.version).toBe(1)
+    await act(async () => {
+      result.current.setDraft(newDraft())
+    })
+    await act(async () => {
+      await result.current.save()
+    })
+    expect(removeEntry).toHaveBeenCalledWith(
+      {},
+      'test-owner',
+      result.current.id,
+      1,
+    )
+    expect(saveEntry).toHaveBeenCalledOnce()
+    expect(result.current.row).toBeNull()
+    expect(result.current.dirty).toBe(false)
   })
 })
 describe('honest journal statistics', () => {
