@@ -233,7 +233,7 @@ export function HomeSanctuary({
   activeDates = [],
   onSaveThought,
   calendarState = 'ready',
-  streak,
+  streak: accountStreak,
   activity,
   onWeekChange,
   onUseArtwork,
@@ -294,13 +294,7 @@ export function HomeSanctuary({
     undo: () => Promise<boolean>
   } | null>(null)
   const memoryTrack = useRef<HTMLDivElement>(null)
-  const writtenDates = [
-    ...new Set([
-      ...activeDates,
-      ...recentEntries.map((entry) => entry.entry_date),
-    ]),
-  ]
-  const displayStreak = streak ?? calculateWritingStreak(activeDates, today)
+  const streak = accountStreak ?? calculateWritingStreak(activeDates, today)
   const shownIndex = Math.min(activeIndex, Math.max(0, selected.length - 1))
   const current = selected[shownIndex]
   const selectedMemoryCount = selected.length
@@ -446,11 +440,8 @@ export function HomeSanctuary({
             <StreakBadge
               activeDates={activeDates}
               today={today}
-              count={displayStreak}
+              count={streak}
               workspace={workspaceKey}
-              calendarState={calendarState}
-              weekOffset={weekOffset}
-              onWeekChange={changeWeek}
             />
             {showGuestActivity ? (
               <Link
@@ -636,7 +627,7 @@ export function HomeSanctuary({
         )}
         <div className="home-aside">
           <WritingDays
-            activeDates={writtenDates}
+            activeDates={activeDates}
             streak={streak}
             calendarState={calendarState}
             weekOffset={weekOffset}

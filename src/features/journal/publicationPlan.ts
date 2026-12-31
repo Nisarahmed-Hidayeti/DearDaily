@@ -58,13 +58,13 @@ export function publicationTags(value: string) {
 }
 
 /** Proposal only. No public write occurs before the final explicit confirmation. */
-export function proposedPublicationPlan(draft: { tags: string[] }): PublicationPlan {
+export function proposedPublicationPlan(): PublicationPlan {
   return {
-    // Keep category and identity separate; tags and mood follow the entry.
+    // Public metadata starts empty and stays separate from private entry metadata.
     category: 'Uncategorized',
-    tags: draft.tags.join(', '),
+    tags: '',
     byline: false,
     voiceNotes: false,
-    shareMood: true,
+    shareMood: false,
   }
 }

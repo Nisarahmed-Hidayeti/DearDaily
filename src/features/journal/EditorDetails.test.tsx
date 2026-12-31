@@ -196,7 +196,7 @@ it('opens the existing publish consent flow from a quick action without publishi
   expect(saveStoryCommentSettings).not.toHaveBeenCalled()
   expect(publishStory).not.toHaveBeenCalled()
 })
-it('uses private entry tags and category while keeping mood private', async () => {
+it('keeps existing public choices separate from private entry tags and mood', async () => {
   await showSharing()
   await waitFor(() =>
     expect(screen.getByLabelText('Entry title')).not.toHaveValue(''),
@@ -229,7 +229,7 @@ it('uses private entry tags and category while keeping mood private', async () =
       {
         public_username: 'quiet_writer',
         public_category: 'Travel',
-        public_tags: ['private-tag'],
+        public_tags: ['public', 'beta'],
         share_mood: false,
         share_voice_notes: false,
       },
@@ -250,7 +250,7 @@ it('uses private entry tags and category while keeping mood private', async () =
   expect(screen.getByRole('textbox', { name: 'Journal body' })).toBe(editor)
 }, 15000)
 
-it('shares the normal entry tags and category without sharing mood', async () => {
+it('keeps private entry tags and mood out of a new public story by default', async () => {
   vi.mocked(loadEntry).mockResolvedValue({
     ...fixture,
     writing_document: documentFromText(fixture.body),
@@ -283,7 +283,7 @@ it('shares the normal entry tags and category without sharing mood', async () =>
       {
         public_username: null,
         public_category: 'Uncategorized',
-        public_tags: ['private-tag'],
+        public_tags: [],
         share_mood: false,
         share_voice_notes: false,
       },

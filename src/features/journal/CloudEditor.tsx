@@ -280,14 +280,14 @@ function EntryForm({
     (state.publicMetadata
       ? {
           category: state.publicMetadata.public_category ?? 'Uncategorized',
-          tags: draft.tags.join(', '),
+          tags: state.publicMetadata.public_tags?.join(', ') ?? '',
           byline: !!state.publicMetadata.public_username,
           voiceNotes: false,
           shareMood: !!state.publicMetadata.public_mood,
         }
       : communityEnabled
         ? {
-            ...proposedPublicationPlan(draft),
+            ...proposedPublicationPlan(),
             byline: defaults.byline ?? false,
             shareMood: defaults.shareMood ?? false,
           }
@@ -332,7 +332,7 @@ function EntryForm({
   }
   let invalidPublicTags = false
   try {
-    publicationTags(draft.tags.join(', '))
+    publicationTags(plan.tags)
   } catch {
     invalidPublicTags = true
   }
@@ -998,7 +998,7 @@ function EntryForm({
                         public_username:
                           byline && profile?.visible ? profile.username : null,
                         public_category: plan.category,
-                        public_tags: publicationTags(draft.tags.join(', ')),
+                        public_tags: publicationTags(plan.tags),
                         share_voice_notes: shareVoiceNotes,
                         share_mood: shareMood,
                       }

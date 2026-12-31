@@ -227,13 +227,13 @@
   }
 
   .journal-library .journal-search-toolbar {
-    margin-top: 6px;
+    margin-top: 12px;
     padding-bottom: 4px;
   }
 
   .journal-library.dashboard .journal-search-toolbar,
   .journal-library .home-memories .journal-search-toolbar {
-    margin-top: 6px;
+    margin-top: 12px;
   }
 
   .journal-library.dashboard .journal-search-toolbar {
@@ -246,7 +246,7 @@
 
   .journal-library .journal-gallery,
   .journal-library .home-memories .journal-gallery {
-    margin-top: 0;
+    margin-top: 9px;
   }
 
   .explore-mobile-brand .logo {
