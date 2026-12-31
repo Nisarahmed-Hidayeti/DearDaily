@@ -58,7 +58,9 @@ it('prechecks both writing visibility defaults for a new account but waits for c
       defaultValues={{ streak: true, calendar: true }}
     />,
   )
-  expect(screen.getByRole('checkbox', { name: /Writing streak/ })).toBeChecked()
+  expect(
+    screen.getByRole('checkbox', { name: /Writing streak/ }),
+  ).toBeChecked()
   expect(
     screen.getByRole('checkbox', { name: /Writing calendar/ }),
   ).toBeChecked()
@@ -67,9 +69,7 @@ it('prechecks both writing visibility defaults for a new account but waits for c
   await userEvent.click(
     screen.getByRole('button', { name: 'Confirm updated sharing' }),
   )
-  expect(screen.getByRole('dialog')).toHaveTextContent(
-    'Journal entries, titles, moods and text stay private',
-  )
+  expect(screen.getByRole('dialog')).toHaveTextContent('Journal entries, titles, moods and text stay private')
   await userEvent.click(screen.getByRole('button', { name: 'Confirm sharing' }))
   expect(rpc).toHaveBeenCalledWith('set_my_new_account_writing_defaults', {
     show_streak: true,
@@ -101,9 +101,7 @@ it('lets a new account turn off both writing defaults without publishing either'
     screen.getByRole('checkbox', { name: /Writing calendar/ }),
   ).not.toBeChecked()
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(
-    screen.queryByRole('button', { name: 'Confirm updated sharing' }),
-  ).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Confirm updated sharing' })).toBeNull()
   expect(rpc).toHaveBeenCalledTimes(2)
   expect(rpc).toHaveBeenNthCalledWith(
     1,
@@ -188,10 +186,6 @@ it('describes both automatic disclosures, the calendar window, and the local tim
   expect(dialog).toHaveTextContent('11 weeks before this Monday through today')
   expect(dialog).toHaveTextContent('Monday-to-Sunday weeks')
   expect(dialog).toHaveTextContent(/time zone \(.+\)/)
-  expect(dialog).toHaveTextContent(
-    'backdated saved entry in that range is included',
-  )
-  expect(dialog).toHaveTextContent(
-    'Journal entries, titles, moods and text stay private',
-  )
+  expect(dialog).toHaveTextContent('backdated saved entry in that range is included')
+  expect(dialog).toHaveTextContent('Journal entries, titles, moods and text stay private')
 })

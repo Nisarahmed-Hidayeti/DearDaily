@@ -1,9 +1,6 @@
 /* Home owns its grid so that the legacy week and gallery rules cannot size it. */
 /* The shared shell keeps extra top padding; Home starts at the canvas edge. */
-.studio-shell
-  .studio-main
-  > main
-  > .page.dashboard:not(.editor-page):has(> .home-dashboard) {
+.studio-shell .studio-main > main > .page.dashboard:not(.editor-page):has(> .home-dashboard) {
   padding-top: 10px;
 }
 
@@ -305,12 +302,14 @@
 }
 .writing-streak.is-active > svg {
   color: var(--accent);
-  animation: streak-sparkle 4.8s ease-in-out infinite;
+  animation: streak-sparkle 650ms ease-in-out;
 }
 .writing-streak .streak-count {
   grid-area: count;
   font: 650 25px/1 var(--home-ui);
   font-variant-numeric: tabular-nums;
+}
+.writing-streak.is-active .streak-count {
   animation: streak-count-in 220ms ease-out both;
 }
 .writing-streak .streak-caption {
@@ -589,15 +588,13 @@
   color: var(--emphasis);
 }
 .home-dashboard .quick-footer button {
-  background: linear-gradient(110deg, var(--emphasis), var(--accent))
-    padding-box;
+  background: linear-gradient(110deg, var(--emphasis), var(--accent)) padding-box;
   color: var(--on-accent);
   font-weight: 650;
   padding-inline: 16px;
 }
 .home-dashboard .quick-footer button:disabled {
-  background: color-mix(in srgb, var(--emphasis) 68%, var(--home-paper))
-    padding-box;
+  background: color-mix(in srgb, var(--emphasis) 68%, var(--home-paper)) padding-box;
   opacity: 1;
 }
 .ideas-grid {
@@ -1401,85 +1398,6 @@
   color: var(--accent);
 }
 
-.home-dashboard .home-streak-home {
-  border: 0;
-  border-radius: 0;
-  color: var(--muted);
-  background: transparent;
-}
-
-.home-dashboard .home-streak-home > svg {
-  color: var(--muted);
-}
-
-.home-dashboard .home-streak-home.is-today {
-  color: var(--emphasis);
-  background: radial-gradient(
-    ellipse at center,
-    color-mix(in srgb, var(--accent) 20%, transparent) 0%,
-    color-mix(in srgb, var(--accent) 8%, transparent) 48%,
-    transparent 76%
-  );
-}
-
-.home-dashboard .home-streak-home.is-today > svg {
-  color: var(--accent);
-}
-
-.home-dashboard .home-streak-home.is-celebrating {
-  animation: home-streak-pop 850ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
-}
-
-.home-dashboard .home-streak-home.is-celebrating .home-streak-count {
-  display: inline-block;
-  animation: home-streak-count 560ms ease-out both;
-}
-
-@keyframes home-streak-pop {
-  0% {
-    transform: translateY(0) rotate(0) scale(1);
-    filter: none;
-  }
-  34% {
-    transform: translateY(-4px) rotate(7deg) scale(1.05);
-    filter: drop-shadow(
-      0 0 5px color-mix(in srgb, var(--accent) 42%, transparent)
-    );
-  }
-  64% {
-    transform: translateY(1px) rotate(-3deg) scale(0.99);
-    filter: drop-shadow(
-      0 0 2px color-mix(in srgb, var(--accent) 24%, transparent)
-    );
-  }
-  100% {
-    transform: translateY(0) rotate(0) scale(1);
-    filter: none;
-  }
-}
-
-@keyframes home-streak-count {
-  0% {
-    opacity: 0.55;
-    transform: translateY(5px) scale(0.84);
-  }
-  64% {
-    opacity: 1;
-    transform: translateY(-2px) scale(1.12);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-dashboard .home-streak-home.is-celebrating,
-  .home-dashboard .home-streak-home.is-celebrating .home-streak-count {
-    animation: none;
-  }
-}
-
 .home-dashboard .writing-days .writing-streak {
   min-width: 0;
   min-height: 42px;
@@ -1531,32 +1449,6 @@
   gap: 8px;
   flex: 0 0 auto;
 }
-.home-streak-home {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-width: 42px;
-  height: 42px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  background: var(--home-paper);
-  font: 650 13px/1 var(--home-ui);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  text-decoration: none;
-}
-.home-streak-home.is-active {
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
-  color: var(--emphasis);
-  background: color-mix(in srgb, var(--accent) 12%, var(--home-paper));
-}
-.home-streak-home.is-active svg {
-  color: var(--accent);
-  animation: streak-sparkle 4.8s ease-in-out infinite;
-}
 @media (max-width: 767px) {
   .page .home-dashboard {
     --home-gap: 10px;
@@ -1596,8 +1488,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      'brand'
-      'copy';
+      "brand"
+      "copy";
     gap: 7px;
     align-items: start;
   }
@@ -1675,10 +1567,6 @@
     width: 42px;
     height: 42px;
   }
-  .home-dashboard .home-streak-home {
-    font-size: 16px;
-  }
-  .home-dashboard .home-streak-home > svg,
   .home-dashboard .home-activity-trigger > svg {
     width: 20px;
     height: 20px;
@@ -1729,8 +1617,7 @@
     padding-inline: 15px;
   }
   .home-dashboard .quick-footer button:disabled {
-    background: color-mix(in srgb, var(--accent) 18%, var(--home-paper))
-      padding-box;
+    background: color-mix(in srgb, var(--accent) 18%, var(--home-paper)) padding-box;
     color: var(--emphasis);
   }
   .quick-footer button > svg {

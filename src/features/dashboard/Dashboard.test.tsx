@@ -19,15 +19,11 @@ vi.mock('../journal/localDrafts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../journal/localDrafts')>()),
   listDeviceDrafts: () => guestState.drafts,
 }))
-vi.mock('../journal/journalApi', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../journal/journalApi')>()
-  return {
-    ...original,
-    localDay: (date?: Date) =>
-      date ? original.localDay(date) : '2026-12-27',
-    readRecentHomeEntries: remote.recent,
-  }
-})
+vi.mock('../journal/journalApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../journal/journalApi')>()),
+  localDay: () => '2026-12-27',
+  readRecentHomeEntries: remote.recent,
+}))
 
 function guestEntry(
   id: string,
@@ -75,6 +71,9 @@ it('uses only browser-local saved guest drafts and never fetches or uploads them
   ).not.toBeInTheDocument()
   expect(remote.recent).not.toHaveBeenCalled()
   expect(remote.memory).not.toHaveBeenCalled()
+  expect(
+    screen.getByRole('link', { name: /^Open Activity Center\./ }),
+  ).toHaveAttribute('href', '/app/notifications')
   expect(
     screen.queryByRole('link', { name: 'Activity' }),
   ).not.toBeInTheDocument()
