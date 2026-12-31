@@ -172,6 +172,15 @@ function query(table: string) {
       )
       return q
     },
+    lte: (k: string, v: string) => {
+      filters.push((r) => String(r[k]) <= v)
+      return q
+    },
+    gte: (k: string, v: string) => {
+      filters.push((r) => String(r[k]) >= v)
+      return q
+    },
+    abortSignal: () => q,
     returns: () => q,
     order: () => q,
     neq: (k: string, v: unknown) => {
@@ -218,6 +227,29 @@ const listeners = new Set<(event: string, value: Session | null) => void>()
 const client = {
   from: query,
   rpc: async (name: string) => {
+    if (name === 'private_journal_page_after_v3')
+      return {
+        data: tables.journal_entries.map((entry) => ({
+          ...entry,
+          cover: (entry.writing_document as { page?: unknown })?.page,
+        })),
+        error: null,
+      }
+    if (name === 'private_journal_overview') {
+      const activity: Record<string, number> = {}
+      let words = 0
+      for (const entry of tables.journal_entries) {
+        const day = String(entry.entry_date)
+        activity[day] = (activity[day] ?? 0) + 1
+        words += String(entry.body ?? '')
+          .split(/\s+/)
+          .filter(Boolean).length
+      }
+      return {
+        data: { total: tables.journal_entries.length, words, activity },
+        error: null,
+      }
+    }
     if (name === 'my_profile_images')
       return {
         data: {
@@ -249,6 +281,12 @@ const client = {
     return { data: [], error: null }
   },
   auth: {
+    mfa: {
+      getAuthenticatorAssuranceLevel: async () => ({
+        data: { currentLevel: 'aal1', nextLevel: 'aal1' },
+        error: null,
+      }),
+    },
     getSession: async () => ({ data: { session }, error: null }),
     getUser: async () => ({ data: { user: session.user }, error: null }),
     onAuthStateChange: (cb: (event: string, value: Session | null) => void) => {

@@ -845,15 +845,11 @@
 
 /* The cover control follows the writing-paper inset; keep a clear step to the title. */
 .editor-page .writing-paper > .page-appearance-controls {
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 
 /* Keep the desktop music control compact while retaining a generous hit target. */
 @media (min-width: 1101px) {
-  .editor-page .writing-paper > .page-appearance-controls {
-    margin-bottom: 8px;
-  }
-
   .editor-page .editor-title-row .story-youtube-toggle {
     width: 64px;
   }

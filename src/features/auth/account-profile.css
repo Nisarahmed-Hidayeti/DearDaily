@@ -1,0 +1,429 @@
+.studio-shell .page.writer-account {
+  padding-block: calc(6px + env(safe-area-inset-top)) 28px;
+}
+.writer-profile {
+  max-width: 840px;
+  margin-inline: auto;
+  --portrait: clamp(82px, 19vw, 120px);
+  --inset: clamp(4px, 1vw, 14px);
+}
+.writer-top,
+.writer-summary,
+.writer-meta,
+.writer-actions,
+.writer-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.writer-top {
+  min-height: 50px;
+  margin: 0 -8px 6px 1px;
+  font:
+    650 clamp(17px, 4.8vw, 22px)/1.25 system-ui,
+    sans-serif;
+  letter-spacing: -0.035em;
+}
+.writer-top > svg {
+  color: var(--emphasis);
+  flex: none;
+}
+.writer-top span {
+  overflow-wrap: anywhere;
+}
+.writer-top button {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+}
+.writer-top button:hover {
+  background: var(--surface-hover);
+}
+.writer-banner {
+  height: clamp(100px, 28vw, 210px);
+  background: var(--surface);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.writer-banner .profile-image {
+  display: grid;
+}
+.writer-banner .profile-image > .writer-landscape {
+  object-position: 50% 27%;
+}
+.writer-summary {
+  padding-inline: var(--inset);
+  gap: clamp(8px, 2.8vw, 32px);
+}
+.writer-avatar {
+  flex: none;
+  width: var(--portrait);
+  aspect-ratio: 1;
+  margin-top: calc(var(--portrait) * -0.4);
+  padding: 2px;
+  position: relative;
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    var(--emphasis),
+    var(--accent) 55%,
+    var(--border)
+  );
+  box-shadow: 0 0 0 4px var(--bg);
+}
+.writer-avatar .profile-image {
+  background: color-mix(in srgb, var(--accent) 12%, var(--elevated));
+  border: 3px solid var(--bg);
+  border-radius: inherit;
+  font: 500 calc(var(--portrait) * 0.46)/1 var(--serif);
+  color: var(--emphasis);
+}
+.writer-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font:
+    500 12px/1.2 system-ui,
+    sans-serif;
+  padding-top: 9px;
+}
+.writer-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.writer-stats strong,
+.writer-stats button.streak-trigger {
+  color: var(--text);
+  font:
+    650 clamp(17px, 4vw, 22px)/1.2 system-ui,
+    sans-serif;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.writer-stats button.streak-trigger {
+  min-height: 0;
+  position: relative;
+  padding: 0;
+}
+.writer-stats button.streak-trigger::after {
+  content: '';
+  position: absolute;
+  inset: -6px -6px -19px;
+}
+.writer-stats .streak-trigger .streak-mark {
+  color: var(--text);
+  gap: 3px;
+}
+.writer-stats .streak-trigger .streak-star {
+  width: 0.92em;
+  color: var(--accent);
+}
+.writer-bio {
+  margin: 12px var(--inset) 14px;
+  overflow-wrap: anywhere;
+}
+.writer-bio h1 {
+  font: 550 clamp(23px, 4vw, 32px)/1.2 var(--serif);
+  letter-spacing: -0.035em;
+}
+.writer-bio p {
+  font: 400 15px/1.5 var(--serif);
+  margin-top: 5px;
+  white-space: pre-line;
+  max-width: 66ch;
+}
+.writer-meta {
+  flex-wrap: wrap;
+  gap: 5px 15px;
+  margin-top: 7px;
+  color: var(--muted);
+  font:
+    500 12px/1.45 system-ui,
+    sans-serif;
+}
+.writer-meta > * {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.writer-meta a,
+.writer-more,
+.writer-empty a,
+.writer-alert button {
+  color: var(--emphasis);
+}
+.writer-actions > * {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  padding: 8px 4px;
+  min-height: 42px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--elevated);
+  font:
+    600 13px/1.25 system-ui,
+    sans-serif;
+  text-align: center;
+}
+.writer-actions > :first-child {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+.writer-actions > :hover {
+  filter: brightness(1.08);
+}
+.writer-tabs {
+  gap: 0;
+  margin: 12px 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+.writer-tabs button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  min-height: 45px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font:
+    600 13px/1.2 system-ui,
+    sans-serif;
+}
+.writer-tabs svg {
+  width: 17px;
+  height: 17px;
+}
+.writer-tabs button[aria-pressed='true'] {
+  color: var(--emphasis);
+  border-color: var(--accent);
+}
+.writer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.writer-grid > * {
+  width: 100%;
+  min-width: 0;
+  position: relative;
+  aspect-ratio: 4/5;
+  background: var(--surface);
+  overflow: hidden;
+  border-radius: 8px;
+  isolation: isolate;
+}
+.writer-tile img,
+.writer-tile .writer-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  border-radius: 0;
+  object-fit: cover;
+}
+.writer-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    transparent 23%,
+    rgb(10 5 22 / 18%) 42%,
+    rgb(10 5 22 / 88%)
+  );
+}
+.writer-tile > span {
+  position: absolute;
+  inset: auto 8px 10px;
+  color: white;
+  text-shadow: 0 1px 5px #100821a6;
+  z-index: 1;
+  font: 500 clamp(13px, 3.4vw, 21px)/1.22 var(--serif);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.writer-pin {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  color: white;
+  filter: drop-shadow(0 1px 3px #170624);
+  transform: rotate(28deg);
+}
+.writer-more,
+.writer-alert,
+.writer-empty {
+  text-align: center;
+  display: block;
+  padding: 16px 4px;
+}
+.writer-empty {
+  padding-top: 32px;
+  color: var(--muted);
+}
+.writer-empty h2 {
+  font: 500 22px/1.3 var(--serif);
+  margin: 8px 0;
+  color: var(--text);
+}
+.writer-profile .activity {
+  margin: 12px auto;
+  max-width: 530px;
+}
+.writer-profile .activity-calendar {
+  margin-inline: auto;
+}
+.writer-profile .activity h2 {
+  font-size: 22px;
+}
+.writer-alert button {
+  text-decoration: underline;
+}
+.writer-settings .modal-header {
+  align-items: center;
+}
+.writer-options {
+  margin-top: 12px;
+  font:
+    500 14px/1.45 system-ui,
+    sans-serif;
+}
+.writer-options > :is(a, button),
+.writer-options summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 2px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+}
+.writer-options summary::-webkit-details-marker {
+  display: none;
+}
+.writer-options summary:hover {
+  color: var(--emphasis);
+}
+.writer-options svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  color: var(--emphasis);
+}
+.writer-options svg + svg {
+  margin-left: auto;
+  width: 16px;
+  color: var(--muted);
+}
+.writer-options details[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.writer-options dl {
+  padding-block: 12px 4px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 12px;
+  font-size: 13px;
+}
+.writer-options dt {
+  color: var(--muted);
+}
+.writer-options dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.writer-options form {
+  padding-bottom: 12px;
+}
+.writer-options input {
+  width: 100%;
+  margin-top: 6px;
+  font-size: 16px;
+}
+.writer-options form .button {
+  width: 100%;
+}
+.writer-settings .writer-options p {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+}
+@media (max-width: 370px) {
+  .writer-stats {
+    font-size: 11px;
+  }
+  .writer-actions > * {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .writer-tabs button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .writer-profile .activity {
+    --cell-size: 14px;
+    --cell-gap: 3px;
+    padding: 12px;
+  }
+}
+@media (min-width: 768px) {
+  .studio-shell .page.writer-account {
+    padding-top: 20px;
+  }
+  .writer-top {
+    margin-bottom: 12px;
+  }
+  .writer-stats {
+    max-width: 450px;
+    font-size: 14px;
+  }
+  .writer-actions {
+    max-width: 440px;
+    margin-inline: var(--inset);
+  }
+  .writer-bio {
+    margin-block: 20px;
+  }
+  .writer-grid {
+    gap: 10px;
+  }
+  .writer-tile {
+    aspect-ratio: 1;
+    border-radius: 13px;
+  }
+  .writer-tile > span {
+    inset: auto 16px 18px;
+  }
+  .writer-tabs {
+    margin: 20px 0 14px;
+  }
+  .writer-tabs button {
+    font-size: 15px;
+  }
+}
+.writer-profile dialog.streak-sheet {
+  margin: auto;
+}

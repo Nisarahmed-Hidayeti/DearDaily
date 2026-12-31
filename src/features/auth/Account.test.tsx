@@ -20,7 +20,10 @@ vi.mock('./AuthProvider', () => ({
   }),
 }))
 vi.mock('../community/communityApi', () => ({ communityEnabled: false }))
-vi.mock('../journal/journalApi', () => ({ journalEnabled: true }))
+vi.mock('../journal/journalApi', () => ({
+  journalEnabled: true,
+  localDay: () => '2026-11-08',
+}))
 function mount() {
   render(
     <MemoryRouter initialEntries={['/account']}>
@@ -36,6 +39,9 @@ describe('account logout honesty', () => {
   it('stays on account and explains when logout fails', async () => {
     mocks.signOut.mockResolvedValue(false)
     mount()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Account settings' }),
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Sign-out could not be confirmed',
@@ -45,6 +51,9 @@ describe('account logout honesty', () => {
   it('navigates home only after logout is confirmed', async () => {
     mocks.signOut.mockResolvedValue(true)
     mount()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Account settings' }),
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(
       await screen.findByRole('heading', { name: 'Signed out destination' }),

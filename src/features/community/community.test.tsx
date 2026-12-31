@@ -428,45 +428,37 @@ describe('public profile removal confirmation', () => {
   })
 })
 
-it('removes an own public profile only after its confirmation dialog', async () => {
+it('keeps profile removal out of the profile editor', async () => {
   auth.session = null
-  const eq = vi.fn().mockResolvedValue({ error: null })
-  const rpc = vi
-    .fn()
-    .mockResolvedValueOnce({
-      data: {
-        username: 'synthetic_writer',
-        display_name: 'Synthetic',
-        bio: '',
-        avatar: 'leaf',
-        visible: false,
-        joined_month: null,
-      },
-      error: null,
-    })
-    .mockResolvedValue({ data: null, error: null })
+  const rpc = vi.fn(async (name: string) => ({
+    data: name === 'my_public_profile'
+      ? {
+          username: 'synthetic_writer',
+          display_name: 'Synthetic',
+          bio: '',
+          avatar: 'leaf',
+          visible: false,
+          joined_month: null,
+        }
+      : null,
+    error: null,
+  }))
   auth.client = {
     rpc,
-    from: () => ({ delete: () => ({ eq }), ...ownStoryPreferences() }),
+    from: () => ownStoryPreferences(),
   }
   render(
     <MemoryRouter>
       <ProfileSettings />
     </MemoryRouter>,
   )
-  await userEvent.click(
-    await screen.findByRole('button', { name: 'Remove public profile' }),
-  )
-  expect(eq).not.toHaveBeenCalled()
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Confirm profile removal' }),
-  )
+  await screen.findByDisplayValue('synthetic_writer')
   expect(
-    await screen.findByText(
-      'Public profile removed. Your private account and journals remain unchanged.',
-    ),
-  ).toBeVisible()
-  expect(eq).toHaveBeenCalledWith('username', 'synthetic_writer')
+    screen.queryByRole('button', { name: /remove public profile/i }),
+  ).not.toBeInTheDocument()
+  expect(
+    screen.getByRole('checkbox', { name: 'Make my profile public' }),
+  ).not.toBeChecked()
 })
 
 it('replaces a failed public cover with its page symbol instead of a broken placeholder', () => {

@@ -45,7 +45,9 @@ export default function PublicProfilePreview({
       }
     const load = async () => {
       try {
-        const storyResult = await storyPage(client, { username, page })
+        const storyResult = isSavedUsername
+          ? await storyPage(client, { username, page })
+          : { stories: [], count: 0, more: false }
         let liveActivity: Partial<PublicProfile> = {}
         if (
           liveRhythmEnabled &&
@@ -104,11 +106,7 @@ export default function PublicProfilePreview({
   ])
 
   if (!validUsername(username))
-    return (
-      <p className="tiny muted">
-        Add a username to preview your profile.
-      </p>
-    )
+    return <p className="tiny muted">Add a username to preview your profile.</p>
 
   const current = result?.key === requestKey ? result : null
   if (client && !current) return <LoadingState>Loading preview…</LoadingState>
@@ -133,11 +131,6 @@ export default function PublicProfilePreview({
     <div className="profile-preview-surface">
       {!visible && (
         <p className="tiny muted">Private preview · only you can see this.</p>
-      )}
-      {current?.storyCount === 0 && (
-        <p className="tiny muted profile-preview-story-hint">
-          Published stories will appear here.
-        </p>
       )}
       <PublicProfileSurface
         profile={previewProfile}

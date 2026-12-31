@@ -154,6 +154,11 @@
   gap: 24px;
   margin-block: 28px;
 }
+.account-embedded .account-overview-grid {
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0 0 12px;
+}
 .account-overview-grid .panel {
   padding: clamp(22px, 3vw, 36px);
   min-width: 0;
