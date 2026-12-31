@@ -442,6 +442,9 @@ export function HomeSanctuary({
               today={today}
               count={streak}
               workspace={workspaceKey}
+              calendarState={calendarState}
+              weekOffset={weekOffset}
+              onWeekChange={changeWeek}
             />
             {showGuestActivity ? (
               <Link
