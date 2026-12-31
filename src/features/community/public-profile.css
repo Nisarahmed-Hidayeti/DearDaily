@@ -1,0 +1,193 @@
+.public-tools,
+.public-stats,
+.public-stats button,
+.public-views,
+.public-pages {
+  display: flex;
+  align-items: center;
+}
+.public-tools {
+  position: relative;
+  margin-left: auto;
+}
+.public-tools a,
+.public-views button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.public-tools a:hover {
+  background: var(--surface-hover);
+  border-radius: 50%;
+}
+.public-share-notice {
+  position: absolute;
+  right: 6px;
+  top: 100%;
+  z-index: 3;
+  width: max-content;
+  max-width: 220px;
+  background: var(--elevated);
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font:
+    500 13px/1.4 system-ui,
+    sans-serif;
+  letter-spacing: normal;
+}
+.public-writer .writer-banner {
+  margin: 0;
+  height: clamp(100px, 28vw, 210px);
+  border-radius: 18px;
+}
+.public-writer .profile-masthead {
+  display: block;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+}
+.public-writer .writer-summary {
+  align-items: flex-start;
+  gap: clamp(14px, 4vw, 32px);
+}
+.public-author-name {
+  min-width: 0;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.public-author-name :is(h1, h2) {
+  font: 550 clamp(21px, 4vw, 32px)/1.16 var(--serif);
+  letter-spacing: -0.035em;
+}
+.public-stats {
+  margin-top: 2px;
+  min-height: 26px;
+  flex-wrap: wrap;
+  gap: 4px 15px;
+  color: var(--muted);
+  font:
+    500 13px/1.3 system-ui,
+    sans-serif;
+}
+.public-stats strong {
+  color: var(--text);
+  font-weight: 650;
+}
+.public-stats button {
+  color: var(--emphasis);
+  gap: 4px;
+  min-height: 32px;
+}
+.public-stats button[aria-expanded='true'] svg:last-child,
+.public-writer details[open] > summary svg {
+  transform: rotate(180deg);
+}
+.public-writer .profile-details {
+  margin: 9px 0 0;
+}
+.public-writer .profile-interests {
+  min-width: 0;
+}
+.public-writer .profile-rhythm {
+  margin: 12px auto;
+  padding: 10px;
+  text-align: center;
+}
+.public-writer .profile-rhythm-count {
+  justify-content: center;
+}
+.public-writer .profile-stories-disclosure {
+  position: relative;
+  min-width: 0;
+}
+.public-writer .profile-stories-disclosure > summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 46px;
+  padding-right: 94px;
+  margin: 0 0 9px;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  font:
+    600 14px/1.3 system-ui,
+    sans-serif;
+}
+.public-writer summary::-webkit-details-marker {
+  display: none;
+}
+.public-views {
+  position: absolute;
+  top: 2px;
+  right: 0;
+}
+.public-views button {
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+.public-views button[aria-pressed='true'] {
+  color: var(--emphasis);
+  border-color: var(--accent);
+}
+.public-writer .public-tile {
+  overflow: visible;
+}
+.public-tile .writer-tile {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  isolation: isolate;
+}
+.public-tile .pin-control,
+.public-tile .pinned-story-mark {
+  inset: 0 0 auto auto;
+}
+.public-tile .pin-button,
+.public-tile .pinned-story-mark {
+  width: 44px;
+  height: 44px;
+  color: white;
+  background: radial-gradient(circle, rgb(10 5 22 / 62%) 42%, transparent 45%);
+  border: 0;
+}
+.public-tile .pin-control[data-pinned='true'] .pin-button {
+  background: radial-gradient(circle, var(--accent) 42%, transparent 45%);
+  color: var(--on-accent);
+}
+.public-tile:has(.pin-error) {
+  z-index: 2;
+}
+.public-tile:nth-child(3n + 1) .pin-error {
+  right: 0;
+  transform: translateX(calc(100% - 44px));
+}
+.public-tile:nth-child(3n + 2) .pin-error {
+  width: min(180px, 54vw);
+  right: 0;
+}
+.public-writer .public-story-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+.public-pages {
+  justify-content: center;
+  gap: 12px;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.public-pages .button {
+  padding-inline: 12px;
+}
+@media (min-width: 768px) {
+  .public-author-name {
+    padding-top: 16px;
+  }
+  .public-stats {
+    font-size: 15px;
+  }
+  .public-writer .profile-stories-disclosure > summary {
+    font-size: 16px;
+  }
+}

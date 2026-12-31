@@ -95,6 +95,17 @@ export default function Shell() {
           <span className="nav-label">{label}</span>
         </NavLink>
       ))}
+      {session && (
+        <NavLink
+          to="/account"
+          aria-label="Account"
+          title="Account"
+          onClick={closeMenus}
+        >
+          <UserRound size={24} aria-hidden="true" />
+          <span className="nav-label">Account</span>
+        </NavLink>
+      )}
     </nav>
   )
   const accountLinks = (
@@ -185,16 +196,18 @@ export default function Shell() {
         </details>
       </aside>
       <div className="studio-main">
-        <header
-          className={`studio-mobile-header${pathname === '/' ? ' is-home' : ''}${pathname === '/app/journal' ? ' is-journal' : ''}${pathname === '/explore' ? ' is-explore' : ''}${pathname === '/app/notifications' ? ' is-activity' : ''}${writing ? ' is-writing' : ''}`}
-        >
-          {pathname !== '/explore' && <Logo />}
-          {writing && (
-            <Link to="/app/journal" className="studio-writing-breadcrumb">
-              Journal <span>/</span> <span>Private page</span>
-            </Link>
-          )}
-        </header>
+        {pathname !== '/account' && pathname !== '/account/public-profile' && !pathname.startsWith('/u/') && (
+          <header
+            className={`studio-mobile-header${pathname === '/' ? ' is-home' : ''}${pathname === '/app/journal' ? ' is-journal' : ''}${pathname === '/explore' ? ' is-explore' : ''}${pathname === '/app/notifications' ? ' is-activity' : ''}${writing ? ' is-writing' : ''}`}
+          >
+            {pathname !== '/explore' && <Logo />}
+            {writing && (
+              <Link to="/app/journal" className="studio-writing-breadcrumb">
+                Journal <span>/</span> <span>Private page</span>
+              </Link>
+            )}
+          </header>
+        )}
         <main id="main" tabIndex={-1}>
           <QuickDraftProvider key={session?.user.id ?? 'guest'}>
             <Suspense fallback={routeLoading}>
@@ -219,17 +232,30 @@ export default function Shell() {
             <span>{label === 'My Journal' ? 'Journal' : label}</span>
           </NavLink>
         ))}
-        <button
-          className="studio-mobile-tab"
-          aria-label="Open account controls"
-          aria-expanded={mobileOpen}
-          onClick={() => setMobileOpen(true)}
-        >
-          <span className="mobile-tab-avatar" aria-hidden="true">
-            <OwnProfileAvatar fallback={<UserRound size={19} />} />
-          </span>
-          <span>Account</span>
-        </button>
+        {session ? (
+          <NavLink
+            to="/account"
+            className="studio-mobile-tab"
+            onClick={closeMenus}
+          >
+            <span className="mobile-tab-avatar" aria-hidden="true">
+              <OwnProfileAvatar fallback={<UserRound size={19} />} />
+            </span>
+            <span>Account</span>
+          </NavLink>
+        ) : (
+          <button
+            className="studio-mobile-tab"
+            aria-label="Open account controls"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen(true)}
+          >
+            <span className="mobile-tab-avatar" aria-hidden="true">
+              <UserRound size={19} />
+            </span>
+            <span>Account</span>
+          </button>
+        )}
       </nav>
       {mobileOpen && (
         <Modal

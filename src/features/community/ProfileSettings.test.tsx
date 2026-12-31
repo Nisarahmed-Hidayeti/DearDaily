@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, vi, it, expect } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import ProfileSettings from './ProfileSettings'
 
 const profile = {
@@ -9,9 +10,10 @@ const profile = {
 const mocks = vi.hoisted(() => ({
   myProfile: vi.fn(), saveProfile: vi.fn(), storyPage: vi.fn(), defaults: vi.fn(),
 }))
-vi.mock('../auth/AuthProvider', () => ({
-  useAuth: () => ({ client: { rpc: mocks.defaults }, session: null }),
-}))
+vi.mock('../auth/AuthProvider', () => {
+  const client = { rpc: mocks.defaults }
+  return { useAuth: () => ({ client, session: null }) }
+})
 vi.mock('../auth/Account', () => ({ default: () => null }))
 vi.mock('./communityApi', async (original) => ({
   ...(await original()), avatars: { leaf: '❧' },
@@ -46,11 +48,17 @@ it('refreshes the story preview after profile visibility is confirmed', async ()
   mocks.storyPage.mockImplementation(async () => ({
     stories: saved ? [{}] : [], count: saved ? 1 : 0, more: false,
   }))
-  render(<ProfileSettings />)
+  render(<MemoryRouter><ProfileSettings /></MemoryRouter>)
+  await screen.findByDisplayValue('qa_writer')
+  expect(mocks.storyPage).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
   expect(await screen.findByTestId('preview-count')).toHaveTextContent('0')
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'Make my profile public' }))
   fireEvent.click(screen.getByRole('button', { name: 'Review profile changes' }))
   fireEvent.click(screen.getByRole('button', { name: 'Apply profile changes' }))
+  await screen.findByText('Profile updated.')
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
   await waitFor(() => expect(screen.getByTestId('preview-count')).toHaveTextContent('1'))
   expect(mocks.saveProfile).toHaveBeenCalledOnce()
 })
@@ -59,7 +67,7 @@ it('checks public visibility for a new account and clearly reviews its sharing d
   mocks.myProfile.mockResolvedValue(null)
   mocks.defaults.mockResolvedValue({ data: true, error: null })
   mocks.saveProfile.mockImplementation(async (_client, next) => next)
-  render(<ProfileSettings />)
+  render(<MemoryRouter><ProfileSettings /></MemoryRouter>)
 
   const visibility = await screen.findByRole('checkbox', {
     name: 'Make my profile public',
@@ -88,7 +96,22 @@ it('keeps a saved profile visibility choice even if the account has the new-acco
   mocks.myProfile.mockResolvedValue(profile)
   mocks.defaults.mockResolvedValue({ data: true, error: null })
   mocks.saveProfile.mockResolvedValue(profile)
-  render(<ProfileSettings />)
+  render(<MemoryRouter><ProfileSettings /></MemoryRouter>)
   expect(await screen.findByRole('checkbox', { name: 'Make my profile public' }))
     .not.toBeChecked()
+})
+
+it('previews a new handle without fetching another writer’s stories or saving', async () => {
+  mocks.myProfile.mockResolvedValue(null)
+  render(<MemoryRouter><ProfileSettings /></MemoryRouter>)
+  await waitFor(() => expect(screen.getByLabelText('Username')).toBeEnabled())
+  fireEvent.change(screen.getByLabelText('Username'), {
+    target: { value: '@Another_Writer' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+  expect(await screen.findByTestId('preview-count')).toHaveTextContent('0')
+  expect(mocks.storyPage).not.toHaveBeenCalled()
+  expect(mocks.saveProfile).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.getByLabelText('Username')).toHaveValue('another_writer')
 })

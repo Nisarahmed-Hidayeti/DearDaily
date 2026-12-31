@@ -9,12 +9,22 @@ import { studioPolishEnabled } from '../rich-editor/studioPolish'
 import { validateProfilePanel } from './profilePanel'
 import { publicStreaksEnabled } from './publicStreakConfig'
 import { photographicCovers } from '../rich-editor/covers'
-import { Camera, ImagePlus } from 'lucide-react'
+import {
+  Camera,
+  ImagePlus,
+  PenLine,
+  Grid3X3,
+  Rows3,
+  Share2,
+  ChevronDown,
+  Sparkles,
+  ChartNoAxesColumn,
+} from 'lucide-react'
 import { profileImagesEnabled } from '../profile-images/api'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
-import { LoadingState, PageHeading } from '../../components/Shared'
+import { LoadingState } from '../../components/Shared'
 import {
   avatars,
   communityEnabled,
@@ -24,6 +34,10 @@ import {
 } from './communityApi'
 import type { PublicProfile as Profile, CommunityStory } from './communityApi'
 import { StoryCard } from './StoryCard'
+import { ProfileTile } from './ProfileTile'
+import { PinControl, PinnedStoryMark } from '../pins/PinControl'
+import '../auth/account-profile.css'
+import './public-profile.css'
 export default function PublicProfile() {
   const { username = '' } = useParams()
   const { session } = useAuth()
@@ -124,11 +138,7 @@ function ProfileRoute({ username }: { username: string }) {
     }
   }, [client, username, page, revision])
   useEffect(() => {
-    if (
-      resolvedUsername === username &&
-      status === 'ready' &&
-      !profile
-    )
+    if (resolvedUsername === username && status === 'ready' && !profile)
       navigateToNotFound()
   }, [profile, resolvedUsername, status, username])
   function refreshAfterPin() {
@@ -161,7 +171,7 @@ function ProfileRoute({ username }: { username: string }) {
       </div>
     )
   return (
-    <div className="page public-profile">
+    <div className="page public-profile writer-account">
       {status === 'loading' ? (
         <LoadingState>Loading profile…</LoadingState>
       ) : status === 'error' ? (
@@ -205,6 +215,8 @@ export function PublicProfileSurface({
   preview?: boolean
   onPinChange?: () => void
 }) {
+  const [listView, setListView] = useState(false)
+  const [showRhythm, setShowRhythm] = useState(false)
   const grid = useRef<HTMLDivElement>(null)
   const previousPositions = useRef<Map<string, DOMRect> | null>(null)
   function refreshPins() {
@@ -249,33 +261,51 @@ export function PublicProfileSurface({
     window.dispatchEvent(
       new CustomEvent('deardaily:edit-profile-photo', { detail: { slot } }),
     )
+  const Heading = preview ? 'h2' : 'h1'
+  const sharedCount =
+    publicStreaksEnabled &&
+    typeof profile.public_streak === 'number' &&
+    Number.isInteger(profile.public_streak) &&
+    profile.public_streak >= 0
+      ? profile.public_streak
+      : null
+  const hasCalendar =
+    publicRhythmEnabled && !!rhythmActivity(profile.public_rhythm)
+  const hasRhythm = hasCalendar || sharedCount !== null
   return (
     <div
-      className={`public-profile${preview ? ' profile-surface-preview' : ''}`}
+      className={`writer-profile public-writer${preview ? ' profile-surface-preview' : ''}`}
     >
-      <div className="public-profile-banner">
-        {photos?.banner ? (
-          <ProfileImage
-            publicId={photos.banner}
-            position={photos.banner_position}
-            fallback={null}
-            alt="Author-selected public banner"
-          />
-        ) : cover ? (
-          <img
-            src={cover.src}
-            alt="Author-selected public banner"
-            loading="lazy"
-          />
-        ) : (
-          <span className="public-profile-empty-banner" aria-hidden="true" />
+      <header className="writer-top">
+        <span>@{profile.username}</span>
+        {!preview && (
+          <div className="public-tools">
+            {onPinChange && (
+              <Link
+                to="/account/public-profile"
+                aria-label="Edit profile"
+                title="Edit profile"
+              >
+                <PenLine size={20} />
+              </Link>
+            )}
+            <ShareProfile username={profile.username} />
+          </div>
         )}
-        <span
-          className="public-profile-story-count"
-          aria-label={`${storyCount} published ${storyCount === 1 ? 'story' : 'stories'}`}
-        >
-          {storyCount} {storyCount === 1 ? 'story' : 'stories'}
-        </span>
+      </header>
+      <div className="writer-banner public-profile-banner">
+        <ProfileImage
+          publicId={photos?.banner}
+          position={photos?.banner_position}
+          fallback={
+            <img
+              src={cover?.src ?? '/covers/misty-reflection.jpg'}
+              alt={cover ? 'Author-selected public banner' : ''}
+              className={cover ? undefined : 'writer-landscape'}
+            />
+          }
+          alt="Author-selected public banner"
+        />
         {preview && profileImagesEnabled && (
           <button
             type="button"
@@ -290,14 +320,12 @@ export function PublicProfileSurface({
           </button>
         )}
       </div>
-      <section className="profile-masthead panel">
-        <div className="profile-identity">
-          <span
-            className={`profile-avatar${preview ? ' profile-preview-avatar' : ''}`}
-          >
+      <section className="profile-masthead">
+        <div className="writer-summary">
+          <div className="writer-avatar profile-preview-avatar">
             <ProfileImage
               publicId={photos?.avatar}
-              fallback={avatars[profile.avatar]}
+              fallback={avatars[profile.avatar] ?? '✧'}
               alt=""
             />
             {preview && profileImagesEnabled && (
@@ -310,68 +338,192 @@ export function PublicProfileSurface({
                 <Camera size={15} />
               </button>
             )}
-          </span>
-          <PageHeading
-            eyebrow={`@${profile.username}`}
-            title={profile.display_name}
-            level={preview ? 2 : 1}
-          />
-          <ProfileDetails profile={profile} />
-          <p className="profile-bio">{profile.bio}</p>
+          </div>
+          <div className="public-author-name">
+            <Heading>{profile.display_name || '@' + profile.username}</Heading>
+            <div className="public-stats">
+              <span>
+                <strong>{storyCount.toLocaleString()}</strong>{' '}
+                {storyCount === 1 ? 'story' : 'stories'}
+              </span>
+              {hasRhythm && (
+                <button
+                  type="button"
+                  aria-expanded={showRhythm}
+                  onClick={() => setShowRhythm(!showRhythm)}
+                >
+                  {sharedCount !== null ? (
+                    <>
+                      <Sparkles size={15} />
+                      {sharedCount} day streak
+                    </>
+                  ) : (
+                    <>
+                      <ChartNoAxesColumn size={15} />
+                      Activity
+                    </>
+                  )}
+                  <ChevronDown size={14} />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
-        <PublicRhythm
-          count={profile.public_streak}
-          live={!!profile.public_activity_live}
-          name={profile.display_name}
-          snapshot={profile.public_rhythm}
-        />
+        <div className="writer-bio">
+          {profile.bio && <p>{profile.bio}</p>}
+          <ProfileDetails profile={profile} />
+        </div>
+        {hasRhythm && showRhythm && (
+          <PublicRhythm
+            count={profile.public_streak}
+            live={!!profile.public_activity_live}
+            name={profile.display_name}
+            snapshot={profile.public_rhythm}
+          />
+        )}
       </section>
       <div className="profile-writing-layout">
         <details
           className="profile-stories-disclosure"
           open={!profile.stories_collapsed}
         >
-          <summary>Published stories · {storyCount}</summary>
-          <div className="story-grid" ref={grid}>
-            {stories.map((story) => (
-              <StoryCard
-                key={story.id}
-                story={story}
-                onPinChange={
-                  !preview &&
-                  story.public_username === profile.username &&
-                  onPinChange
-                    ? refreshPins
-                    : undefined
-                }
-              />
-            ))}
+          <summary>
+            Published stories <ChevronDown size={15} />
+          </summary>
+          <div className="public-views" role="group" aria-label="Story layout">
+            <button
+              type="button"
+              aria-label="Grid view"
+              aria-pressed={!listView}
+              onClick={() => setListView(false)}
+            >
+              <Grid3X3 size={20} />
+            </button>
+            <button
+              type="button"
+              aria-label="List view"
+              aria-pressed={listView}
+              onClick={() => setListView(true)}
+            >
+              <Rows3 size={20} />
+            </button>
+          </div>
+          <div
+            className={
+              listView ? 'story-grid public-story-list' : 'writer-grid'
+            }
+            ref={grid}
+          >
+            {stories.map((story) => {
+              const editable =
+                !preview &&
+                story.public_username === profile.username &&
+                onPinChange
+              return listView ? (
+                <StoryCard
+                  key={story.id}
+                  story={story}
+                  onPinChange={editable ? refreshPins : undefined}
+                />
+              ) : (
+                <article
+                  key={story.id}
+                  className="profile-pinned-card public-tile"
+                  data-story-id={story.id}
+                >
+                  <ProfileTile
+                    item={story}
+                    title={story.title}
+                    showPin={false}
+                  />
+                  {editable ? (
+                    <PinControl
+                      id={story.id}
+                      label={story.title}
+                      pinned={!!story.pinned_at}
+                      scope="profile"
+                      onChange={refreshPins}
+                    />
+                  ) : story.pinned_at ? (
+                    <PinnedStoryMark />
+                  ) : null}
+                </article>
+              )
+            })}
           </div>
           {!stories.length && (
-            <p className="panel">
-              A quiet beginning. No attributed stories here yet.
-            </p>
+            <p className="writer-empty">No published stories yet.</p>
           )}
-          <div className="row">
-            <button
-              className="button secondary"
-              disabled={!page}
-              onClick={() => onPageChange((current) => current - 1)}
-            >
-              Previous
-            </button>
-            <span>Page {page + 1}</span>
-            <button
-              className="button secondary"
-              disabled={!more}
-              onClick={() => onPageChange((current) => current + 1)}
-            >
-              Next
-            </button>
-          </div>
+          {(page > 0 || more) && (
+            <div className="public-pages">
+              <button
+                type="button"
+                className="button secondary"
+                disabled={!page}
+                onClick={() => onPageChange((current) => current - 1)}
+              >
+                Previous
+              </button>
+              <span aria-live="polite">Page {page + 1}</span>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={!more}
+                onClick={() => onPageChange((current) => current + 1)}
+              >
+                Next
+              </button>
+            </div>
+          )}
         </details>
       </div>
     </div>
+  )
+}
+
+function ShareProfile({ username }: { username: string }) {
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(''), 3500)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+  async function share() {
+    const url = new URL(
+      '/u/' + encodeURIComponent(username),
+      window.location.origin,
+    ).href
+    if (navigator.share) {
+      try {
+        await navigator.share({ url })
+        return
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setNotice('Link copied')
+    } catch {
+      setNotice('Copy the link from your address bar.')
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Share profile"
+        title="Share profile"
+        onClick={share}
+      >
+        <Share2 size={21} />
+      </button>
+      {notice && (
+        <span className="public-share-notice" role="status">
+          {notice}
+        </span>
+      )}
+    </>
   )
 }
 

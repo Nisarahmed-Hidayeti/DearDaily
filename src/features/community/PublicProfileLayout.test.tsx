@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { CommunityStory } from './communityApi'
 
@@ -67,5 +67,37 @@ describe('public profile layout', () => {
     expect(
       document.querySelector('.profile-writing-layout > .profile-details'),
     ).toBeNull()
+  })
+  it('opens public tiles without owner controls and keeps the reader list available', () => {
+    render(
+      <MemoryRouter>
+        <PublicProfileSurface
+          profile={{
+            username: 'writer_a',
+            display_name: 'Writer',
+            bio: '',
+            avatar: 'leaf',
+            visible: true,
+            joined_month: null,
+          }}
+          stories={[{ ...story, pinned_at: story.published_at }]}
+          photos={null}
+          page={0}
+          more={false}
+          onPageChange={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: story.title })).toHaveAttribute(
+      'href',
+      '/explore/published/story-1',
+    )
+    expect(screen.getByRole('img', { name: 'Pinned story' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Unpin/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Edit profile' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }))
+    expect(screen.getByText('Personal')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
+    expect(screen.queryByText('Personal')).toBeNull()
   })
 })
