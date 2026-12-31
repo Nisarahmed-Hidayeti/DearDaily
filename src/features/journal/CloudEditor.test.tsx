@@ -100,6 +100,9 @@ describe('real editor presentation', () => {
       screen.getByRole('button', { name: 'Share & publish' }),
     )
     expect(screen.getByRole('button', { name: 'Publish story' })).toBeDisabled()
+    expect(
+      screen.queryByText('Your entry needs to sync before publishing.'),
+    ).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Entry title'), 'My first page')
     await userEvent.type(screen.getByLabelText('Journal body'), 'Private words')
     await waitFor(

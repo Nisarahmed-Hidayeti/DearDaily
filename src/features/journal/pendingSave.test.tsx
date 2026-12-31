@@ -23,6 +23,12 @@ it('shares one in-flight save with an upload instead of reporting an unconfirmed
       }),
   )
   const { result } = renderHook(() => useJournalEntry())
+  act(() => {
+    result.current.setDraft((draft) => ({
+      ...draft,
+      body: 'Writing before attaching an upload',
+    }))
+  })
   let first!: Promise<JournalEntry | undefined>,
     second!: Promise<JournalEntry | undefined>
   act(() => {

@@ -765,11 +765,6 @@ function EntryForm({
                     !draft.body.trim() ||
                     invalidPublicTags
                   }
-                  aria-describedby={
-                    !row || dirty || !draft.body.trim()
-                      ? 'publish-explanation'
-                      : undefined
-                  }
                   onClick={() => {
                     setDetailsOpen(false)
                     setApprovedPhotosKey(null)
@@ -784,17 +779,6 @@ function EntryForm({
                 >
                   {published ? 'Update public story' : 'Publish story'}
                 </button>
-                {(!row || dirty || !draft.body.trim()) && (
-                  <p id="publish-explanation" className="tiny muted">
-                    {!row
-                      ? 'Your entry needs to sync before publishing.'
-                      : dirty
-                        ? 'Wait for your latest edits to save before publishing.'
-                        : !draft.body.trim()
-                          ? 'Add some words before publishing.'
-                          : ''}
-                  </p>
-                )}
                 {published && state.publicationStatus === 'ready' && (
                   <>
                     <Link

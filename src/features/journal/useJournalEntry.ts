@@ -24,7 +24,32 @@ import {
 import type { Draft, JournalEntry } from './journalApi'
 
 import { documentAssetIds } from '../media/mediaApi'
+import { documentText } from '../rich-editor/document'
 import { recoveryStorageKey, type Recovery } from './recoveryStorage'
+
+function isBlankJournalDraft(draft: Draft) {
+  const title = draft.title.trim()
+  const hasCustomTitle =
+    title.length > 0 && title !== entryTitle('', draft.entry_date)
+  const documentHasText = Boolean(
+    draft.writing_document && documentText(draft.writing_document).trim(),
+  )
+  return !(
+    hasCustomTitle ||
+    draft.body.trim() ||
+    documentHasText ||
+    draft.page_icon ||
+    draft.music ||
+    draft.voice_notes?.length ||
+    documentAssetIds(draft.writing_document).length ||
+    draft.mood !== null ||
+    draft.category !== 'Personal' ||
+    draft.tags.length ||
+    draft.writing_document?.icon ||
+    draft.writing_document?.page ||
+    (draft.cover_preset && draft.cover_preset !== 'none')
+  )
+}
 
 export function useJournalEntry(
   existingId?: string,
@@ -58,21 +83,7 @@ export function useJournalEntry(
   const epoch = useRef(0)
   const lock = useRef(false)
   const pendingSave = useRef<Promise<JournalEntry | undefined> | null>(null)
-  const emptyNewPage =
-    !row &&
-    (!draft.title.trim() || draft.title === entryTitle('', draft.entry_date)) &&
-    !draft.body.trim() &&
-    !draft.page_icon &&
-    !draft.music &&
-    !draft.voice_notes?.length &&
-    !documentAssetIds(draft.writing_document).length &&
-    draft.mood === null &&
-    draft.category === 'Personal' &&
-    draft.tags.length === 0 &&
-    !draft.writing_document?.icon &&
-    !draft.writing_document?.publication &&
-    !draft.writing_document?.page &&
-    (!draft.cover_preset || draft.cover_preset === 'none')
+  const emptyNewPage = !row && isBlankJournalDraft(draft)
   const dirty = !emptyNewPage && draftFingerprint(draft) !== confirmed
   const recoveryKey = recoveryStorageKey(
     userId,
@@ -232,6 +243,28 @@ export function useJournalEntry(
     setError('')
     const request = (async () => {
       try {
+        if (isBlankJournalDraft(snapshot)) {
+          if (!row) return
+          await removeEntry(client, userId, id, row.version)
+          if (generation !== epoch.current) return
+          retries.current = 0
+          setRetryDelay(0)
+          setRow(null)
+          setConfirmed(draftFingerprint(snapshot))
+          publicationRequest.current++
+          setPublished(false)
+          setPublicVoiceCount(0)
+          setPublicMetadata(null)
+          setPublicationStatus('ready')
+          setDraft((current) => ({ ...current, status: 'saved' }))
+          if (window.location.pathname === `/app/write/${id}`)
+            window.history.replaceState(
+              window.history.state,
+              '',
+              `/app/write${window.location.search}${window.location.hash}`,
+            )
+          return
+        }
         const result = await saveEntry(
           client,
           userId,

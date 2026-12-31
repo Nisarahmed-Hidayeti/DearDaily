@@ -25,6 +25,7 @@ import { WorkspaceLoading } from '../../components/Shared'
 import { useAuth } from '../auth/AuthProvider'
 import {
   entryTitle,
+  journalEntriesChangedEvent,
   readJournalPage,
   readRecentHomeEntries,
   readHomeMemoryCandidates,
@@ -96,6 +97,12 @@ export default function CloudDashboard({
   const publicationCheckFailed =
     currentPublishedSnapshot !== null && currentPublishedSnapshot.ids === null
   const [weekOffset, setWeekOffset] = useState(0)
+  useEffect(() => {
+    const refreshEntries = () => setRefresh((current) => current + 1)
+    window.addEventListener(journalEntriesChangedEvent, refreshEntries)
+    return () =>
+      window.removeEventListener(journalEntriesChangedEvent, refreshEntries)
+  }, [])
   const { activeDates, streak, calendarState } = useCloudWritingDays(
     client,
     userId ?? null,

@@ -30,6 +30,7 @@ import { richEditorEnabled, richPublicFields } from '../rich-editor/config'
 import { formatLocalDate, parseLocalDate } from '../../lib/dates'
 
 export const journalEnabled = import.meta.env.VITE_ENABLE_JOURNALS === 'true'
+export const journalEntriesChangedEvent = 'deardaily:journal-entries'
 export interface Draft {
   voice_notes?: VoiceNote[]
   music?: PrivateMusic | null
@@ -221,6 +222,10 @@ export async function removeEntry(
     .select('id')
     .single()
   if (error || data?.id !== id) throw new Error('Delete not confirmed')
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(journalEntriesChangedEvent))
+    window.dispatchEvent(new Event('deardaily:public-stories'))
+  }
   // Deleting the entry queues exact private/public objects; never prune unrelated drafts.
   if (voiceNotesEnabled) void cleanVoice(client).catch(() => {})
   await cleanQueuedPhotos(client).catch(() => {})
