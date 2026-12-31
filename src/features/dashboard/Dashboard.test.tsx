@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import Dashboard from './Dashboard'
@@ -52,7 +53,7 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-it('uses only browser-local saved guest drafts and never fetches or uploads them', () => {
+it('opens the private writing streak calendar from Home without fetching guest data', async () => {
   render(
     <MemoryRouter>
       <Dashboard />
@@ -71,11 +72,40 @@ it('uses only browser-local saved guest drafts and never fetches or uploads them
   ).not.toBeInTheDocument()
   expect(remote.recent).not.toHaveBeenCalled()
   expect(remote.memory).not.toHaveBeenCalled()
-  expect(
-    screen.getByRole('link', { name: /^Open Activity Center\./ }),
-  ).toHaveAttribute('href', '/app/notifications')
+  const streak = screen.getByRole('button', {
+    name: /No current writing streak|day writing streak/,
+  })
+  expect(streak).toHaveAttribute('aria-haspopup', 'dialog')
   expect(
     screen.queryByRole('link', { name: 'Activity' }),
+  ).not.toBeInTheDocument()
+
+  await userEvent.click(streak)
+  const dialog = screen.getByRole('dialog', { name: 'Writing streak' })
+  expect(dialog).toHaveTextContent('writing days')
+  expect(dialog).toHaveTextContent('One missed day holds your count.')
+  expect(
+    within(dialog).getByRole('button', { name: 'This week' }),
+  ).toBeDisabled()
+  expect(
+    within(dialog).getByRole('button', { name: 'Previous week' }),
+  ).toBeEnabled()
+  await userEvent.click(
+    within(dialog).getByRole('button', { name: 'Previous week' }),
+  )
+  const returnToCurrentWeek = within(dialog).getByRole('button', {
+    name: 'Return to this week',
+  })
+  expect(returnToCurrentWeek).toBeEnabled()
+  await userEvent.click(returnToCurrentWeek)
+  expect(
+    within(dialog).getByRole('button', { name: 'This week' }),
+  ).toBeDisabled()
+  await userEvent.click(
+    within(dialog).getByRole('button', { name: 'Close dialog' }),
+  )
+  expect(
+    screen.queryByRole('dialog', { name: 'Writing streak' }),
   ).not.toBeInTheDocument()
 })
 
