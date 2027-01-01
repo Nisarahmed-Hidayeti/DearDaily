@@ -3,7 +3,7 @@ import { lazy, Suspense, useRef, useCallback, useEffect, useState } from 'react'
 import { Heart } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
-import { commentsFeatureEnabled } from './commentsApi'
+import { communityEnabled } from './communityApi'
 import './comments.css'
 
 const ActivityPanel = lazy(() => import('./NotificationsPage'))
@@ -49,7 +49,7 @@ function ActivityHeart({
   const checking = useRef(false)
   const [unread, setUnread] = useState<number | null>(null)
   const refresh = useCallback(async () => {
-    if (!client || !permanent || !commentsFeatureEnabled || !navigator.onLine)
+    if (!client || !permanent || !communityEnabled || !navigator.onLine)
       return
     if (checking.current) return
     checking.current = true
@@ -58,9 +58,7 @@ function ActivityHeart({
         setUnread(null)
         return
       }
-      const { data, error } = await client.rpc(
-        'dd_comment_notifications_unread_count',
-      )
+      const { data, error } = await client.rpc('dd_activity_unread_count')
       if (
         error ||
         typeof data !== 'number' ||
@@ -78,7 +76,7 @@ function ActivityHeart({
   }, [client, permanent])
 
   useEffect(() => {
-    if (!permanent || !client || !commentsFeatureEnabled) return
+    if (!permanent || !client || !communityEnabled) return
     let active = true
     const run = () => {
       if (active) void refresh()

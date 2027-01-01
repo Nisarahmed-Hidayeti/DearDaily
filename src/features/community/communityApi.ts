@@ -199,27 +199,33 @@ export async function storyPage(
     oldest?: boolean
     page?: number
     username?: string
+    following?: boolean
     after?: StoryCursor
   } = {},
 ) {
   let query = client
-    .from('public_stories')
+    .from(options.following ? 'following_stories' : 'public_stories')
     .select<string, CommunityStory>(
       options.username ? `${storyFields},pinned_at` : storyFields,
       { count: 'exact' },
     )
-  if (options.username)
+  if (options.username && !options.following)
     query = query.order('pinned_at', { ascending: false, nullsFirst: false })
   query = query
-    .order('published_at', { ascending: Boolean(options.oldest) })
-    .order('id', { ascending: Boolean(options.oldest) })
+    .order('published_at', {
+      ascending: options.following ? false : Boolean(options.oldest),
+    })
+    .order('id', {
+      ascending: options.following ? false : Boolean(options.oldest),
+    })
   if (options.search?.trim())
     query = query.ilike(
       'title',
       `%${options.search.trim().replace(/[\\%_]/g, '\\$&')}%`,
     )
   if (options.category) query = query.eq('public_category', options.category)
-  if (options.username) query = query.eq('public_username', options.username)
+  if (options.username && !options.following)
+    query = query.eq('public_username', options.username)
   if (options.after) {
     const comparison = options.oldest ? 'gt' : 'lt'
     query = query.or(

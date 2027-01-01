@@ -6,18 +6,21 @@ import {
   Heart,
   MessageCircle,
   Moon,
+  UserPlus,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { avatars } from './communityApi'
+import { avatars, communityEnabled } from './communityApi'
 import { useAuth } from '../auth/AuthProvider'
-import { commentsFeatureEnabled } from './commentsApi'
 import { mayReadPrivateActivity } from './CommentsNotifications'
 import {
   loadActivityPage,
   markActivityRead,
   unreadActivityCount,
+  loadFollowingPage,
   type ActivityCursor,
   type ActivityNotice,
+  type FollowingCursor,
+  type FollowingWriter,
 } from './notificationApi'
 import {
   deviceDraftsChangedEvent,
@@ -27,6 +30,7 @@ import { localDay } from '../journal/journalApi'
 import { calculateWritingStreak, WritingDays } from '../dashboard/WritingDays'
 import { useCloudWritingDays } from '../dashboard/useCloudWritingDays'
 import './comments.css'
+import '../explore/following.css'
 
 function localTime(value: string) {
   const date = new Date(value)
@@ -38,7 +42,7 @@ function localTime(value: string) {
 }
 
 function authorLabel(author: ActivityNotice['author']) {
-  return author.kind === 'named' ? author.display_name : 'Anonymous'
+  return author.kind === 'named' ? author.display_name : author.label
 }
 
 const shortDate = new Intl.DateTimeFormat(undefined, {
@@ -61,7 +65,7 @@ function ActivityHeading() {
   )
 }
 
-function CommentRow({
+function ActivityRow({
   notice,
   busy,
   onOpen,
@@ -87,14 +91,28 @@ function CommentRow({
       <button
         type="button"
         className={`activity-row${notice.read_at ? '' : ' is-unread'}`}
-        aria-label={`View comment on ${notice.story_title}`}
+        aria-label={
+          notice.kind === 'comment'
+            ? `View comment on ${notice.story_title ?? 'story'}`
+            : notice.kind === 'like'
+              ? `View story ${notice.story_title ?? ''}`
+              : notice.author.kind === 'named'
+                ? `View profile @${notice.author.username}`
+                : 'View activity from a reader'
+        }
         aria-describedby={description}
         aria-busy={busy}
         disabled={busy}
         onClick={onOpen}
       >
         <span className="activity-symbol" aria-hidden="true">
-          {author.kind === 'named' ? (
+          {notice.kind === 'follow' ? (
+            author.kind === 'named' ? (
+              (avatars[author.avatar] ?? <UserPlus size={17} />)
+            ) : (
+              <Moon size={17} />
+            )
+          ) : author.kind === 'named' ? (
             (avatars[author.avatar] ?? '✧')
           ) : (
             <Moon size={17} />
@@ -120,12 +138,18 @@ function CommentRow({
             )}
           </span>
           <span className="activity-excerpt" dir="auto">
-            {notice.body}
+            {notice.kind === 'comment'
+              ? notice.body
+              : notice.kind === 'like'
+                ? 'Liked your story.'
+                : 'Started following you.'}
           </span>
-          <span className="activity-source">
-            <BookOpen size={13} aria-hidden="true" />
-            <span dir="auto">{notice.story_title}</span>
-          </span>
+          {notice.story_title && (
+            <span className="activity-source">
+              <BookOpen size={13} aria-hidden="true" />
+              <span dir="auto">{notice.story_title}</span>
+            </span>
+          )}
         </span>
       </button>
     </li>
@@ -174,7 +198,7 @@ export default function NotificationsPage({
       <div className="activity-screen">
         <ActivityHeading />
         <div className="activity-section-title">
-          <h2>Comments</h2>
+          <h2>Activity</h2>
         </div>
         <section className="activity-empty">
           <MessageCircle size={19} aria-hidden="true" />
@@ -183,7 +207,7 @@ export default function NotificationsPage({
       </div>
     )
   }
-  if (!commentsFeatureEnabled || !client) {
+  if (!communityEnabled || !client) {
     return (
       <div className="activity-screen">
         <ActivityHeading />
@@ -256,7 +280,7 @@ function MobileActivityPage({
         weekOffset={weekOffset}
         onWeekChange={setWeekOffset}
       />
-      {permanent && commentsFeatureEnabled && client ? (
+      {permanent && communityEnabled && client ? (
         <NotificationsForAccount client={client} embedded={false} mobile />
       ) : permanent ? (
         <p className="activity-mobile-note" role="status">
@@ -265,7 +289,7 @@ function MobileActivityPage({
       ) : (
         <>
           <div className="activity-section-title">
-            <h2>Comments</h2>
+            <h2>Activity</h2>
           </div>
           <section className="activity-empty">
             <MessageCircle size={19} aria-hidden="true" />
@@ -296,6 +320,7 @@ function NotificationsForAccount({
   >('loading')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [view, setView] = useState<'activity' | 'following'>('activity')
 
   const loadFirst = useCallback(async () => {
     setStatus('loading')
@@ -336,7 +361,8 @@ function NotificationsForAccount({
     if (busyId) return
     setBusyId(notice.id)
     try {
-      if (!notice.read_at) await markActivityRead(client, notice.id)
+      if (!notice.read_at)
+        await markActivityRead(client, notice.id, notice.kind)
       setItems((current) =>
         current.map((item) =>
           item.id === notice.id
@@ -348,9 +374,14 @@ function NotificationsForAccount({
         setUnread((current) =>
           current === null ? current : Math.max(0, current - 1),
         )
-      navigate(
-        `/explore/published/${notice.story_id}?comment=${encodeURIComponent(notice.comment_id)}#comments`,
-      )
+      if (notice.kind === 'comment' && notice.comment_id)
+        navigate(
+          `/explore/published/${notice.story_id}?comment=${encodeURIComponent(notice.comment_id)}#comments`,
+        )
+      else if (notice.kind === 'like' && notice.story_id)
+        navigate(`/explore/published/${notice.story_id}`)
+      else if (notice.author.kind === 'named')
+        navigate(`/u/${encodeURIComponent(notice.author.username)}`)
     } catch {
       setStatus('error')
     } finally {
@@ -403,17 +434,285 @@ function NotificationsForAccount({
           <Heart size={15} aria-hidden="true" /> {unread} unread
         </p>
       )}
-      {!embedded && status === 'ready' && (
-        <div className="activity-section-title">
-          <h2>Comments</h2>
-          {unread !== null && unread > 0 && <span>{unread} unread</span>}
+      <div className="activity-tabs" role="tablist" aria-label="Activity views">
+        <button
+          type="button"
+          role="tab"
+          id="activity-tab-activity"
+          aria-controls="activity-panel"
+          aria-selected={view === 'activity'}
+          className={view === 'activity' ? 'is-active' : ''}
+          onClick={() => setView('activity')}
+        >
+          Activity
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="activity-tab-following"
+          aria-controls="following-panel"
+          aria-selected={view === 'following'}
+          className={view === 'following' ? 'is-active' : ''}
+          onClick={() => setView('following')}
+        >
+          Following
+        </button>
+      </div>
+      {view === 'following' ? (
+        <FollowingList client={client} />
+      ) : (
+        <div
+          role="tabpanel"
+          id="activity-panel"
+          aria-labelledby="activity-tab-activity"
+        >
+          {!embedded && status === 'ready' && (
+            <div className="activity-section-title">
+              <h2>Activity</h2>
+              {unread !== null && unread > 0 && <span>{unread} unread</span>}
+            </div>
+          )}
+          {status === 'loading' && <p role="status">Checking activity…</p>}
+          {status === 'stepup' && (
+            <section className="panel">
+              <h2>Verify your sign-in</h2>
+              <p>
+                Confirm your account session before opening private activity.
+              </p>
+              <Link className="button secondary" to="/account">
+                Open account security
+              </Link>
+            </section>
+          )}
+          {status === 'error' && (
+            <section className="panel" role="alert">
+              <p>
+                Activity could not be confirmed. Your inbox may be out of date.
+              </p>
+              <button
+                className="button secondary"
+                type="button"
+                onClick={() => void loadFirst()}
+              >
+                Try again
+              </button>
+            </section>
+          )}
+          {status === 'ready' && !items.length && (
+            <section className="activity-empty">
+              {embedded ? (
+                <Heart size={24} aria-hidden="true" />
+              ) : (
+                <MessageCircle size={19} aria-hidden="true" />
+              )}
+              <p>No story activity yet.</p>
+            </section>
+          )}
+          {status === 'ready' && !!items.length && !embedded && (
+            <ul className="activity-list" aria-label="Story activity">
+              {items.map((notice) => (
+                <ActivityRow
+                  key={notice.id}
+                  notice={notice}
+                  busy={busyId === notice.id}
+                  onOpen={() => void openNotice(notice)}
+                />
+              ))}
+            </ul>
+          )}
+          {status === 'ready' && !!items.length && embedded && (
+            <div className="activity-feed" aria-label="Story activity">
+              {items.map((notice) => (
+                <article
+                  className={`activity-card${notice.read_at ? '' : ' is-unread'}`}
+                  key={notice.id}
+                >
+                  <div className="activity-card-head">
+                    <span className="activity-story-label">
+                      {notice.story_title ? (
+                        <>
+                          On <strong>{notice.story_title}</strong>
+                        </>
+                      ) : notice.kind === 'follow' ? (
+                        'New follower'
+                      ) : (
+                        'Story activity'
+                      )}
+                    </span>
+                    {!notice.read_at && (
+                      <span
+                        className="activity-unread-dot"
+                        aria-label="Unread"
+                      />
+                    )}
+                  </div>
+                  <p className="activity-comment">
+                    {notice.kind === 'comment'
+                      ? `“${notice.body ?? ''}”`
+                      : notice.kind === 'like'
+                        ? 'Liked your story.'
+                        : 'Started following you.'}
+                  </p>
+                  <div className="activity-comment-meta">
+                    <strong>{authorLabel(notice.author)}</strong>
+                    <time dateTime={notice.created_at}>
+                      {localTime(notice.created_at)}
+                    </time>
+                  </div>
+                  {notice.author.kind === 'named' && (
+                    <span className="activity-username">
+                      @{notice.author.username}
+                    </span>
+                  )}
+                  <div className="activity-card-actions">
+                    <button
+                      type="button"
+                      className="activity-card-open"
+                      aria-label={
+                        notice.kind === 'comment'
+                          ? `View comment on ${notice.story_title ?? 'story'}`
+                          : notice.kind === 'like'
+                            ? `View story ${notice.story_title ?? ''}`
+                            : notice.author.kind === 'named'
+                              ? `View profile @${notice.author.username}`
+                              : 'View activity from a reader'
+                      }
+                      title={
+                        notice.kind === 'comment'
+                          ? 'View comment'
+                          : notice.kind === 'like'
+                            ? 'View story'
+                            : 'View profile'
+                      }
+                      disabled={busyId === notice.id}
+                      onClick={() => void openNotice(notice)}
+                    >
+                      <ChevronRight size={17} aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          {status === 'ready' && hasMore && (
+            <button
+              className="button secondary activity-load-more"
+              type="button"
+              disabled={loadingMore}
+              onClick={() => void loadMore()}
+            >
+              {loadingMore ? 'Loading…' : 'Load more'}
+            </button>
+          )}
         </div>
       )}
-      {status === 'loading' && <p role="status">Checking activity…</p>}
+    </Container>
+  )
+}
+
+function FollowingList({
+  client,
+}: {
+  client: NonNullable<ReturnType<typeof useAuth>['client']>
+}) {
+  const [items, setItems] = useState<FollowingWriter[]>([])
+  const [cursor, setCursor] = useState<FollowingCursor>(null)
+  const [status, setStatus] = useState<
+    'loading' | 'ready' | 'error' | 'stepup'
+  >('loading')
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [busyUsername, setBusyUsername] = useState<string | null>(null)
+  const [hasMore, setHasMore] = useState(false)
+
+  const loadFirst = useCallback(async () => {
+    setStatus('loading')
+    try {
+      if (!(await mayReadPrivateActivity(client))) {
+        setStatus('stepup')
+        return
+      }
+      const page = await loadFollowingPage(client)
+      setItems(page.items)
+      setCursor(page.next_cursor)
+      setHasMore(page.has_more)
+      setStatus('ready')
+    } catch {
+      setStatus('error')
+    }
+  }, [client])
+
+  useEffect(() => {
+    let active = true
+    queueMicrotask(() => {
+      if (active) void loadFirst()
+    })
+    return () => {
+      active = false
+    }
+  }, [loadFirst])
+
+  async function unfollow(writer: FollowingWriter) {
+    if (busyUsername) return
+    setBusyUsername(writer.username)
+    try {
+      const { data, error } = await client.rpc('dd_writer_follow', {
+        handle: writer.username,
+        enabled: false,
+      })
+      if (error || data !== false) throw new Error('Unfollow was not confirmed')
+      setItems((current) =>
+        current.filter((item) => item.username !== writer.username),
+      )
+      window.dispatchEvent(
+        new CustomEvent('deardaily:reader-action', {
+          detail: { kind: 'follow', target: writer.username, enabled: false },
+        }),
+      )
+    } catch {
+      setStatus('error')
+    } finally {
+      setBusyUsername(null)
+    }
+  }
+
+  async function loadMore() {
+    if (!cursor || loadingMore || busyUsername) return
+    setLoadingMore(true)
+    try {
+      const page = await loadFollowingPage(client, cursor)
+      setItems((current) => {
+        const present = new Set(current.map((item) => item.username))
+        return [
+          ...current,
+          ...page.items.filter((item) => !present.has(item.username)),
+        ]
+      })
+      setCursor(page.next_cursor)
+      setHasMore(page.has_more)
+    } catch {
+      setStatus('error')
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+
+  return (
+    <section
+      role="tabpanel"
+      id="following-panel"
+      aria-labelledby="activity-tab-following"
+      className="activity-following"
+    >
+      {status === 'loading' && (
+        <p role="status">Loading the writers you follow…</p>
+      )}
       {status === 'stepup' && (
         <section className="panel">
           <h2>Verify your sign-in</h2>
-          <p>Confirm your account session before opening private activity.</p>
+          <p>
+            Confirm your account session before opening your private following
+            list.
+          </p>
           <Link className="button secondary" to="/account">
             Open account security
           </Link>
@@ -421,7 +720,7 @@ function NotificationsForAccount({
       )}
       {status === 'error' && (
         <section className="panel" role="alert">
-          <p>Activity could not be confirmed. Your inbox may be out of date.</p>
+          <p>Your following list could not be confirmed.</p>
           <button
             className="button secondary"
             type="button"
@@ -431,70 +730,46 @@ function NotificationsForAccount({
           </button>
         </section>
       )}
-      {status === 'ready' && !items.length && (
+      {status === 'ready' && items.length === 0 && (
         <section className="activity-empty">
-          {embedded ? (
-            <Heart size={24} aria-hidden="true" />
-          ) : (
-            <MessageCircle size={19} aria-hidden="true" />
-          )}
-          <p>No story activity yet.</p>
+          <UserPlus size={19} aria-hidden="true" />
+          <h2>No writers followed yet</h2>
+          <p>Follow a writer to keep their newest public stories close.</p>
+          <Link className="button secondary" to="/explore">
+            Explore stories
+          </Link>
         </section>
       )}
-      {status === 'ready' && !!items.length && !embedded && (
-        <ul className="activity-list" aria-label="Story activity">
-          {items.map((notice) => (
-            <CommentRow
-              key={notice.id}
-              notice={notice}
-              busy={busyId === notice.id}
-              onOpen={() => void openNotice(notice)}
-            />
+      {status === 'ready' && items.length > 0 && (
+        <ul className="following-list" aria-label="Writers you follow">
+          {items.map((writer) => (
+            <li key={writer.username}>
+              <Link
+                className="following-profile"
+                to={`/u/${encodeURIComponent(writer.username)}`}
+              >
+                <span className="following-avatar" aria-hidden="true">
+                  {avatars[writer.avatar] ?? '✧'}
+                </span>
+                <span className="following-name">
+                  <strong dir="auto">{writer.display_name}</strong>
+                  <small dir="ltr">@{writer.username}</small>
+                </span>
+              </Link>
+              <button
+                className="button secondary following-unfollow"
+                type="button"
+                aria-label={`Unfollow @${writer.username}`}
+                title="Following"
+                disabled={busyUsername !== null || loadingMore}
+                aria-busy={busyUsername === writer.username}
+                onClick={() => void unfollow(writer)}
+              >
+                {busyUsername === writer.username ? 'Updating…' : 'Following'}
+              </button>
+            </li>
           ))}
         </ul>
-      )}
-      {status === 'ready' && !!items.length && embedded && (
-        <div className="activity-feed" aria-label="Story activity">
-          {items.map((notice) => (
-            <article
-              className={`activity-card${notice.read_at ? '' : ' is-unread'}`}
-              key={notice.id}
-            >
-              <div className="activity-card-head">
-                <span className="activity-story-label">
-                  On <strong>{notice.story_title}</strong>
-                </span>
-                {!notice.read_at && (
-                  <span className="activity-unread-dot" aria-label="Unread" />
-                )}
-              </div>
-              <p className="activity-comment">“{notice.body}”</p>
-              <div className="activity-comment-meta">
-                <strong>{authorLabel(notice.author)}</strong>
-                <time dateTime={notice.created_at}>
-                  {localTime(notice.created_at)}
-                </time>
-              </div>
-              {notice.author.kind === 'named' && (
-                <span className="activity-username">
-                  @{notice.author.username}
-                </span>
-              )}
-              <div className="activity-card-actions">
-                <button
-                  type="button"
-                  className="activity-card-open"
-                  aria-label={`View comment on ${notice.story_title}`}
-                  title="View comment"
-                  disabled={busyId === notice.id}
-                  onClick={() => void openNotice(notice)}
-                >
-                  <ChevronRight size={17} aria-hidden="true" />
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
       )}
       {status === 'ready' && hasMore && (
         <button
@@ -503,9 +778,9 @@ function NotificationsForAccount({
           disabled={loadingMore}
           onClick={() => void loadMore()}
         >
-          {loadingMore ? 'Loading…' : 'Load more'}
+          {loadingMore ? 'Loading…' : 'Load more writers'}
         </button>
       )}
-    </Container>
+    </section>
   )
 }

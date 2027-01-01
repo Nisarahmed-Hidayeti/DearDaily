@@ -1,4 +1,7 @@
-import { readSortPreference, saveSortPreference } from '../../lib/sortPreference'
+import {
+  readSortPreference,
+  saveSortPreference,
+} from '../../lib/sortPreference'
 import { usePublicMetadata } from '../../app/usePublicMetadata'
 import { navigateToNotFound } from '../../app/navigateToNotFound'
 import { VoiceNotes } from '../audio/VoiceNotes'
@@ -9,7 +12,7 @@ import { PageCover } from '../rich-editor/PageCover'
 import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Search, X, SlidersHorizontal } from 'lucide-react'
 import { LoadingState, Logo } from '../../components/Shared'
 import { RichRead } from '../rich-editor/RichRead'
@@ -28,6 +31,7 @@ import {
   storyPage,
 } from '../community/communityApi'
 import { StoryCard } from '../community/StoryCard'
+import { FollowButton, StoryLike } from '../community/ReaderActions'
 import ReportStory from '../community/ReportStory'
 import CommentsPanel from '../community/CommentsPanel'
 import type {
@@ -53,6 +57,7 @@ import type { DiscoverySnapshot } from './discovery'
 import type { StoryCursor } from '../community/communityApi'
 import { publicStoryCollection } from '../community/communityApi'
 import { ExploreFilters } from './ExploreFilters'
+import './following.css'
 import {
   activeFilterLabels,
   emptyExploreFilters,
@@ -74,6 +79,9 @@ export default function Explore() {
 }
 function PublicStories() {
   const { client, session } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const following = searchParams.get('feed') === 'following'
+  const permanent = Boolean(session && !session.user.is_anonymous)
   const [visitId] = useState(newDiscoverySeed)
   const [rows, setRows] = useState<PublicStory[]>([])
   const [people, setPeople] = useState<{
@@ -84,7 +92,9 @@ function PublicStories() {
   const [retry, setRetry] = useState(0)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
-  const [sort, setSort] = useState(() => readSortPreference('deardaily.explore-sort', ['latest', 'oldest'] as const))
+  const [sort, setSort] = useState(() =>
+    readSortPreference('deardaily.explore-sort', ['latest', 'oldest'] as const),
+  )
   const [page, setPage] = useState(0)
   const [more, setMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -118,7 +128,18 @@ function PublicStories() {
   const matches = people?.query === query ? people.profiles : []
   const userId = session?.user.id ?? null
   const snapshotKey = `${discoverySnapshotKey(userId, category, query)}.${visitId}`
-  const viewKey = `${snapshotKey}.${sort}`
+  const viewKey = `${snapshotKey}.${sort}.${following ? 'following' : 'all'}`
+  function chooseFeed(nextFollowing: boolean) {
+    const next = new URLSearchParams(searchParams)
+    if (nextFollowing) next.set('feed', 'following')
+    else next.delete('feed')
+    setSearchParams(next)
+    if (nextFollowing) setFilters(emptyExploreFilters)
+    resetFeedPagination()
+    setRows([])
+    setPage(0)
+    setStatus('loading')
+  }
   function changeSearch(value: string) {
     if (value.trim() !== query) setPeople(undefined)
     resetFeedPagination()
@@ -169,6 +190,34 @@ function PublicStories() {
           }
           const filterKey = hasFilters ? JSON.stringify(filters) : ''
           const cacheKey = `${viewKey}.${filterKey}.${page}`
+          if (following) {
+            if (!permanent) {
+              if (!active) return
+              setRows([])
+              setMore(false)
+              setStatus('ready')
+              return
+            }
+            const cursor = cursors.current.get(viewKey)?.get(page)
+            const result = await storyPage(client, {
+              search: query,
+              category,
+              following: true,
+              after: cursor,
+            })
+            if (!active) return
+            if (result.stories.length) {
+              const last = result.stories[result.stories.length - 1]
+              const cursorPages = cursors.current.get(viewKey) ?? new Map()
+              cursorPages.set(page + 1, {
+                id: last.id,
+                published_at: last.published_at,
+              })
+              cursors.current.set(viewKey, cursorPages)
+            }
+            applyPage(result.stories, result.more)
+            return
+          }
           const cached = pageCache.current.get(cacheKey)
           if (cached) {
             applyPage(cached.rows, cached.more)
@@ -363,7 +412,7 @@ function PublicStories() {
           const result = await storyPage(client, {
             search: query,
             category,
-            oldest: sort === 'oldest',
+            oldest: following ? false : sort === 'oldest',
             after: cursor,
           })
           if (result.stories.length) {
@@ -421,7 +470,31 @@ function PublicStories() {
     visitId,
     filters,
     hasFilters,
+    following,
+    permanent,
   ])
+  useEffect(() => {
+    if (!following) return
+    const refreshFollowing = () => {
+      if (document.visibilityState === 'hidden') return
+      resetFeedPagination()
+      setRows([])
+      setPage(0)
+      setStatus('loading')
+    }
+    const onReaderAction = (event: Event) => {
+      const detail = (event as CustomEvent<{ kind?: unknown }>).detail
+      if (detail?.kind === 'follow') refreshFollowing()
+    }
+    window.addEventListener('focus', refreshFollowing)
+    window.addEventListener('deardaily:reader-action', onReaderAction)
+    document.addEventListener('visibilitychange', refreshFollowing)
+    return () => {
+      window.removeEventListener('focus', refreshFollowing)
+      window.removeEventListener('deardaily:reader-action', onReaderAction)
+      document.removeEventListener('visibilitychange', refreshFollowing)
+    }
+  }, [following])
   const loadNextPage = useCallback(() => {
     if (
       !communityEnabled ||
@@ -479,6 +552,7 @@ function PublicStories() {
     setFiltersOpen(true)
   }
   function renderFilterTrigger(className: string) {
+    if (following) return null
     return (
       <button
         type="button"
@@ -607,6 +681,24 @@ function PublicStories() {
           {renderFilterTrigger('explore-filter-trigger-mobile')}
         </div>
       </header>
+      <nav className="explore-feed-tabs" aria-label="Story feeds">
+        <button
+          type="button"
+          aria-current={!following ? 'page' : undefined}
+          className={!following ? 'is-active' : ''}
+          onClick={() => chooseFeed(false)}
+        >
+          Explore
+        </button>
+        <button
+          type="button"
+          aria-current={following ? 'page' : undefined}
+          className={following ? 'is-active' : ''}
+          onClick={() => chooseFeed(true)}
+        >
+          Following
+        </button>
+      </nav>
       {filtersOpen && (
         <ExploreFilters
           initial={filters}
@@ -660,55 +752,80 @@ function PublicStories() {
         aria-label="Explore topics"
         onSubmit={(e) => e.preventDefault()}
       >
-        <div
-          className="explore-topics"
-          role="group"
-          aria-label="Story topics"
-        >
+        <div className="explore-topics" role="group" aria-label="Story topics">
+          <button
+            type="button"
+            className={!category ? 'is-active' : ''}
+            aria-pressed={!category}
+            onClick={() => {
+              resetFeedPagination()
+              setRows([])
+              setCategory('')
+              setPage(0)
+              setStatus('loading')
+            }}
+          >
+            All stories
+          </button>
+          {['Uncategorized', ...allJournalCategories].map((item) => (
             <button
               type="button"
-              className={!category ? 'is-active' : ''}
-              aria-pressed={!category}
+              key={item}
+              className={category === item ? 'is-active' : ''}
+              aria-pressed={category === item}
               onClick={() => {
                 resetFeedPagination()
                 setRows([])
-                setCategory('')
+                setCategory(category === item ? '' : item)
                 setPage(0)
                 setStatus('loading')
               }}
             >
-              All stories
+              {item}
             </button>
-            {['Uncategorized', ...allJournalCategories].map((item) => (
-              <button
-                type="button"
-                key={item}
-                className={category === item ? 'is-active' : ''}
-                aria-pressed={category === item}
-                onClick={() => {
-                  resetFeedPagination()
-                  setRows([])
-                  setCategory(category === item ? '' : item)
-                  setPage(0)
-                  setStatus('loading')
-                }}
-              >
-                {item}
-              </button>
-            ))}
+          ))}
         </div>
       </form>
-      {status === 'ready' && !rows.length && (
-        <p className="explore-empty">
-          {hasFilters && filters.moods.length && !rows.length
-            ? 'No public stories match those moods.'
-            : hasFilters
-              ? 'No stories match these filters.'
-              : search || category
-                ? 'No stories match your search yet.'
-                : 'No public stories yet. A good story takes its time.'}
-        </p>
-      )}
+      {status === 'ready' &&
+        !rows.length &&
+        (following && !permanent ? (
+          <section className="following-empty">
+            <h2>Follow writers to build your feed</h2>
+            <p>
+              Sign in to see the newest public stories from writers you follow.
+            </p>
+            <Link
+              className="text-link"
+              to={
+                '/auth/sign-in?next=' +
+                encodeURIComponent('/explore?feed=following')
+              }
+            >
+              Sign in
+            </Link>
+          </section>
+        ) : following ? (
+          <section className="following-empty">
+            <h2>No followed stories yet</h2>
+            <p>
+              Follow a writer from their profile to see their newest public
+              stories here.
+            </p>
+            <Link className="text-link" to="/app/notifications">
+              Manage who you follow
+            </Link>
+          </section>
+        ) : (
+          <p className="explore-empty">
+            {hasFilters && filters.moods.length && !rows.length
+              ? 'No public stories match those moods.'
+              : hasFilters
+                ? 'No stories match these filters.'
+                : search || category
+                  ? 'No stories match your search yet.'
+                  : 'No public stories yet. A good story takes its time.'}
+          </p>
+        ))}
       {status === 'loading' ? (
         <div className="story-grid editorial-story-grid" aria-busy="true">
           <span className="sr-only" role="status">
@@ -723,7 +840,11 @@ function PublicStories() {
           ))}
         </div>
       ) : (
-        <StoryGrid rows={rows} loadingMore={loadingMore} />
+        <StoryGrid
+          rows={rows}
+          loadingMore={loadingMore}
+          fromFollowing={following}
+        />
       )}
       {query && matches.length > 0 && (
         <section aria-labelledby="explore-people-title">
@@ -753,9 +874,7 @@ function PublicStories() {
       )}
       {communityEnabled && (
         <div className="row explore-infinite-scroll" ref={loadMoreSentinel}>
-          {loadingMore && (
-            <span role="status">Loading more stories…</span>
-          )}
+          {loadingMore && <span role="status">Loading more stories…</span>}
           {loadMoreError && (
             <p role="alert">
               Could not load more stories.{' '}
@@ -791,9 +910,11 @@ function PublicStories() {
 function StoryGrid({
   rows,
   loadingMore,
+  fromFollowing = false,
 }: {
   rows: PublicStory[]
   loadingMore: boolean
+  fromFollowing?: boolean
 }) {
   const groups = []
   for (let start = 0; start < rows.length; start += discoveryPageSize) {
@@ -810,6 +931,7 @@ function StoryGrid({
             story={story}
             editorial
             index={start + index}
+            fromFollowing={fromFollowing}
           />
         ))}
       </div>,
@@ -842,7 +964,11 @@ function writeRecentSearches(searches: string[]) {
 }
 export function PublishedStory() {
   const { id } = useParams()
+  const location = useLocation()
   const { client, session } = useAuth()
+  const fromFollowing =
+    (location.state as { fromFollowing?: unknown } | null)?.fromFollowing ===
+    true
   const viewerId = session?.user.id
   const [story, setStory] = useState<CommunityStory | null>(null)
   const [status, setStatus] = useState('loading')
@@ -933,8 +1059,11 @@ export function PublishedStory() {
     )
   return (
     <div className="page detail">
-      <Link className="text-link" to="/explore">
-        Back to stories
+      <Link
+        className="text-link"
+        to={fromFollowing ? '/explore?feed=following' : '/explore'}
+      >
+        {fromFollowing ? 'Back to Following' : 'Back to stories'}
       </Link>
       {status === 'loading' || (story && story.id !== id) ? (
         <LoadingState>Loading story…</LoadingState>
@@ -950,7 +1079,12 @@ export function PublishedStory() {
               {readingTime(story.body)} min read ·{' '}
               {new Date(story.published_at).toLocaleDateString()}
             </p>
-            <PublicAuthor username={story.public_username} />
+            <div className="reader-byline">
+              <PublicAuthor username={story.public_username} />
+              {communityEnabled && story.public_username && (
+                <FollowButton username={story.public_username} />
+              )}
+            </div>
           </div>
           <PageCover
             priority
@@ -985,8 +1119,15 @@ export function PublishedStory() {
               </span>
             ))}
           </div>
+          {communityEnabled && (
+            <div className="story-reactions">
+              <StoryLike storyId={story.id} />
+            </div>
+          )}
           {communityEnabled && <ReportStory id={story.id} />}
-          {communityEnabled && <CommentsPanel key={story.id} storyId={story.id} />}
+          {communityEnabled && (
+            <CommentsPanel key={story.id} storyId={story.id} />
+          )}
           {!!related.length && (
             <section className="more-by-author">
               <h2>More from this author</h2>

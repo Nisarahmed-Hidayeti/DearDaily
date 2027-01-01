@@ -387,7 +387,7 @@ async function checkCommentsStory(browser, engine, viewport) {
     await page.getByText(story.body, { exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
     await page.getByRole('heading', { name: 'Comments', exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
     await page.getByText('Synthetic visual reference conversation.', { exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
-    await page.getByRole('link', { name: 'Sign in' }).waitFor({ state: 'visible', timeout: timeoutMs })
+    await page.getByRole('link', { name: 'Sign in', exact: true }).waitFor({ state: 'visible', timeout: timeoutMs })
     const layout = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,

@@ -110,7 +110,12 @@ it('shows a read-only pin to signed-in visitors', async () => {
   ).toBeNull()
   expect(rpc.mock.calls.map(([action]) => action)).toEqual([
     'my_public_profile',
+    'dd_writer_follow',
   ])
+  expect(rpc).toHaveBeenCalledWith('dd_writer_follow', {
+    handle: profile.username,
+    enabled: null,
+  })
 })
 
 it('routes a confirmed missing public profile through the server 404', async () => {

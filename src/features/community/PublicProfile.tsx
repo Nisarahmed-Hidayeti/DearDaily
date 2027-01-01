@@ -35,6 +35,7 @@ import {
 import type { PublicProfile as Profile, CommunityStory } from './communityApi'
 import { StoryCard } from './StoryCard'
 import { ProfileTile } from './ProfileTile'
+import { FollowButton } from './ReaderActions'
 import { PinControl, PinnedStoryMark } from '../pins/PinControl'
 import '../auth/account-profile.css'
 import './public-profile.css'
@@ -368,6 +369,9 @@ export function PublicProfileSurface({
               )}
             </div>
           </div>
+          {!preview && !onPinChange && communityEnabled && (
+            <FollowButton username={profile.username} />
+          )}
         </div>
         <div className="writer-bio">
           {profile.bio && <p>{profile.bio}</p>}
