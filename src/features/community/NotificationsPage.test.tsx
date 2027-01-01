@@ -36,7 +36,6 @@ async function mountPage({
   page = { items: [notice], has_more: false, next_cursor: null },
   count = 1,
   socialPage = { items: [], has_more: false, next_cursor: null },
-  followingPage = { items: [], has_more: false, next_cursor: null },
 }: {
   anonymous?: boolean
   aal?: string
@@ -44,7 +43,6 @@ async function mountPage({
   page?: unknown
   count?: number
   socialPage?: unknown
-  followingPage?: unknown
 } = {}) {
   vi.stubEnv('VITE_ENABLE_COMMUNITY', 'true')
   vi.stubEnv('VITE_ENABLE_COMMENTS', 'true')
@@ -58,9 +56,6 @@ async function mountPage({
     if (name === 'dd_my_social_notification_page')
       return { data: socialPage, error: null }
     if (name === 'dd_activity_unread_count') return { data: count, error: null }
-    if (name === 'dd_my_following_page')
-      return { data: followingPage, error: null }
-    if (name === 'dd_writer_follow') return { data: false, error: null }
     return { data: null, error: null }
   })
   vi.mocked(useAuth).mockReturnValue({
@@ -196,7 +191,7 @@ describe('full Activity inbox', () => {
     )
   })
 
-  it('opens a like activity, marks only that item read, and keeps the two views', async () => {
+  it('keeps likes and follows in the Activity feed and marks only the opened item read', async () => {
     const like = {
       id: '80000000-0000-4000-8000-000000000002',
       kind: 'like',
@@ -215,13 +210,30 @@ describe('full Activity inbox', () => {
       notification_created_at: '2026-12-27T10:20:00.000Z',
       read_at: null,
     }
+    const follow = {
+      ...like,
+      id: '80000000-0000-4000-8000-000000000003',
+      kind: 'follow',
+      story_id: null,
+      story_title: null,
+      author: {
+        kind: 'named',
+        display_name: 'Reader Two',
+        username: 'reader_two',
+        avatar: 'moon',
+      },
+      created_at: '2026-12-27T10:25:00.000Z',
+      notification_created_at: '2026-12-27T10:25:00.000Z',
+    }
     const rpc = await mountPage({
       page: { items: [], has_more: false, next_cursor: null },
-      socialPage: { items: [like], has_more: false, next_cursor: null },
-      count: 1,
+      socialPage: { items: [like, follow], has_more: false, next_cursor: null },
+      count: 2,
     })
     expect(await screen.findByText('Liked your story.')).toBeVisible()
-    expect(screen.getByRole('tab', { name: 'Following' })).toBeVisible()
+    expect(await screen.findByText('Started following you.')).toBeVisible()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Following' })).not.toBeInTheDocument()
     await userEvent.click(
       screen.getByRole('button', { name: 'View story Liked story' }),
     )
@@ -236,68 +248,6 @@ describe('full Activity inbox', () => {
     expect(
       screen.queryByRole('button', { name: /mark all as read/i }),
     ).not.toBeInTheDocument()
-  })
-
-  it('loads a private paginated following list and removes a writer only after confirmed unfollow', async () => {
-    const writer = {
-      username: 'writer_one',
-      display_name: 'Writer One',
-      avatar: 'moon',
-    }
-    const rpc = await mountPage({
-      page: { items: [], has_more: false, next_cursor: null },
-      count: 0,
-      followingPage: {
-        items: [writer],
-        has_more: true,
-        next_cursor: {
-          display_name: writer.display_name,
-          username: writer.username,
-        },
-      },
-    })
-    await userEvent.click(await screen.findByRole('tab', { name: 'Following' }))
-    expect(
-      await screen.findByRole('link', { name: /Writer One/ }),
-    ).toHaveAttribute('href', '/u/writer_one')
-    expect(rpc).toHaveBeenCalledWith('dd_my_following_page', {
-      p_after_display_name: null,
-      p_after_username: null,
-      p_limit: 20,
-    })
-    expect(
-      screen.getByRole('button', { name: 'Unfollow @writer_one' }),
-    ).toBeVisible()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Load more writers' }),
-    )
-    await waitFor(() =>
-      expect(rpc).toHaveBeenCalledWith('dd_my_following_page', {
-        p_after_display_name: writer.display_name,
-        p_after_username: writer.username,
-        p_limit: 20,
-      }),
-    )
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Unfollow @writer_one' }),
-    )
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('link', { name: /Writer One/ }),
-      ).not.toBeInTheDocument(),
-    )
-    expect(rpc).toHaveBeenCalledWith('dd_writer_follow', {
-      handle: writer.username,
-      enabled: false,
-    })
-    expect(rpc).not.toHaveBeenCalledWith(
-      'dd_mark_comment_notification_read',
-      expect.anything(),
-    )
-    expect(rpc).not.toHaveBeenCalledWith(
-      'dd_mark_social_notification_read',
-      expect.anything(),
-    )
   })
 
   it('shows the guest activity empty state and asks a verified MFA account to step up', async () => {

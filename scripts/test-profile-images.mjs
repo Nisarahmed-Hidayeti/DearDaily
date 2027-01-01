@@ -284,31 +284,28 @@ try {
     .from('public_profiles')
     .update({ visible: false })
     .eq('username', a.handle)
-  assert.ifError(hidden.error)
+  check(Boolean(hidden.error), 'profiles cannot be made private')
+  const stillVisible = await a.client
+    .from('public_profiles')
+    .select('visible')
+    .eq('username', a.handle)
+    .single()
+  assert.ifError(stillVisible.error)
+  check(stillVisible.data.visible, 'profile remains public')
   pub = await anon.rpc('public_profile_images', { handle: a.handle })
-  check(!pub.data, 'hidden profile metadata denied')
+  check(Boolean(pub.data?.avatar), 'public profile image metadata remains available')
   for (const id of [approved.avatar, approved.banner])
     check(
-      (await publicGet(id)).status === 404,
-      'hidden profile public access revoked',
+      (await publicGet(id)).status === 302,
+      'public profile image access remains available',
     )
   const current = await a.client.rpc('my_profile_images')
   assert.ifError(current.error)
   check(
     current.data.avatar_asset === publicReplacement &&
-      !current.data.share_avatar &&
-      !current.data.share_banner,
-    'hiding preserves originals and clears consent',
-  )
-  const visible = await a.client
-    .from('public_profiles')
-    .update({ visible: true })
-    .eq('username', a.handle)
-  assert.ifError(visible.error)
-  pub = await anon.rpc('public_profile_images', { handle: a.handle })
-  check(
-    !pub.data.avatar && !pub.data.banner,
-    'unhiding does not republish old photos',
+      current.data.share_avatar &&
+      current.data.share_banner,
+    'rejected privacy change preserves explicit photo consent',
   )
   const replacement = await upload(a.token, avatarBytes, 'avatar')
   r = await call(a.token, {
