@@ -10,10 +10,10 @@ insert into public.public_stories(id,user_id,title,body) values
 ('22000000-0000-0000-0000-000000000001','12000000-0000-0000-0000-000000000001','Test public marker','Test body');
 insert into public.public_profiles(user_id,username,display_name,visible) values
 ('12000000-0000-0000-0000-000000000001','search_visible','Visible marker',true),
-('12000000-0000-0000-0000-000000000002','search_hidden','Hidden marker',false);
+('12000000-0000-0000-0000-000000000002','search_second','Second marker',true);
 set local role anon;
 select is(jsonb_array_length(public.search_public_directory('marker')->'stories'),1,'public title is searchable');
-select is(jsonb_array_length(public.search_public_directory('marker')->'profiles'),1,'only visible display names match');
+select is(jsonb_array_length(public.search_public_directory('marker')->'profiles'),2,'all public display names match');
 select is(jsonb_array_length(public.search_public_directory('secret')->'stories'),0,'private titles never appear publicly');
 select throws_ok($$select * from public.search_owned_publications('marker')$$,'42501',null,'anonymous cannot ask for owned stories');
 select is(jsonb_array_length(public.search_public_directory('%%')->'stories'),0,'a wildcard is a literal');

@@ -3,7 +3,7 @@ import { lazy, Suspense } from 'react'
 import { WorkspaceLoading } from '../../components/Shared'
 import { CloudUnavailable } from './CloudUnavailable'
 import { useAuth } from '../auth/AuthProvider'
-import { RequireAccount } from '../auth/AuthPages'
+import { RequireAccount } from '../auth/AuthGuards'
 import { journalEnabled } from './journalApi'
 import DemoEditor from './DemoEditor'
 const OfflineEditor = lazy(() =>

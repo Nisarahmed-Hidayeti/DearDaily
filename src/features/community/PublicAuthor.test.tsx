@@ -47,6 +47,7 @@ it('keeps pseudonymous publication independent of profile lookup', () => {
       <PublicAuthor />
     </MemoryRouter>,
   )
-  expect(screen.getByText('Anonymous writer')).toBeInTheDocument()
+  expect(screen.getByText('Anonymous')).toBeInTheDocument()
+  expect(screen.queryByRole('link')).not.toBeInTheDocument()
   expect(q.select).not.toHaveBeenCalled()
 })

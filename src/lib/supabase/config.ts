@@ -78,8 +78,11 @@ export function safeNext(value: string | null): string {
     value === '/app/settings' ||
     value === '/app/journal' ||
     value === '/account' ||
+    (value !== null && /^\/u\/[a-z][a-z0-9_]{2,23}$/.test(value)) ||
     (value !== null &&
-      /^\/explore\/published\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))
+      /^\/explore\/published\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        value,
+      ))
   )
     return value
   return '/account'

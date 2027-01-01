@@ -14,7 +14,7 @@ insert into public.journal_entries (id,user_id,title,body) values
 insert into public.public_stories (id,user_id,title,body) values
   ('82000000-0000-0000-0000-000000000001','81000000-0000-0000-0000-000000000001','Synthetic public snapshot','Explicitly public words');
 insert into public.public_profiles (user_id,username,display_name,visible)
-values ('81000000-0000-0000-0000-000000000001','mfa_synthetic','Synthetic profile',false);
+values ('81000000-0000-0000-0000-000000000001','mfa_synthetic','Synthetic profile',true);
 insert into auth.mfa_factors (id,user_id,factor_type,status,secret,created_at,updated_at)
 values
   ('83000000-0000-0000-0000-000000000001','81000000-0000-0000-0000-000000000001','totp','verified','synthetic-test-only',now(),now()),
@@ -33,8 +33,8 @@ select throws_ok($$insert into public.journal_entries(id,title,body) values ('82
 select is((select count(*)::int from public.public_stories where id='82000000-0000-0000-0000-000000000001'),1,'explicit public snapshots remain publicly readable at AAL1');
 select lives_ok($$update public.public_stories set body='blocked AAL1 edit' where id='82000000-0000-0000-0000-000000000001'$$,'AAL1 public-story update is safely filtered by row-level security');
 select is((select body from public.public_stories where id='82000000-0000-0000-0000-000000000001'),'Explicitly public words','AAL1 cannot change an explicit public snapshot');
-select is((select count(*)::int from public.public_profiles where username='mfa_synthetic'),0,'factor-protected public profile is not readable at AAL1');
-select throws_ok($$select public.my_public_profile()$$,'42501',null,'definer RPC cannot return hidden profile settings at AAL1');
+select is((select count(*)::int from public.public_profiles where username='mfa_synthetic'),1,'public profile identity remains readable at AAL1');
+select throws_ok($$select public.my_public_profile()$$,'42501',null,'definer RPC cannot return private owner profile settings at AAL1');
 select throws_ok($$select public.my_moderation_notices()$$,'42501',null,'definer RPC cannot return private moderation notices at AAL1');
 select throws_ok($$select public.account_storage_usage(null)$$,'42501',null,'definer RPC cannot return private usage at AAL1');
 select throws_ok($$select public.set_journal_pin('82000000-0000-0000-0000-000000000001',true)$$,'42501',null,'definer RPC cannot change private pins at AAL1');

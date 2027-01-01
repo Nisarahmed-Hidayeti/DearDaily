@@ -20,6 +20,8 @@ select throws_ok($$select deardaily_private.shared_activity('85000000-0000-4000-
 select set_config('request.jwt.claims','{"sub":"85000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select throws_ok($$select public.set_public_writing_visibility(false,false,'UTC')$$,'22023',null,'B cannot change A without own profile');
 select is((select count(*) from public.journal_entries),0::bigint,'B cannot read source');
+select set_config('request.jwt.claims','{"sub":"85000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+select throws_ok($$update public.public_profiles set visible=false where username='live_a'$$,'23514',null,'profile visibility cannot be disabled');
 set local role anon;
 select set_config('request.jwt.claims','{}',true);
 select is((public.get_public_writing_activity('live_a')->>'public_streak')::int,3,'anonymous sees approved latest count');
@@ -29,8 +31,7 @@ select is((select array_agg(k order by k) from jsonb_object_keys(public.get_publ
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"85000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select is(public.set_public_writing_visibility(false,false,'UTC'),'{"public_streak":null,"public_rhythm":null}'::jsonb,'hide stops both disclosures');
-update public.public_profiles set visible=false where username='live_a';
 set local role anon;
-select is(public.get_public_writing_activity('live_a'),null::jsonb,'hidden profile returns no rhythm');
+select is(public.get_public_writing_activity('live_a'),'{"public_streak":null,"public_rhythm":null}'::jsonb,'explicit activity opt-out remains effective on a public profile');
 select * from finish();
 rollback;

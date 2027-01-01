@@ -12,7 +12,7 @@ import { PageCover } from '../rich-editor/PageCover'
 import { WritingMusic } from '../music/WritingMusic'
 import { persistentMusicEnabled } from '../music/music'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowRight, Search, X, SlidersHorizontal } from 'lucide-react'
 import { LoadingState, Logo } from '../../components/Shared'
 import { RichRead } from '../rich-editor/RichRead'
@@ -79,8 +79,8 @@ export default function Explore() {
 }
 function PublicStories() {
   const { client, session } = useAuth()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const following = searchParams.get('feed') === 'following'
+  // Keep the Following feed implementation dormant until its ranking is ready.
+  const following = false
   const permanent = Boolean(session && !session.user.is_anonymous)
   const [visitId] = useState(newDiscoverySeed)
   const [rows, setRows] = useState<PublicStory[]>([])
@@ -129,17 +129,6 @@ function PublicStories() {
   const userId = session?.user.id ?? null
   const snapshotKey = `${discoverySnapshotKey(userId, category, query)}.${visitId}`
   const viewKey = `${snapshotKey}.${sort}.${following ? 'following' : 'all'}`
-  function chooseFeed(nextFollowing: boolean) {
-    const next = new URLSearchParams(searchParams)
-    if (nextFollowing) next.set('feed', 'following')
-    else next.delete('feed')
-    setSearchParams(next)
-    if (nextFollowing) setFilters(emptyExploreFilters)
-    resetFeedPagination()
-    setRows([])
-    setPage(0)
-    setStatus('loading')
-  }
   function changeSearch(value: string) {
     if (value.trim() !== query) setPeople(undefined)
     resetFeedPagination()
@@ -681,24 +670,6 @@ function PublicStories() {
           {renderFilterTrigger('explore-filter-trigger-mobile')}
         </div>
       </header>
-      <nav className="explore-feed-tabs" aria-label="Story feeds">
-        <button
-          type="button"
-          aria-current={!following ? 'page' : undefined}
-          className={!following ? 'is-active' : ''}
-          onClick={() => chooseFeed(false)}
-        >
-          Explore
-        </button>
-        <button
-          type="button"
-          aria-current={following ? 'page' : undefined}
-          className={following ? 'is-active' : ''}
-          onClick={() => chooseFeed(true)}
-        >
-          Following
-        </button>
-      </nav>
       {filtersOpen && (
         <ExploreFilters
           initial={filters}

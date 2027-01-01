@@ -195,40 +195,28 @@ it('uses chronological cursor sorting when Latest or Oldest is selected', async 
   )
 })
 
-it('loads only the authenticated following projection in its feed, newest first', async () => {
+it('keeps the Following feed hidden, including for legacy feed URLs', async () => {
   auth.session = { user: { id: 'synthetic-reader', is_anonymous: false } }
-  vi.mocked(storyPage).mockResolvedValue({
-    stories: [
-      {
-        id: 'followed-story',
-        title: 'From someone I follow',
-        body: 'Published writing',
-        published_at: '2026-12-31T12:00:00.000Z',
-        public_username: 'followed_writer',
-        public_category: 'Personal',
-        public_tags: [],
-      },
-    ],
-    more: false,
-    count: 1,
+  vi.mocked(discoveryCandidates).mockResolvedValue({
+    candidates: [],
+    hasMore: false,
   })
+  vi.mocked(storiesByIds).mockResolvedValue([])
   render(
     <MemoryRouter initialEntries={['/explore?feed=following']}>
       <Explore />
     </MemoryRouter>,
   )
-  expect(
-    await screen.findByRole('heading', { name: 'From someone I follow' }),
-  ).toBeVisible()
   await waitFor(() =>
-    expect(storyPage).toHaveBeenCalledWith(
+    expect(discoveryCandidates).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ following: true, after: undefined }),
+      expect.objectContaining({ category: '', search: '', batch: 0 }),
     ),
   )
-  expect(screen.getByRole('button', { name: 'Following' })).toHaveAttribute(
-    'aria-current',
-    'page',
+  expect(screen.queryByRole('button', { name: 'Following' })).not.toBeInTheDocument()
+  expect(storyPage).not.toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ following: true }),
   )
   auth.session = null
 })

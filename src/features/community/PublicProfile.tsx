@@ -26,9 +26,9 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { LoadingState } from '../../components/Shared'
 import {
-  avatars,
   communityEnabled,
   profileFields,
+  publicProfileWordCount,
   storyPage,
   validUsername,
 } from './communityApi'
@@ -36,9 +36,17 @@ import type { PublicProfile as Profile, CommunityStory } from './communityApi'
 import { StoryCard } from './StoryCard'
 import { ProfileTile } from './ProfileTile'
 import { FollowButton } from './ReaderActions'
+import { AvatarSymbol } from './AvatarSymbol'
 import { PinControl, PinnedStoryMark } from '../pins/PinControl'
+import { defaultTheme, isThemeId } from '../theme/themes'
+import type { ThemeId } from '../theme/themes'
+import { readAccountTheme } from '../theme/themePreference'
 import '../auth/account-profile.css'
 import './public-profile.css'
+const publicStatNumbers = new Intl.NumberFormat(undefined, {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
 export default function PublicProfile() {
   const { username = '' } = useParams()
   const { session } = useAuth()
@@ -81,8 +89,10 @@ function ProfileRoute({ username }: { username: string }) {
     ownership?.accountId === accountId &&
     ownership.username === username
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [ownerTheme, setOwnerTheme] = useState<ThemeId>()
   const [stories, setStories] = useState<CommunityStory[]>([])
   const [storyCount, setStoryCount] = useState(0)
+  const [wordCount, setWordCount] = useState<number | null>(null)
   const [page, setPage] = useState(0)
   const [more, setMore] = useState(false)
   const [status, setStatus] = useState('loading')
@@ -106,11 +116,24 @@ function ProfileRoute({ username }: { username: string }) {
         if (!activity.data) result.data = null
         else Object.assign(result.data, activity.data)
       }
-      const list = await storyPage(client, { username, page })
+      const [list, stats] = await Promise.all([
+        storyPage(client, { username, page }),
+        result.data
+          ? publicProfileWordCount(client, username)
+          : Promise.resolve({ data: null, error: null }),
+      ])
+      const rawWordCount = typeof stats === 'number' ? stats : null
       if (active) {
         setProfile(result.data as Profile | null)
         setStories(list.stories)
         setStoryCount(list.count)
+        setWordCount(
+          typeof rawWordCount === 'number' &&
+            Number.isSafeInteger(rawWordCount) &&
+            rawWordCount >= 0
+            ? rawWordCount
+            : null,
+        )
         setMore(list.more)
         setResolvedUsername(username)
         setStatus('ready')
@@ -138,6 +161,30 @@ function ProfileRoute({ username }: { username: string }) {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [client, username, page, revision])
+  useEffect(() => {
+    if (!client || !validUsername(username)) return
+    let active = true
+    void (async () => {
+      if (
+        accountId &&
+        ownership?.accountId === accountId &&
+        ownership.username === username
+      ) {
+        if (active) setOwnerTheme(readAccountTheme(accountId, defaultTheme))
+        return
+      }
+      const result = await client.rpc('public_profile_theme', {
+        profile_username: username,
+      })
+      if (active && !result.error && isThemeId(result.data))
+        setOwnerTheme(result.data)
+    })().catch(() => {
+      // Theme color is decorative; keep the viewer palette if it cannot load.
+    })
+    return () => {
+      active = false
+    }
+  }, [accountId, client, ownership, username])
   useEffect(() => {
     if (resolvedUsername === username && status === 'ready' && !profile)
       navigateToNotFound()
@@ -180,9 +227,11 @@ function ProfileRoute({ username }: { username: string }) {
       ) : profile ? (
         <PublicProfileSurface
           profile={profile}
+          ownerTheme={ownerTheme}
           stories={stories}
           photos={photos}
           storyCount={storyCount}
+          wordCount={wordCount}
           page={page}
           more={more}
           onPageChange={setPage}
@@ -197,9 +246,11 @@ function ProfileRoute({ username }: { username: string }) {
 
 export function PublicProfileSurface({
   profile,
+  ownerTheme,
   stories,
   photos,
   storyCount = stories.length,
+  wordCount = null,
   page,
   more,
   onPageChange,
@@ -207,9 +258,11 @@ export function PublicProfileSurface({
   onPinChange,
 }: {
   profile: Profile
+  ownerTheme?: ThemeId
   stories: CommunityStory[]
   photos: PublicImages | null | undefined
   storyCount?: number
+  wordCount?: number | null
   page: number
   more: boolean
   onPageChange: (page: number | ((current: number) => number)) => void
@@ -258,24 +311,28 @@ export function PublicProfileSurface({
     return () => animations.forEach((animation) => animation.cancel())
   }, [stories])
   const cover = photographicCovers.find((item) => item.id === profile.cover_id)
+  const hasBanner = Boolean(cover || photos?.banner)
   const requestPhotoChange = (slot: 'avatar' | 'banner') =>
     window.dispatchEvent(
       new CustomEvent('deardaily:edit-profile-photo', { detail: { slot } }),
     )
   const Heading = preview ? 'h2' : 'h1'
   const sharedCount =
-    publicStreaksEnabled &&
+    (publicStreaksEnabled ||
+      (liveRhythmEnabled && profile.public_activity_live)) &&
     typeof profile.public_streak === 'number' &&
     Number.isInteger(profile.public_streak) &&
     profile.public_streak >= 0
       ? profile.public_streak
       : null
   const hasCalendar =
-    publicRhythmEnabled && !!rhythmActivity(profile.public_rhythm)
+    (publicRhythmEnabled ||
+      (liveRhythmEnabled && profile.public_activity_live)) &&
+    !!rhythmActivity(profile.public_rhythm)
   const hasRhythm = hasCalendar || sharedCount !== null
   return (
     <div
-      className={`writer-profile public-writer${preview ? ' profile-surface-preview' : ''}`}
+      className={`writer-profile public-writer${hasBanner ? ' has-public-banner' : ''}${preview ? ' profile-surface-preview' : ''}`}
     >
       <header className="writer-top">
         <span>@{profile.username}</span>
@@ -290,43 +347,47 @@ export function PublicProfileSurface({
                 <PenLine size={20} />
               </Link>
             )}
+            {!onPinChange && <FollowButton username={profile.username} />}
             <ShareProfile username={profile.username} />
           </div>
         )}
       </header>
-      <div className="writer-banner public-profile-banner">
-        <ProfileImage
-          publicId={photos?.banner}
-          position={photos?.banner_position}
-          fallback={
-            <img
-              src={cover?.src ?? '/covers/misty-reflection.jpg'}
-              alt={cover ? 'Author-selected public banner' : ''}
-              className={cover ? undefined : 'writer-landscape'}
-            />
-          }
-          alt="Author-selected public banner"
-        />
-        {preview && profileImagesEnabled && (
-          <button
-            type="button"
-            className="profile-preview-edit profile-preview-edit-banner"
-            aria-label="Change public banner"
-            onClick={() => requestPhotoChange('banner')}
-          >
-            <ImagePlus size={16} />
-            <span>
-              {photos?.banner || cover ? 'Change banner' : 'Add banner'}
-            </span>
-          </button>
-        )}
-      </div>
+      {hasBanner && (
+        <div className="writer-banner public-profile-banner">
+          <ProfileImage
+            publicId={photos?.banner}
+            position={photos?.banner_position}
+            fallback={
+              cover ? (
+                <img src={cover.src} alt="Author-selected public banner" />
+              ) : (
+                <span className="writer-landscape" aria-hidden="true" />
+              )
+            }
+            alt="Author-selected public banner"
+          />
+          {preview && profileImagesEnabled && (
+            <button
+              type="button"
+              className="profile-preview-edit profile-preview-edit-banner"
+              aria-label="Change public banner"
+              onClick={() => requestPhotoChange('banner')}
+            >
+              <ImagePlus size={16} />
+              <span>{photos?.banner ? 'Change banner' : 'Add banner'}</span>
+            </button>
+          )}
+        </div>
+      )}
       <section className="profile-masthead">
         <div className="writer-summary">
-          <div className="writer-avatar profile-preview-avatar">
+          <div
+            className="writer-avatar profile-preview-avatar"
+            data-theme={ownerTheme}
+          >
             <ProfileImage
               publicId={photos?.avatar}
-              fallback={avatars[profile.avatar] ?? '✧'}
+              fallback={<AvatarSymbol name={profile.avatar} />}
               alt=""
             />
             {preview && profileImagesEnabled && (
@@ -342,36 +403,61 @@ export function PublicProfileSurface({
           </div>
           <div className="public-author-name">
             <Heading>{profile.display_name || '@' + profile.username}</Heading>
-            <div className="public-stats">
-              <span>
-                <strong>{storyCount.toLocaleString()}</strong>{' '}
-                {storyCount === 1 ? 'story' : 'stories'}
-              </span>
+            <div
+              className="writer-stats public-profile-stats"
+              aria-label="Public profile statistics"
+            >
+              <div>
+                <strong title={storyCount.toLocaleString()}>
+                  {publicStatNumbers.format(storyCount)}
+                </strong>
+                Stories
+              </div>
+              {wordCount !== null && (
+                <div>
+                  <strong title={wordCount.toLocaleString()}>
+                    {publicStatNumbers.format(wordCount)}
+                  </strong>
+                  Words
+                </div>
+              )}
               {hasRhythm && (
-                <button
-                  type="button"
-                  aria-expanded={showRhythm}
-                  onClick={() => setShowRhythm(!showRhythm)}
-                >
-                  {sharedCount !== null ? (
-                    <>
-                      <Sparkles size={15} />
-                      {sharedCount} day streak
-                    </>
-                  ) : (
-                    <>
-                      <ChartNoAxesColumn size={15} />
-                      Activity
-                    </>
-                  )}
-                  <ChevronDown size={14} />
-                </button>
+                <div>
+                  <button
+                    type="button"
+                    className="streak-trigger"
+                    aria-expanded={showRhythm}
+                    aria-label={
+                      sharedCount !== null
+                        ? `${sharedCount} day writing streak; show activity`
+                        : 'Show writing activity'
+                    }
+                    title={
+                      sharedCount !== null
+                        ? `${sharedCount} day writing streak`
+                        : 'Writing activity'
+                    }
+                    onClick={() => setShowRhythm(!showRhythm)}
+                  >
+                    {sharedCount !== null ? (
+                      <span className="streak-mark" aria-hidden="true">
+                        <Sparkles className="streak-star" />
+                        {publicStatNumbers.format(sharedCount)}
+                      </span>
+                    ) : (
+                      <ChartNoAxesColumn size={19} aria-hidden="true" />
+                    )}
+                    <span className="streak-label">Streak</span>
+                    <ChevronDown
+                      className="streak-chevron"
+                      size={12}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
               )}
             </div>
           </div>
-          {!preview && !onPinChange && communityEnabled && (
-            <FollowButton username={profile.username} />
-          )}
         </div>
         <div className="writer-bio">
           {profile.bio && <p>{profile.bio}</p>}
@@ -386,101 +472,109 @@ export function PublicProfileSurface({
           />
         )}
       </section>
-      <div className="profile-writing-layout">
-        <details
-          className="profile-stories-disclosure"
-          open={!profile.stories_collapsed}
-        >
-          <summary>
-            Published stories <ChevronDown size={15} />
-          </summary>
-          <div className="public-views" role="group" aria-label="Story layout">
-            <button
-              type="button"
-              aria-label="Grid view"
-              aria-pressed={!listView}
-              onClick={() => setListView(false)}
-            >
-              <Grid3X3 size={20} />
-            </button>
-            <button
-              type="button"
-              aria-label="List view"
-              aria-pressed={listView}
-              onClick={() => setListView(true)}
-            >
-              <Rows3 size={20} />
-            </button>
-          </div>
-          <div
-            className={
-              listView ? 'story-grid public-story-list' : 'writer-grid'
-            }
-            ref={grid}
+      {!stories.length && storyCount === 0 ? (
+        <p className="writer-empty public-profile-empty">
+          No published stories yet.
+        </p>
+      ) : (
+        <div className="profile-writing-layout">
+          <details
+            className="profile-stories-disclosure"
+            open={!profile.stories_collapsed}
           >
-            {stories.map((story) => {
-              const editable =
-                !preview &&
-                story.public_username === profile.username &&
-                onPinChange
-              return listView ? (
-                <StoryCard
-                  key={story.id}
-                  story={story}
-                  onPinChange={editable ? refreshPins : undefined}
-                />
-              ) : (
-                <article
-                  key={story.id}
-                  className="profile-pinned-card public-tile"
-                  data-story-id={story.id}
-                >
-                  <ProfileTile
-                    item={story}
-                    title={story.title}
-                    showPin={false}
-                  />
-                  {editable ? (
-                    <PinControl
-                      id={story.id}
-                      label={story.title}
-                      pinned={!!story.pinned_at}
-                      scope="profile"
-                      onChange={refreshPins}
-                    />
-                  ) : story.pinned_at ? (
-                    <PinnedStoryMark />
-                  ) : null}
-                </article>
-              )
-            })}
-          </div>
-          {!stories.length && (
-            <p className="writer-empty">No published stories yet.</p>
-          )}
-          {(page > 0 || more) && (
-            <div className="public-pages">
+            <summary>
+              Published stories <ChevronDown size={15} />
+            </summary>
+            <div
+              className="public-views"
+              role="group"
+              aria-label="Story layout"
+            >
               <button
                 type="button"
-                className="button secondary"
-                disabled={!page}
-                onClick={() => onPageChange((current) => current - 1)}
+                aria-label="Grid view"
+                aria-pressed={!listView}
+                onClick={() => setListView(false)}
               >
-                Previous
+                <Grid3X3 size={20} />
               </button>
-              <span aria-live="polite">Page {page + 1}</span>
               <button
                 type="button"
-                className="button secondary"
-                disabled={!more}
-                onClick={() => onPageChange((current) => current + 1)}
+                aria-label="List view"
+                aria-pressed={listView}
+                onClick={() => setListView(true)}
               >
-                Next
+                <Rows3 size={20} />
               </button>
             </div>
-          )}
-        </details>
-      </div>
+            <div
+              className={
+                listView ? 'story-grid public-story-list' : 'writer-grid'
+              }
+              ref={grid}
+            >
+              {stories.map((story) => {
+                const editable =
+                  !preview &&
+                  story.public_username === profile.username &&
+                  onPinChange
+                return listView ? (
+                  <StoryCard
+                    key={story.id}
+                    story={story}
+                    onPinChange={editable ? refreshPins : undefined}
+                  />
+                ) : (
+                  <article
+                    key={story.id}
+                    className="profile-pinned-card public-tile"
+                    data-story-id={story.id}
+                  >
+                    <ProfileTile
+                      item={story}
+                      title={story.title}
+                      showPin={false}
+                      emptyCover
+                    />
+                    {editable ? (
+                      <PinControl
+                        id={story.id}
+                        label={story.title}
+                        pinned={!!story.pinned_at}
+                        scope="profile"
+                        onChange={refreshPins}
+                      />
+                    ) : story.pinned_at ? (
+                      <PinnedStoryMark />
+                    ) : null}
+                  </article>
+                )
+              })}
+            </div>
+            {(page > 0 || more) && (
+              <div className="public-pages">
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={!page}
+                  onClick={() => onPageChange((current) => current - 1)}
+                >
+                  Previous
+                </button>
+                <span aria-live="polite">Page {page + 1}</span>
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={!more}
+                  onClick={() => onPageChange((current) => current + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </details>
+        </div>
+      )}
     </div>
   )
 }
@@ -580,7 +674,7 @@ export function PublicRhythm({
   const firstWord = name.trim().split(/\s+/)[0] || 'Writer'
   const firstName = firstWord.toLowerCase() === 'the' ? name.trim() : firstWord
   const title = `${firstName}’s writing rhythm`
-  const activity = publicRhythmEnabled ? rhythmActivity(snapshot) : null
+  const activity = publicRhythmEnabled || live ? rhythmActivity(snapshot) : null
   if (activity)
     return (
       <aside
@@ -588,15 +682,17 @@ export function PublicRhythm({
         aria-label="Shared writing rhythm"
       >
         <ActivityHeatmap compact real title={title} activity={activity} />
-        {publicStreaksEnabled && Number.isInteger(count) && count! >= 0 && (
-          <small>
-            {count} {count === 1 ? 'day' : 'days'} · shared streak
-          </small>
-        )}
+        {(publicStreaksEnabled || live) &&
+          Number.isInteger(count) &&
+          count! >= 0 && (
+            <small>
+              {count} {count === 1 ? 'day' : 'days'} · shared streak
+            </small>
+          )}
       </aside>
     )
   if (
-    !publicStreaksEnabled ||
+    (!publicStreaksEnabled && !live) ||
     typeof count !== 'number' ||
     !Number.isInteger(count) ||
     count < 0

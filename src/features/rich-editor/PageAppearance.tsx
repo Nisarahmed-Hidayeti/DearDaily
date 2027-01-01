@@ -9,73 +9,12 @@ import {
   type WritingDocument,
   type CoverPreset,
 } from './document'
-import { photographicCovers, coverThumbnail, type PhotoCoverId } from './covers'
+import {
+  coverCollections,
+  coverThumbnail,
+  type PhotoCoverId,
+} from './covers'
 import { PageCover } from './PageCover'
-
-const coverGroupOrder = [
-  'Love & connection',
-  'Nature & seasons',
-  'Space & cosmos',
-  'Art & museums',
-  'Flowers & botanicals',
-  'City & architecture',
-  'Japanese art & prints',
-  'Daily life & nightfall',
-]
-const coverGroupLabels: Record<string, string> = {
-  'Museum art': 'Art & museums',
-  'Japanese Prints · Rijksmuseum & The Met': 'Japanese art & prints',
-  'Black holes': 'Space & cosmos',
-  'Space & beyond': 'Space & cosmos',
-  'NASA Archive': 'Space & cosmos',
-  'Reflection & wonder': 'Space & cosmos',
-  'Love & closeness': 'Love & connection',
-  'Walking together': 'Love & connection',
-  'Quiet companionship': 'Love & connection',
-  'A tender pause': 'Love & connection',
-  'An embrace in nature': 'Love & connection',
-  'Love in motion': 'Love & connection',
-  'Held close': 'Love & connection',
-  'Love and difference': 'Love & connection',
-  'A world entwined': 'Love & connection',
-}
-const loveCoverIds = new Set([
-  'met-two-men-moon',
-  'met-art-436106',
-  'met-art-436483',
-  'met-love-stolen-kiss',
-  'met-love-letter',
-  'met-curiosity',
-  'met-marriage-cupid-psyche',
-  'met-greek-lovers',
-  'met-kiss-meissen',
-  'met-venus-adonis',
-  'met-head-young-woman',
-  'met-goya-weeping',
-  'met-disillusioned-medea',
-  'met-radha-pining',
-  'met-lamentation',
-])
-const coverGroups = (() => {
-  const grouped = new Map<string, typeof photographicCovers[number][]>()
-  for (const cover of photographicCovers) {
-    const group = loveCoverIds.has(cover.id)
-      ? 'Love & connection'
-      : (coverGroupLabels[cover.collection] ?? cover.collection)
-    const covers = grouped.get(group) ?? []
-    covers.push(cover)
-    grouped.set(group, covers)
-  }
-  const collator = new Intl.Collator(undefined, { sensitivity: 'base' })
-  return coverGroupOrder
-    .filter((group) => grouped.has(group))
-    .map((group) => ({
-      group,
-      covers: grouped.get(group)!.sort((a, b) =>
-        collator.compare(a.name, b.name),
-      ),
-    }))
-})()
 
 export function PageAppearance({
   document,
@@ -362,7 +301,7 @@ export function PageAppearance({
                     aria-label="Cover collections"
                     tabIndex={0}
                   >
-                    {coverGroups.map(({ group, covers }) => {
+                    {coverCollections.map(({ group, covers }) => {
                       return (
                         <section
                           className="cover-collection"

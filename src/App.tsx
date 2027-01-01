@@ -1,3 +1,11 @@
+import {
+  loadExplore,
+  loadPublishedStory,
+  loadEditor,
+  loadAccount,
+  loadNotifications,
+  loadAuthPages,
+} from './app/routeModules'
 import { SearchProvider } from './features/search/WorkspaceSearch'
 import { AndroidAuthLinks } from './features/auth/AndroidAuthLinks'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -22,9 +30,7 @@ const PublishedManager = lazy(
 )
 const Moderation = lazy(() => import('./features/community/Moderation'))
 const AccountPrivacy = lazy(() => import('./features/community/AccountPrivacy'))
-const NotificationsPage = lazy(
-  () => import('./features/community/NotificationsPage'),
-)
+const NotificationsPage = lazy(loadNotifications)
 import {
   BrowserRouter,
   Routes,
@@ -51,16 +57,16 @@ const RegistrationSecurityCheck = import.meta.env.DEV
   : null
 const LegalPage = lazy(() => import('./features/legal/LegalPage'))
 import Dashboard from './features/dashboard/Dashboard'
-const Editor = lazy(() => import('./features/journal/Editor'))
+const Editor = lazy(loadEditor)
 import GuestJournalCopyStatus from './features/journal/GuestJournalCopyStatus'
-const Explore = lazy(() => import('./features/explore/Explore'))
+const Explore = lazy(loadExplore)
 const StoryDetail = lazy(() =>
-  import('./features/explore/Explore').then((module) => ({
+  import('./features/explore/DemoExplore').then((module) => ({
     default: module.StoryDetail,
   })),
 )
 const PublishedStory = lazy(() =>
-  import('./features/explore/Explore').then((module) => ({
+  loadPublishedStory().then((module) => ({
     default: module.PublishedStory,
   })),
 )
@@ -70,12 +76,14 @@ import RouteFocus from './app/RouteFocus'
 import Settings from './features/settings/Settings'
 import { OfflineProvider } from './features/offline/OfflineProvider'
 import { AuthProvider, AuthStatus, useAuth } from './features/auth/AuthProvider'
-import {
-  AuthPage,
-  AuthCallback,
-  RequireAccount,
-} from './features/auth/AuthPages'
-const Account = lazy(() => import('./features/auth/Account'))
+import { RequireAccount } from './features/auth/AuthGuards'
+const Account = lazy(loadAccount)
+const AuthPage = lazy(() =>
+  loadAuthPages().then((module) => ({ default: module.AuthPage })),
+)
+const AuthCallback = lazy(() =>
+  loadAuthPages().then((module) => ({ default: module.AuthCallback })),
+)
 const OwnerAdmin = lazy(() => import('./features/admin/OwnerAdmin'))
 const SecurityCheck = import.meta.env.DEV
   ? lazy(() => import('./features/auth/SecurityCheck'))

@@ -428,7 +428,7 @@ describe('public profile removal confirmation', () => {
   })
 })
 
-it('keeps profile removal out of the profile editor', async () => {
+it('keeps profile removal out of the editor and always saves public visibility', async () => {
   auth.session = null
   const rpc = vi.fn(async (name: string) => ({
     data: name === 'my_public_profile'
@@ -457,8 +457,8 @@ it('keeps profile removal out of the profile editor', async () => {
     screen.queryByRole('button', { name: /remove public profile/i }),
   ).not.toBeInTheDocument()
   expect(
-    screen.getByRole('checkbox', { name: 'Make my profile public' }),
-  ).not.toBeChecked()
+    screen.queryByRole('checkbox', { name: 'Make my profile public' }),
+  ).not.toBeInTheDocument()
 })
 
 it('replaces a failed public cover with its page symbol instead of a broken placeholder', () => {

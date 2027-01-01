@@ -696,7 +696,11 @@
   padding: 6px 12px 12px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background: linear-gradient(125deg, color-mix(in srgb, var(--accent) 8%, var(--elevated)), var(--elevated));
+  background: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--accent) 8%, var(--elevated)),
+    var(--elevated)
+  );
 }
 .activity-screen .writing-days-heading {
   display: contents;
@@ -852,6 +856,118 @@
   color: var(--emphasis);
   font: 550 0.86rem var(--activity-ui);
 }
+.activity-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  margin: 0.35rem 0 0.2rem;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.activity-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0.4rem 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  color: var(--muted);
+  background: transparent;
+  font: 550 0.88rem/1.2 var(--activity-ui);
+  cursor: pointer;
+}
+.activity-tabs button.is-active {
+  color: var(--emphasis);
+  background: color-mix(in srgb, var(--accent) 14%, var(--elevated));
+}
+.following-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--elevated);
+}
+.following-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+}
+.following-row + .following-row {
+  border-top: 1px solid var(--border);
+}
+.following-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: none;
+}
+.following-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.45rem;
+  width: 2.45rem;
+  height: 2.45rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--emphasis);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  font-size: 1.2rem;
+}
+.following-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font: 450 0.82rem/1.25 var(--activity-ui);
+}
+.following-name strong,
+.following-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.following-name strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.following-name > span {
+  color: var(--muted);
+}
+.following-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--surface);
+  font: 550 0.8rem/1.2 var(--activity-ui);
+  cursor: pointer;
+}
+.following-control:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.following-action-error {
+  margin: 0.6rem 0 0;
+  color: var(--emphasis);
+  font: 0.85rem/1.45 var(--activity-ui);
+}
 .activity-list {
   list-style: none;
   margin: 0;
@@ -875,6 +991,9 @@
   cursor: pointer;
   background: transparent;
   transition: none;
+}
+.activity-row.is-anonymous-comment {
+  grid-template-columns: minmax(0, 1fr);
 }
 .activity-row.is-unread {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
@@ -951,7 +1070,15 @@
 .activity-screen .activity-empty p {
   margin: 0;
 }
-.activity-screen :is(a, button):focus-visible {
+.activity-screen :is(a, button):focus-visible,
+.activity-inbox :is(a, button):focus-visible,
+.activity-page :is(a, button):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.activity-screen :is(.following-profile, .following-control):focus-visible,
+.activity-inbox :is(.following-profile, .following-control):focus-visible,
+.activity-page :is(.following-profile, .following-control):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

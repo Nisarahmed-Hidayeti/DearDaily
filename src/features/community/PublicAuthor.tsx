@@ -1,8 +1,9 @@
 import { ProfileImage, usePublicImages } from '../profile-images/ProfileImage'
+import { AvatarSymbol } from './AvatarSymbol'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
-import { avatars, validUsername } from './communityApi'
+import { validUsername } from './communityApi'
 type Author = { username: string; display_name: string; avatar: string }
 export function PublicAuthor({
   username,
@@ -31,7 +32,7 @@ export function PublicAuthor({
     }
   }, [client, username])
   if (!username)
-    return compact ? null : <span className="muted">Anonymous writer</span>
+    return compact ? null : <span className="muted">Anonymous</span>
   if (!author || author.username !== username)
     return compact ? null : <span className="muted">@{username}</span>
   return (
@@ -39,7 +40,7 @@ export function PublicAuthor({
       <span className="author-symbol" aria-hidden="true">
         <ProfileImage
           publicId={photos?.avatar}
-          fallback={avatars[author.avatar] ?? '✧'}
+          fallback={<AvatarSymbol name={author.avatar} />}
           alt=""
         />
       </span>

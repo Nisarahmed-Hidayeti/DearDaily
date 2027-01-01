@@ -158,9 +158,9 @@ export function suggestedCover(
   entry: Pick<HomeMemory, 'id'>,
   adjacent: string[] = [],
 ) {
-  const covers = photographicCovers.filter(
+  const covers = adjacent.length ? photographicCovers.filter(
     (cover) => !adjacent.includes(cover.id),
-  )
+  ) : photographicCovers
   const pool = covers.length ? covers : photographicCovers
   const cover = pool[rank('deardaily-home-art-v1', entry.id) % pool.length]
   return {
