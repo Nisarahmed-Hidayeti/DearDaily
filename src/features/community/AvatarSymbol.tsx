@@ -23,6 +23,7 @@ import {
   Sun,
   UserRound,
   Waves,
+  Zap,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -51,6 +52,7 @@ const avatarIcons: Record<string, LucideIcon> = {
   bird: Bird,
   coffee: Coffee,
   eye: Eye,
+  zap: Zap,
 }
 
 export function AvatarSymbol({ name }: { name: string }) {

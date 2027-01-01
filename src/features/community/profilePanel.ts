@@ -1,10 +1,14 @@
 export interface ProfilePanel {
   show_count: boolean
+  show_words: boolean
+  show_streak: boolean
   interests: string[]
   link: string | null
 }
 export const emptyProfilePanel: ProfilePanel = {
-  show_count: false,
+  show_count: true,
+  show_words: true,
+  show_streak: true,
   interests: [],
   link: null,
 }
@@ -14,9 +18,18 @@ export function validateProfilePanel(value: unknown): ProfilePanel {
   const p = value as Partial<ProfilePanel>
   if (
     Object.keys(p).some(
-      (k) => !['show_count', 'interests', 'link'].includes(k),
+      (k) =>
+        ![
+          'show_count',
+          'show_words',
+          'show_streak',
+          'interests',
+          'link',
+        ].includes(k),
     ) ||
     (p.show_count !== undefined && typeof p.show_count !== 'boolean') ||
+    (p.show_words !== undefined && typeof p.show_words !== 'boolean') ||
+    (p.show_streak !== undefined && typeof p.show_streak !== 'boolean') ||
     (p.interests !== undefined &&
       (!Array.isArray(p.interests) ||
         p.interests.length > 6 ||
@@ -43,7 +56,9 @@ export function validateProfilePanel(value: unknown): ProfilePanel {
       throw Error('Use an HTTPS link without credentials')
   }
   return {
-    show_count: p.show_count ?? false,
+    show_count: p.show_count ?? true,
+    show_words: p.show_words ?? true,
+    show_streak: p.show_streak ?? true,
     interests: p.interests ?? [],
     link: p.link ?? null,
   }

@@ -1,6 +1,5 @@
 import { liveRhythmEnabled } from './liveRhythm'
 import { publicRhythmEnabled, type RhythmSnapshot } from './publicRhythm'
-import { studioPolishEnabled } from '../rich-editor/studioPolish'
 import { validateProfilePanel, type ProfilePanel } from './profilePanel'
 import { publicCategories } from '../journal/publicationPlan'
 import { voiceNotesEnabled } from '../audio/audio'
@@ -59,7 +58,7 @@ export const profileFields =
   (publicRhythmEnabled ? ',public_rhythm' : '') +
   (liveRhythmEnabled ? ',public_activity_live' : '') +
   ',stories_collapsed' +
-  (studioPolishEnabled ? ',public_panel' : '')
+  ',public_panel'
 export const storyFields: string =
   'id,title,body,published_at,public_username,public_category,public_tags,public_mood' +
   richPublicFields +
@@ -100,7 +99,7 @@ export async function myProfile(
         ...(publicRhythmEnabled ? ['public_rhythm'] : []),
         ...(liveRhythmEnabled ? ['public_activity_live'] : []),
         'stories_collapsed',
-        ...(studioPolishEnabled ? ['public_panel'] : []),
+        'public_panel',
       ].join(','),
     )
     .eq('username', data.username)
@@ -114,9 +113,7 @@ export async function myProfile(
   return {
     ...data,
     ...streak.data,
-    ...(studioPolishEnabled
-      ? { public_panel: validateProfilePanel(streak.data.public_panel ?? {}) }
-      : {}),
+    public_panel: validateProfilePanel(streak.data.public_panel ?? {}),
   }
 }
 export async function saveProfile(

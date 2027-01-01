@@ -15,7 +15,7 @@ const story: CommunityStory = {
   public_category: 'Personal',
 }
 
-it('gives an editorial story without a cover suggested artwork', () => {
+it('keeps an editorial story without a cover text-only', () => {
   const { container } = render(
     <MemoryRouter>
       <StoryCard story={story} editorial index={3} />
@@ -24,12 +24,9 @@ it('gives an editorial story without a cover suggested artwork', () => {
 
   expect(container.querySelector('.editorial-story-card')).toHaveAttribute(
     'data-art',
-    'cover',
+    'text',
   )
-  expect(container.querySelector('.story-default-cover')).toHaveAttribute(
-    'src',
-    expect.stringContaining('/'),
-  )
+  expect(container.querySelector('.story-default-cover')).toBeNull()
   expect(screen.getByText(/A short published reflection/)).toBeInTheDocument()
   expect(
     screen.getByRole('link', { name: 'Read A quiet afternoon' }),

@@ -21,6 +21,8 @@ it('confirms new public details with canonical JSON and never writes a backend-o
     link: 'https://example.org/',
     interests: ['Books'],
     show_count: true,
+    show_words: true,
+    show_streak: true,
   }
   const insert = vi.fn().mockResolvedValue({ error: null })
   const select = vi.fn().mockReturnValue({
@@ -50,6 +52,8 @@ it('confirms new public details with canonical JSON and never writes a backend-o
   )
   expect(saved.public_panel).toEqual({
     show_count: true,
+    show_words: true,
+    show_streak: true,
     interests: ['Books'],
     link: panel.link,
   })

@@ -1837,6 +1837,9 @@
   aspect-ratio: 1.72;
   background: var(--surface);
 }
+.explore .editorial-story-card[data-art='text'] .story-art {
+  display: none;
+}
 .explore .editorial-story-card .story-art .writer-cover,
 .explore .editorial-story-card .story-art .story-icon-fallback {
   height: 100%;
