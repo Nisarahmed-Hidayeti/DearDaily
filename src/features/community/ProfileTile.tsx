@@ -4,12 +4,18 @@ import { suggestedCover } from '../dashboard/homeMemories'
 import { PageCover } from '../rich-editor/PageCover'
 import type { CommunityStory } from './communityApi'
 
+const publicationDate = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+})
+
 export function ProfileTile({
   item,
   title,
   journal = false,
   showPin = true,
   emptyCover = false,
+  publishedAt,
 }: {
   item: Pick<
     CommunityStory,
@@ -19,7 +25,9 @@ export function ProfileTile({
   journal?: boolean
   showPin?: boolean
   emptyCover?: boolean
+  publishedAt?: string
 }) {
+  const date = publishedAt ? Date.parse(publishedAt) : NaN
   return (
     <Link
       className="writer-tile"
@@ -47,7 +55,10 @@ export function ProfileTile({
           aria-label="Pinned"
         />
       )}
-      <span>{title}</span>
+      <span className="writer-tile-title">{title}</span>
+      {Number.isFinite(date) && (
+        <time dateTime={publishedAt}>{publicationDate.format(date)}</time>
+      )}
     </Link>
   )
 }

@@ -3,7 +3,6 @@ import { validateMusic } from '../music/music'
 import { entryIcon } from '../rich-editor/emojis'
 import { PublicAuthor } from './PublicAuthor'
 import { PageCover } from '../rich-editor/PageCover'
-import { suggestedCover } from '../dashboard/homeMemories'
 import { Link } from 'react-router-dom'
 import type { CommunityStory } from './communityApi'
 export function StoryCard({
@@ -11,14 +10,12 @@ export function StoryCard({
   onPinChange,
   editorial = false,
   fromFollowing = false,
-  emptyCover = false,
   index = 0,
 }: {
   story: CommunityStory
   onPinChange?: () => void
   editorial?: boolean
   fromFollowing?: boolean
-  emptyCover?: boolean
   index?: number
 }) {
   let hasMusic = false
@@ -33,8 +30,6 @@ export function StoryCard({
   const hasCover = Boolean(
     s.writing_document?.page || (s.cover_preset && s.cover_preset !== 'none'),
   )
-  const discoveryCover =
-    editorial && !emptyCover && !hasCover ? suggestedCover(s) : null
   const body = typeof s.body === 'string' ? s.body : ''
   const excerpt = body.replace(/\s+/g, ' ').trim().slice(0, 190)
   const storyPath = `/explore/published/${s.id}`
@@ -43,7 +38,7 @@ export function StoryCard({
       className={`story-card profile-pinned-card${editorial ? ' editorial-story-card' : ''}`}
       data-story-id={s.id}
       data-editorial-index={editorial ? index : undefined}
-      data-art="cover"
+      data-art={hasCover ? 'cover' : 'text'}
     >
       {onPinChange ? (
         <PinControl
@@ -72,14 +67,6 @@ export function StoryCard({
                 {entryIcon(s.writing_document, s.page_icon) || '✧'}
               </span>
             }
-          />
-        ) : discoveryCover ? (
-          <img
-            className="story-default-cover"
-            src={discoveryCover.thumbnail}
-            alt=""
-            loading="lazy"
-            decoding="async"
           />
         ) : (
           <span className="story-icon-fallback" aria-hidden="true">

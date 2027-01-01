@@ -21,6 +21,7 @@ export function ProfilePhotos({
   shareDefaults,
   onShareDefaultsChange,
   compact = false,
+  showSharingControls = true,
 }: {
   fallback: React.ReactNode
   preset?: string
@@ -29,6 +30,7 @@ export function ProfilePhotos({
   shareDefaults?: { avatar: boolean; banner: boolean }
   onShareDefaultsChange?: (defaults: { avatar: boolean; banner: boolean }) => void
   compact?: boolean
+  showSharingControls?: boolean
 }) {
   const { client, session } = useAuth(),
     who = session?.user.id
@@ -430,7 +432,7 @@ export function ProfilePhotos({
           </button>
         </div>
       )}
-      <fieldset disabled={busy || !ready} className="profile-photo-consent">
+      {showSharingControls && <fieldset disabled={busy || !ready} className="profile-photo-consent">
         <label>
           <span>Show my photo publicly</span>
           <input
@@ -465,7 +467,7 @@ export function ProfilePhotos({
         {!publicVisible && (draft.avatar_asset || draft.banner_asset) && (
           <small>Make your profile public to share photos.</small>
         )}
-      </fieldset>
+      </fieldset>}
       {message && (
         <p role="status">
           {message}{' '}

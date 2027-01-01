@@ -241,6 +241,8 @@ export async function hostedStudioChecks(
     if (!prior) {
       const panel = {
         show_count: true,
+        show_words: true,
+        show_streak: true,
         interests: ['Synthetic books'],
         link: 'https://example.org/',
       }

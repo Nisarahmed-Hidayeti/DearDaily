@@ -1,6 +1,4 @@
 .public-tools,
-.public-stats,
-.public-stats button,
 .public-views,
 .public-pages {
   display: flex;
@@ -9,17 +7,6 @@
 .public-tools {
   position: relative;
   margin-left: auto;
-}
-.public-tools a,
-.public-views button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-}
-.public-tools a:hover {
-  background: var(--surface-hover);
-  border-radius: 50%;
 }
 .public-share-notice {
   position: absolute;
@@ -43,35 +30,90 @@
   border-radius: 18px;
 }
 .public-writer .writer-top {
-  margin-bottom: 16px;
+  margin: 0 0 14px;
+  min-height: 44px;
+  font-size: clamp(16px, 4.3vw, 20px);
 }
-.public-writer .profile-masthead {
+.public-writer .public-tools .reader-action {
+  min-width: 90px;
+  height: 38px;
+  padding-inline: 16px;
+  border-radius: 999px;
+}
+.public-writer .public-tools > :is(button, a):not(.reader-action) {
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  margin-left: 4px;
+}
+.public-writer .public-tools > :is(button, a):not(.reader-action):hover {
+  background: var(--surface-hover);
+}
+.public-tools > button svg {
+  width: 18px;
+  height: 18px;
+}
+.writer-profile.public-writer .profile-masthead {
   display: block;
   background: transparent;
   padding: 0;
-  margin: 0;
+  margin: 0 0 14px;
 }
 .public-writer .writer-summary {
+  gap: clamp(16px, 5vw, 32px);
+  align-items: center;
+  padding-inline: 3px 0;
+}
+.public-writer:not(.has-public-banner) .writer-avatar {
+  margin-top: 0;
+}
+.public-writer.has-public-banner .writer-summary {
   align-items: flex-start;
-  gap: clamp(14px, 4vw, 32px);
+  padding-inline-start: 12px;
+}
+.has-public-banner .public-author-name {
+  padding-top: 12px;
 }
 .public-author-name {
+  flex: 1;
   min-width: 0;
-  padding-top: 10px;
   overflow-wrap: anywhere;
 }
 .public-author-name :is(h1, h2) {
-  font: 550 clamp(21px, 4vw, 32px)/1.16 var(--serif);
+  margin: 0;
+  font: 550 clamp(23px, 5vw, 32px)/1.16 var(--serif);
   letter-spacing: -0.035em;
 }
-.public-profile-stats {
-  padding-top: 7px;
-  gap: 6px;
+.public-writer .public-profile-stats {
+  display: flex;
+  align-items: flex-start;
+  padding: 10px 0 0;
+  font-size: clamp(11px, 3vw, 13px);
+}
+.public-writer .public-profile-stats:empty {
+  display: none;
 }
 .public-profile-stats > div {
-  gap: 3px;
+  position: relative;
+  flex: 1 1 0;
+  max-width: 102px;
+  gap: 2px;
 }
-.public-profile-stats .streak-trigger {
+.public-profile-stats > div + div::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  height: 24px;
+  width: 1px;
+  background: var(--border);
+}
+.public-writer .public-profile-stats button.streak-trigger {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -80,41 +122,30 @@
   font: inherit;
   letter-spacing: normal;
 }
-.public-profile-stats .streak-mark {
+.public-profile-stats .streak-trigger .streak-mark {
   display: inline-flex;
   align-items: center;
   font: 650 clamp(17px, 4vw, 22px)/1.2 system-ui, sans-serif;
   letter-spacing: -0.04em;
 }
+.public-profile-stats .streak-trigger .streak-star {
+  height: 0.92em;
+}
 .public-profile-stats .streak-label {
   color: var(--muted);
-  font: 500 12px/1.2 system-ui, sans-serif;
+  font: inherit;
   letter-spacing: normal;
 }
 .public-profile-stats .streak-chevron {
-  margin-top: 1px;
   color: var(--muted);
 }
-.public-stats {
-  margin-top: 2px;
-  min-height: 26px;
-  flex-wrap: wrap;
-  gap: 4px 15px;
-  color: var(--muted);
-  font:
-    500 13px/1.3 system-ui,
-    sans-serif;
+.public-profile-stats button.streak-trigger::after {
+  inset: -4px;
 }
-.public-stats strong {
-  color: var(--text);
-  font-weight: 650;
+.public-writer .writer-bio {
+  margin: 12px 0 0;
 }
-.public-stats button {
-  color: var(--emphasis);
-  gap: 4px;
-  min-height: 32px;
-}
-.public-stats button[aria-expanded='true'] svg:last-child,
+.public-profile-stats [aria-expanded='true'] .streak-chevron,
 .public-writer details[open] > summary svg {
   transform: rotate(180deg);
 }
@@ -140,33 +171,47 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  min-height: 46px;
-  padding-right: 94px;
-  margin: 0 0 9px;
+  min-height: 44px;
+  padding-right: 96px;
+  margin: 0 0 10px;
   color: var(--text);
-  border-bottom: 1px solid var(--border);
-  font:
-    600 14px/1.3 system-ui,
-    sans-serif;
+  font: 550 clamp(17px, 4.5vw, 22px)/1.2 var(--serif);
+  letter-spacing: -0.025em;
+}
+.public-writer .profile-stories-disclosure > summary svg {
+  color: var(--muted);
+  flex: none;
 }
 .public-writer summary::-webkit-details-marker {
   display: none;
 }
 .public-views {
   position: absolute;
-  top: 2px;
+  top: 1px;
   right: 0;
+  border: 1px solid var(--border);
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--surface);
 }
 .public-views button {
-  border-bottom: 2px solid transparent;
+  display: grid;
+  place-items: center;
+  height: 34px;
+  width: 39px;
+  border-radius: 9px;
   color: var(--muted);
 }
 .public-views button[aria-pressed='true'] {
   color: var(--emphasis);
-  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.public-writer .writer-grid {
+  gap: clamp(6px, 1.8vw, 12px);
 }
 .public-writer .public-tile {
   overflow: visible;
+  border-radius: clamp(10px, 2.8vw, 16px);
 }
 .public-tile .writer-tile {
   position: absolute;
@@ -174,6 +219,30 @@
   border-radius: inherit;
   overflow: hidden;
   isolation: isolate;
+  aspect-ratio: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: clamp(8px, 2.4vw, 16px);
+  gap: 4px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.public-tile .writer-tile > span.writer-tile-title {
+  position: relative;
+  inset: auto;
+  font-size: clamp(13px, 3.5vw, 21px);
+  line-height: 1.2;
+}
+.public-tile .writer-tile time {
+  z-index: 1;
+  color: rgb(255 255 255 / 78%);
+  font: 500 clamp(10px, 2.7vw, 13px)/1.25 system-ui, sans-serif;
+}
+.public-tile .writer-tile:has(.profile-tile-empty-cover)::after {
+  background: linear-gradient(transparent, rgb(10 5 22 / 75%));
+}
+.public-tile .writer-tile:hover {
+  outline: 1px solid var(--emphasis);
 }
 .public-tile .pin-control,
 .public-tile .pinned-story-mark {
@@ -204,14 +273,44 @@
 }
 .public-writer .public-story-list {
   grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
-.profile-tile-empty-cover {
+.public-story-list .story-card {
+  display: grid;
+  grid-template-columns: clamp(60px, 16vw, 84px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  overflow: visible;
+}
+.public-story-list .story-card .story-art {
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 10px;
+}
+.public-story-list .story-art .story-icon-fallback {
+  font-size: 28px;
+  color: var(--emphasis);
+}
+.public-story-list .story-card .story-content {
+  padding: 4px 0;
+}
+.public-story-list .story-card:has(.pin-control, .pinned-story-mark) {
+  padding-right: 54px;
+}
+.public-story-list .story-card h2 {
+  margin-bottom: 4px;
+  font-size: clamp(16px, 4vw, 20px);
+}
+.public-story-list .story-metadata {
+  font: 500 12px/1.4 system-ui, sans-serif;
+}
+.public-tile .profile-tile-empty-cover {
   position: absolute;
-  inset: 0;
+  inset: 0 0 40%;
   display: grid;
   place-items: center;
   color: var(--emphasis);
-  font: 400 clamp(40px, 12vw, 64px)/1 system-ui, sans-serif;
+  font: 400 clamp(30px, 8vw, 52px)/1 system-ui, sans-serif;
   text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 38%, transparent);
   z-index: 1;
 }
@@ -225,13 +324,18 @@
   padding-inline: 12px;
 }
 @media (min-width: 768px) {
-  .public-author-name {
-    padding-top: 16px;
+  .public-writer .public-tile {
+    aspect-ratio: 1;
   }
-  .public-stats {
-    font-size: 15px;
+}
+@media (max-width: 360px) {
+  .public-writer {
+    --portrait: 66px;
   }
-  .public-writer .profile-stories-disclosure > summary {
-    font-size: 16px;
+  .public-writer .writer-summary {
+    gap: 12px;
+  }
+  .public-tile .writer-tile > span.writer-tile-title {
+    -webkit-line-clamp: 2;
   }
 }

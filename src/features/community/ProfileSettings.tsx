@@ -1,7 +1,6 @@
 import { profileImagesEnabled } from '../profile-images/api'
 import { ProfilePhotos } from '../profile-images/ProfilePhotos'
 import PublicProfilePreview from './PublicProfilePreview'
-import { studioPolishEnabled } from '../rich-editor/studioPolish'
 import { emptyProfilePanel } from './profilePanel'
 import { coverCollections, photographicCovers } from '../rich-editor/covers'
 import { useEffect, useState } from 'react'
@@ -9,6 +8,7 @@ import { Modal } from '../../components/Shared'
 import {
   Aperture,
   ArrowLeft,
+  ArrowRight,
   Bird,
   BookOpen,
   Check,
@@ -26,6 +26,7 @@ import {
   ImagePlus,
   Infinity as InfinityIcon,
   Leaf,
+  Link2,
   Moon,
   Mountain,
   Music2,
@@ -39,7 +40,9 @@ import {
   Upload,
   UserRound,
   Waves,
-  ChevronDown,
+  Zap,
+  Tags,
+  Text,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { rhythmActivity } from './publicRhythm'
@@ -72,6 +75,7 @@ const avatarIcons = {
   bird: Bird,
   coffee: Coffee,
   eye: EyeIcon,
+  zap: Zap,
 } as const
 const empty: PublicProfile = {
   cover_id: null,
@@ -81,6 +85,7 @@ const empty: PublicProfile = {
   avatar: 'person',
   visible: true,
   joined_month: null,
+  public_panel: emptyProfilePanel,
 }
 export default function ProfileSettings() {
   const { client, session } = useAuth()
@@ -227,6 +232,11 @@ export default function ProfileSettings() {
     JSON.stringify(form) !== JSON.stringify(savedProfile)
   const banner = photographicCovers.find((c) => c.id === form.cover_id)?.src
   const canPreview = validUsername(form.username)
+  const AvatarIcon =
+    avatarIcons[form.avatar as keyof typeof avatarIcons] ?? UserRound
+  const pictureHint = profileImagesEnabled
+    ? 'Choose an icon or upload a photo.'
+    : 'Choose an icon for your profile.'
   return (
     <div className="page profile-settings profile-editor">
       <header className="profile-editor-heading">
@@ -258,12 +268,17 @@ export default function ProfileSettings() {
         <PublicProfilePreview profile={form} savedUsername={previous} />
       )}
       <div hidden={preview} className="profile-edit-body">
+        {ready && !previous && (
+          <p className="profile-intro">
+            Your profile is public. Your journal stays private.
+          </p>
+        )}
         <div className="profile-cover-control">
           <button
             type="button"
             className={`profile-cover-open${banner ? '' : ' is-empty'}`}
             disabled={!ready || busy}
-            aria-label="Change profile cover"
+            aria-label={banner ? 'Change profile cover' : 'Add profile cover'}
             onClick={() => {
               setCoverPanel('cover')
               setCoverPicker(true)
@@ -271,20 +286,30 @@ export default function ProfileSettings() {
           >
             {banner && <img src={banner} alt="Current profile cover" />}
             <span className="profile-cover-open-label">
-              <ImagePlus size={16} />
-              {banner ? 'Change profile cover' : 'Choose profile cover'}
+              <ImagePlus size={16} aria-hidden="true" />
+              {banner ? 'Change cover' : 'Add cover'}
             </span>
           </button>
-          {form.cover_id && (
-            <button
-              type="button"
-              className="profile-cover-remove"
-              disabled={!ready || busy}
-              onClick={() => patch({ cover_id: null })}
-            >
-              Remove cover
-            </button>
-          )}
+          <button
+            type="button"
+            className="profile-avatar-settings"
+            aria-label="Choose icon"
+            aria-describedby="profile-picture-hint"
+            disabled={!ready || busy}
+            onClick={() => {
+              setCoverPanel('emoji')
+              setCoverPicker(true)
+            }}
+          >
+            <span className="profile-icon-preview" aria-hidden="true">
+              <AvatarIcon size={29} strokeWidth={1.65} />
+            </span>
+            <span className="profile-picture-copy">
+              <strong>Profile picture</strong>
+              <span id="profile-picture-hint">{pictureHint}</span>
+            </span>
+            <span className="profile-avatar-choose">Choose icon</span>
+          </button>
           {coverPicker && (
             <Modal
               title="Make this page yours"
@@ -308,7 +333,7 @@ export default function ProfileSettings() {
                   aria-pressed={coverPanel === 'emoji'}
                   onClick={() => setCoverPanel('emoji')}
                 >
-                  <Smile size={16} aria-hidden="true" /> Profile icon
+                  <Smile size={16} aria-hidden="true" /> Profile picture
                 </button>
               </div>
               <div className="page-style-body" key={coverPanel}>
@@ -398,22 +423,31 @@ export default function ProfileSettings() {
                 ) : (
                   <section
                     className="profile-cover-emoji-panel"
-                    aria-label="Profile icon"
+                    aria-label="Profile picture"
                   >
                     <div className="profile-icon-preview-row">
                       <span className="profile-icon-preview" aria-hidden="true">
-                        {(() => {
-                          const Icon =
-                            avatarIcons[
-                              form.avatar as keyof typeof avatarIcons
-                            ] ?? Leaf
-                          return <Icon size={27} strokeWidth={1.65} />
-                        })()}
+                        <AvatarIcon size={27} strokeWidth={1.65} />
                       </span>
                       <div>
-                        <strong>Profile icon</strong>
-                        <p>Choose the symbol beside your name.</p>
+                        <strong>Profile picture</strong>
+                        <p>{pictureHint}</p>
                       </div>
+                      <button
+                        type="button"
+                        className="profile-icon-photo-upload"
+                        disabled={!profileImagesEnabled || !ready || busy}
+                        onClick={() => {
+                          window.dispatchEvent(
+                            new CustomEvent('deardaily:edit-profile-photo', {
+                              detail: { slot: 'avatar' },
+                            }),
+                          )
+                        }}
+                      >
+                        <ImagePlus size={16} aria-hidden="true" />
+                        Upload profile picture
+                      </button>
                     </div>
                     <div
                       className="profile-avatar-choices"
@@ -447,21 +481,6 @@ export default function ProfileSettings() {
                         </button>
                       ))}
                     </div>
-                    <button
-                      type="button"
-                      className="profile-icon-photo-upload"
-                      disabled={!profileImagesEnabled || !ready || busy}
-                      onClick={() => {
-                        window.dispatchEvent(
-                          new CustomEvent('deardaily:edit-profile-photo', {
-                            detail: { slot: 'avatar' },
-                          }),
-                        )
-                      }}
-                    >
-                      <ImagePlus size={15} aria-hidden="true" /> Upload profile
-                      photo
-                    </button>
                     {!profileImagesEnabled && (
                       <small className="profile-icon-upload-hint">
                         Photo uploads are not available yet.
@@ -472,60 +491,17 @@ export default function ProfileSettings() {
               </div>
             </Modal>
           )}
-          <section
-            className="profile-avatar-settings"
-            aria-labelledby="profile-avatar-title"
-          >
-            <span className="profile-icon-preview" aria-hidden="true">
-              {(() => {
-                const Icon =
-                  avatarIcons[form.avatar as keyof typeof avatarIcons] ?? Leaf
-                return <Icon size={25} strokeWidth={1.65} />
-              })()}
-            </span>
-            <div>
-              <h2 id="profile-avatar-title">Profile icon</h2>
-              <p>Icon shown beside your name</p>
-            </div>
-            <button
-              className="profile-avatar-choose"
-              type="button"
-              disabled={!ready || busy}
-              onClick={() => {
-                setCoverPanel('emoji')
-                setCoverPicker(true)
-              }}
-            >
-              Choose icon
-            </button>
-            {profileImagesEnabled && (
-              <button
-                className="profile-avatar-upload"
-                type="button"
-                disabled={!ready || busy}
-                onClick={() =>
-                  window.dispatchEvent(
-                    new CustomEvent('deardaily:edit-profile-photo', {
-                      detail: { slot: 'avatar' },
-                    }),
-                  )
-                }
-              >
-                <ImagePlus size={15} /> Photo
-              </button>
-            )}
-          </section>
           {profileImagesEnabled && (
             <div className="profile-photo-upload-provider">
               <ProfilePhotos
                 key={`${session?.user.id}:${newAccountDefaults}`}
                 compact
+                showSharingControls={false}
                 fallback={avatars[form.avatar]}
                 preset={banner}
                 publicVisible={!!previous && savedProfile.visible}
                 shareByDefault={newAccountDefaults}
                 shareDefaults={photoDefaults}
-                onShareDefaultsChange={setPhotoDefaults}
               />
             </div>
           )}
@@ -539,19 +515,19 @@ export default function ProfileSettings() {
           }}
         >
           <fieldset disabled={!ready || busy}>
-            <label>
+            <label className="profile-core-field">
               <span>Display name</span>
               <input
                 aria-label="Public display name"
                 required
                 maxLength={80}
                 value={form.display_name}
-                placeholder="Your name or pen name"
+                placeholder="Name or pen name"
                 autoComplete="nickname"
                 onChange={(e) => patch({ display_name: e.target.value })}
               />
             </label>
-            <label>
+            <label className="profile-core-field profile-username">
               <span>Username</span>
               <span className="profile-handle">
                 <span aria-hidden="true">@</span>
@@ -576,88 +552,117 @@ export default function ProfileSettings() {
               </span>
             </label>
             <small id="handle-hint">
-              3–24 letters, numbers or underscores. Start with a letter.
+              Start with a letter. Use 3–24 letters, numbers or underscores.
             </small>
-            <label>
+            <label className="profile-core-field profile-bio">
               <span>
                 Bio <small>Optional</small>
+                <span className="profile-character-count" aria-hidden="true">
+                  {form.bio.length}/300
+                </span>
               </span>
               <textarea
                 aria-label="Bio"
                 maxLength={300}
                 rows={2}
                 value={form.bio}
-                placeholder="What inspires you?"
+                placeholder="Tell readers a little about yourself"
                 onChange={(e) => patch({ bio: e.target.value })}
               />
             </label>
-            {(profileImagesEnabled || studioPolishEnabled) && (
-              <details className="profile-extra">
-                <summary>
-                  {studioPolishEnabled
-                    ? 'More profile details'
-                    : 'Default avatar icon'}{' '}
-                  <ChevronDown size={16} />
-                </summary>
-                {profileImagesEnabled && (
-                  <label>
-                    Default avatar icon
-                    <select
-                      value={form.avatar}
-                      onChange={(e) => patch({ avatar: e.target.value })}
-                    >
-                      {Object.entries(avatars).map(([key, icon]) => (
-                        <option key={key} value={key}>
-                          {icon} {key}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {studioPolishEnabled && (
-                  <>
-                    <label>
-                      Interests
-                      <input
-                        maxLength={245}
-                        placeholder="Books, travel, music"
-                        value={form.public_panel?.interests.join(',') ?? ''}
-                        onChange={(e) =>
-                          patch({
-                            public_panel: {
-                              ...emptyProfilePanel,
-                              ...form.public_panel,
-                              interests: e.target.value.split(',').slice(0, 6),
-                            },
-                          })
-                        }
-                      />
-                    </label>
-                    <label className="profile-website-field">
-                      Website · optional
-                      <input
-                        type="url"
-                        placeholder="https://"
-                        maxLength={300}
-                        value={form.public_panel?.link ?? ''}
-                        onChange={(e) =>
-                          patch({
-                            public_panel: {
-                              ...emptyProfilePanel,
-                              ...form.public_panel,
-                              link: e.target.value || null,
-                            },
-                          })
-                        }
-                      />
-                    </label>
-                  </>
-                )}
-              </details>
-            )}
+            <label className="profile-core-field">
+              <span>
+                Interests <small>Optional</small>
+              </span>
+              <span className="profile-input">
+                <Tags size={16} aria-hidden="true" />
+                <input
+                  maxLength={245}
+                  placeholder="Books, music"
+                  value={form.public_panel?.interests.join(',') ?? ''}
+                  onChange={(e) =>
+                    patch({
+                      public_panel: {
+                        ...emptyProfilePanel,
+                        ...form.public_panel,
+                        interests: e.target.value.split(',').slice(0, 6),
+                      },
+                    })
+                  }
+                />
+              </span>
+            </label>
+            <label className="profile-core-field">
+              <span>
+                Website <small>Optional</small>
+              </span>
+              <span className="profile-input">
+                <Link2 size={16} aria-hidden="true" />
+                <input
+                  type="url"
+                  placeholder="https://"
+                  maxLength={300}
+                  value={form.public_panel?.link ?? ''}
+                  onChange={(e) =>
+                    patch({
+                      public_panel: {
+                        ...emptyProfilePanel,
+                        ...form.public_panel,
+                        link: e.target.value || null,
+                      },
+                    })
+                  }
+                />
+              </span>
+            </label>
+            <section
+              className="profile-extra"
+              aria-labelledby="profile-stats-title"
+            >
+              <h2 id="profile-stats-title">Show on profile</h2>
+              {(
+                [
+                  ['show_count', 'Story count', BookOpen],
+                  ['show_words', 'Word count', Text],
+                  ['show_streak', 'Writing streak', Sparkles],
+                ] as const
+              ).map(([key, label, Icon]) => (
+                <label className="profile-setting-toggle" key={key}>
+                  <Icon size={17} aria-hidden="true" />
+                  <span>{label}</span>
+                  <input
+                    type="checkbox"
+                    checked={form.public_panel?.[key] ?? true}
+                    aria-label={`Show ${label.toLowerCase()}`}
+                    onChange={(e) =>
+                      patch({
+                        public_panel: {
+                          ...emptyProfilePanel,
+                          ...form.public_panel,
+                          [key]: e.target.checked,
+                        },
+                      })
+                    }
+                  />
+                </label>
+              ))}
+            </section>
           </fieldset>
           {message && <p role="status">{message}</p>}
           <div className="profile-save">
+            {hasProfileChanges && (
+              <button
+                type="button"
+                className="profile-cancel"
+                disabled={!ready || busy}
+                onClick={() => {
+                  setForm(savedProfile)
+                  setMessage('')
+                }}
+              >
+                Cancel
+              </button>
+            )}
             <button
               type="submit"
               className="button"
@@ -670,20 +675,8 @@ export default function ProfileSettings() {
               }
             >
               Review profile changes
+              <ArrowRight size={17} aria-hidden="true" />
             </button>
-            {hasProfileChanges && (
-              <button
-                type="button"
-                className="button secondary"
-                disabled={!ready || busy}
-                onClick={() => {
-                  setForm(savedProfile)
-                  setMessage('')
-                }}
-              >
-                Cancel
-              </button>
-            )}
           </div>
         </form>
       </div>

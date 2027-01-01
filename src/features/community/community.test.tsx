@@ -335,6 +335,13 @@ describe('profile writes preserve hidden ownership', () => {
     visible: false,
     joined_month: null,
     stories_collapsed: false,
+    public_panel: {
+      show_count: true,
+      show_words: true,
+      show_streak: true,
+      interests: [],
+      link: null,
+    },
   }
   it('inserts with no row representation and confirms via the safe own-profile RPC', async () => {
     const insert = vi.fn().mockResolvedValue({ error: null })

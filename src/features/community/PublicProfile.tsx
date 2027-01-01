@@ -5,7 +5,6 @@ import ActivityHeatmap from '../dashboard/ActivityHeatmap'
 import { publicRhythmEnabled, rhythmActivity } from './publicRhythm'
 import { ProfileImage, usePublicImages } from '../profile-images/ProfileImage'
 import type { PublicImages } from '../profile-images/api'
-import { studioPolishEnabled } from '../rich-editor/studioPolish'
 import { validateProfilePanel } from './profilePanel'
 import { publicStreaksEnabled } from './publicStreakConfig'
 import { photographicCovers } from '../rich-editor/covers'
@@ -13,8 +12,8 @@ import {
   Camera,
   ImagePlus,
   PenLine,
-  Grid3X3,
-  Rows3,
+  LayoutGrid,
+  List,
   Share2,
   ChevronDown,
   Sparkles,
@@ -325,11 +324,21 @@ export function PublicProfileSurface({
     profile.public_streak >= 0
       ? profile.public_streak
       : null
+  const panel = (() => {
+    try {
+      return validateProfilePanel(profile.public_panel ?? {})
+    } catch {
+      return null
+    }
+  })()
+  const showStreak = panel?.show_streak ?? true
+  const showWords = panel?.show_words ?? true
+  const showStoryCount = panel?.show_count ?? true
   const hasCalendar =
     (publicRhythmEnabled ||
       (liveRhythmEnabled && profile.public_activity_live)) &&
     !!rhythmActivity(profile.public_rhythm)
-  const hasRhythm = hasCalendar || sharedCount !== null
+  const hasRhythm = hasCalendar || (showStreak && sharedCount !== null)
   return (
     <div
       className={`writer-profile public-writer${hasBanner ? ' has-public-banner' : ''}${preview ? ' profile-surface-preview' : ''}`}
@@ -407,13 +416,15 @@ export function PublicProfileSurface({
               className="writer-stats public-profile-stats"
               aria-label="Public profile statistics"
             >
-              <div>
-                <strong title={storyCount.toLocaleString()}>
-                  {publicStatNumbers.format(storyCount)}
-                </strong>
-                Stories
-              </div>
-              {wordCount !== null && (
+              {showStoryCount && (
+                <div>
+                  <strong title={storyCount.toLocaleString()}>
+                    {publicStatNumbers.format(storyCount)}
+                  </strong>
+                  Stories
+                </div>
+              )}
+              {showWords && wordCount !== null && (
                 <div>
                   <strong title={wordCount.toLocaleString()}>
                     {publicStatNumbers.format(wordCount)}
@@ -428,18 +439,18 @@ export function PublicProfileSurface({
                     className="streak-trigger"
                     aria-expanded={showRhythm}
                     aria-label={
-                      sharedCount !== null
+                      showStreak && sharedCount !== null
                         ? `${sharedCount} day writing streak; show activity`
                         : 'Show writing activity'
                     }
                     title={
-                      sharedCount !== null
+                      showStreak && sharedCount !== null
                         ? `${sharedCount} day writing streak`
                         : 'Writing activity'
                     }
                     onClick={() => setShowRhythm(!showRhythm)}
                   >
-                    {sharedCount !== null ? (
+                    {showStreak && sharedCount !== null ? (
                       <span className="streak-mark" aria-hidden="true">
                         <Sparkles className="streak-star" />
                         {publicStatNumbers.format(sharedCount)}
@@ -447,7 +458,9 @@ export function PublicProfileSurface({
                     ) : (
                       <ChartNoAxesColumn size={19} aria-hidden="true" />
                     )}
-                    <span className="streak-label">Streak</span>
+                    <span className="streak-label">
+                      {showStreak && sharedCount !== null ? 'Streak' : 'Activity'}
+                    </span>
                     <ChevronDown
                       className="streak-chevron"
                       size={12}
@@ -459,13 +472,15 @@ export function PublicProfileSurface({
             </div>
           </div>
         </div>
-        <div className="writer-bio">
-          {profile.bio && <p>{profile.bio}</p>}
-          <ProfileDetails profile={profile} />
-        </div>
+        {(profile.bio || panel?.interests.length || panel?.link) && (
+          <div className="writer-bio">
+            {profile.bio && <p>{profile.bio}</p>}
+            <ProfileDetails profile={profile} />
+          </div>
+        )}
         {hasRhythm && showRhythm && (
           <PublicRhythm
-            count={profile.public_streak}
+            count={showStreak ? sharedCount : null}
             live={!!profile.public_activity_live}
             name={profile.display_name}
             snapshot={profile.public_rhythm}
@@ -496,7 +511,7 @@ export function PublicProfileSurface({
                 aria-pressed={!listView}
                 onClick={() => setListView(false)}
               >
-                <Grid3X3 size={20} />
+                <LayoutGrid size={18} />
               </button>
               <button
                 type="button"
@@ -504,7 +519,7 @@ export function PublicProfileSurface({
                 aria-pressed={listView}
                 onClick={() => setListView(true)}
               >
-                <Rows3 size={20} />
+                <List size={20} />
               </button>
             </div>
             <div
@@ -535,6 +550,7 @@ export function PublicProfileSurface({
                       title={story.title}
                       showPin={false}
                       emptyCover
+                      publishedAt={story.published_at}
                     />
                     {editable ? (
                       <PinControl
@@ -626,14 +642,13 @@ function ShareProfile({ username }: { username: string }) {
 }
 
 function ProfileDetails({ profile }: { profile: Profile }) {
-  let panel
-  try {
-    panel = studioPolishEnabled
-      ? validateProfilePanel(profile.public_panel ?? {})
-      : null
-  } catch {
-    panel = null
-  }
+  const panel = (() => {
+    try {
+      return validateProfilePanel(profile.public_panel ?? {})
+    } catch {
+      return null
+    }
+  })()
   if (!panel?.interests.length && !panel?.link) return null
   return (
     <aside className="profile-details" aria-label="Shared profile details">

@@ -42,6 +42,8 @@ describe('public profile layout', () => {
             joined_month: null,
             public_panel: {
               show_count: false,
+              show_words: true,
+              show_streak: true,
               interests: ['Books'],
               link: 'https://example.com',
             },

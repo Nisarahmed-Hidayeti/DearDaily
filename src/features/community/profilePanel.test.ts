@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest'
 import { validateProfilePanel } from './profilePanel'
-it('defaults optional public details off and accepts deliberately shared interests and HTTPS links', () => {
+it('defaults profile stats on and accepts deliberately shared interests and HTTPS links', () => {
   expect(validateProfilePanel({})).toEqual({
-    show_count: false,
+    show_count: true,
+    show_words: true,
+    show_streak: true,
     interests: [],
     link: null,
   })
