@@ -10,16 +10,23 @@ import {
   storyPage,
 } from '../community/communityApi'
 
+const auth = vi.hoisted(() => ({
+  client: {},
+  session: null as null | { user: { id: string; is_anonymous: boolean } },
+}))
 vi.mock('../auth/AuthProvider', () => {
-  const auth = { client: {}, session: null }
   return { useAuth: () => auth }
 })
 vi.mock('../journal/journalApi', async (original) => ({
   ...(await original<typeof import('../journal/journalApi')>()),
   journalEnabled: true,
 }))
+vi.mock('../community/PublicAuthor', () => ({
+  PublicAuthor: () => <span>Writer</span>,
+}))
 
 beforeEach(() => {
+  auth.session = null
   localStorage.clear()
   sessionStorage.clear()
   vi.clearAllMocks()
@@ -65,7 +72,9 @@ it('shows people only for a matching search and keeps the story filters', async 
     'aria-pressed',
     'true',
   )
-  fireEvent.click(screen.getAllByRole('button', { name: 'Filters and sorting' })[0])
+  fireEvent.click(
+    screen.getAllByRole('button', { name: 'Filters and sorting' })[0],
+  )
   expect(screen.getByLabelText('Sort by')).toHaveValue('random')
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(searchPublicProfiles).not.toHaveBeenCalled()
@@ -142,7 +151,9 @@ it('uses chronological cursor sorting when Latest or Oldest is selected', async 
       <Explore />
     </MemoryRouter>,
   )
-  fireEvent.click(screen.getAllByRole('button', { name: 'Filters and sorting' })[0])
+  fireEvent.click(
+    screen.getAllByRole('button', { name: 'Filters and sorting' })[0],
+  )
   fireEvent.change(screen.getByLabelText('Sort by'), {
     target: { value: 'latest' },
   })
@@ -167,7 +178,9 @@ it('uses chronological cursor sorting when Latest or Oldest is selected', async 
       }),
     ),
   )
-  fireEvent.click(screen.getAllByRole('button', { name: 'Filters and sorting' })[0])
+  fireEvent.click(
+    screen.getAllByRole('button', { name: 'Filters and sorting' })[0],
+  )
   fireEvent.change(screen.getByLabelText('Sort by'), {
     target: { value: 'oldest' },
   })
@@ -180,4 +193,42 @@ it('uses chronological cursor sorting when Latest or Oldest is selected', async 
       expect.objectContaining({ oldest: true, after: undefined }),
     ),
   )
+})
+
+it('loads only the authenticated following projection in its feed, newest first', async () => {
+  auth.session = { user: { id: 'synthetic-reader', is_anonymous: false } }
+  vi.mocked(storyPage).mockResolvedValue({
+    stories: [
+      {
+        id: 'followed-story',
+        title: 'From someone I follow',
+        body: 'Published writing',
+        published_at: '2026-12-31T12:00:00.000Z',
+        public_username: 'followed_writer',
+        public_category: 'Personal',
+        public_tags: [],
+      },
+    ],
+    more: false,
+    count: 1,
+  })
+  render(
+    <MemoryRouter initialEntries={['/explore?feed=following']}>
+      <Explore />
+    </MemoryRouter>,
+  )
+  expect(
+    await screen.findByRole('heading', { name: 'From someone I follow' }),
+  ).toBeVisible()
+  await waitFor(() =>
+    expect(storyPage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ following: true, after: undefined }),
+    ),
+  )
+  expect(screen.getByRole('button', { name: 'Following' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  auth.session = null
 })

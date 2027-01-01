@@ -1,0 +1,178 @@
+.explore .following-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 320px;
+  margin: 48px auto;
+  text-align: center;
+}
+.following-empty > svg {
+  color: var(--emphasis);
+  margin-bottom: 6px;
+}
+.following-empty h2 {
+  font: 550 22px/1.25 var(--serif);
+  letter-spacing: -0.025em;
+}
+.following-empty p {
+  max-width: 28ch;
+  font-size: 15px;
+  color: var(--muted);
+}
+.following-empty .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.explore-feed-tabs {
+  display: flex;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 14px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.explore-feed-tabs button,
+.activity-tabs button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--muted);
+  background: transparent;
+  font:
+    600 13px/1.2 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.explore-feed-tabs button.is-active,
+.activity-tabs button.is-active {
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--elevated);
+}
+.explore-feed-tabs button:focus-visible,
+.activity-tabs button:focus-visible,
+.following-list button:focus-visible,
+.following-list a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.explore .following-empty {
+  max-width: 420px;
+  margin-block: 40px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.following-empty h2 {
+  margin: 0;
+  font: 550 21px/1.25 var(--serif);
+}
+.following-empty p {
+  margin: 8px 0 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.activity-tabs {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 16px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.activity-tabs button {
+  min-height: 38px;
+  padding-inline: 14px;
+}
+.activity-following {
+  min-width: 0;
+}
+.following-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.following-list > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.following-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+.following-avatar {
+  display: grid;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--elevated);
+  font-size: 19px;
+}
+.following-name {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.following-name strong,
+.following-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.following-name small {
+  color: var(--muted);
+  font:
+    500 12px/1.3 system-ui,
+    sans-serif;
+}
+.following-list .following-unfollow {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding-inline: 12px;
+  font-size: 12px;
+}
+@media (max-width: 420px) {
+  .following-list > li {
+    gap: 8px;
+    padding: 8px;
+  }
+  .following-list .following-unfollow {
+    padding-inline: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .explore-feed-tabs button,
+  .activity-tabs button {
+    scroll-behavior: auto;
+    transition: none;
+  }
+}

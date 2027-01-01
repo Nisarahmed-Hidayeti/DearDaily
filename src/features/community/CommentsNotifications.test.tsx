@@ -26,7 +26,7 @@ async function mountActivityHeart({
   vi.resetModules()
   const { useAuth } = await import('../auth/AuthProvider')
   const rpc = vi.fn(async (name: string) => ({
-    data: name === 'dd_comment_notifications_unread_count' ? count : null,
+    data: name === 'dd_activity_unread_count' ? count : null,
     error: null,
   }))
   vi.mocked(useAuth).mockReturnValue({
@@ -80,7 +80,7 @@ describe('Home Activity entry point', () => {
     expect(link).toHaveAttribute('href', '/app/notifications')
     expect(link.querySelector('.home-activity-unread')).toBeInTheDocument()
     await waitFor(() =>
-      expect(rpc).toHaveBeenCalledWith('dd_comment_notifications_unread_count'),
+      expect(rpc).toHaveBeenCalledWith('dd_activity_unread_count'),
     )
     expect(
       screen.queryByText(/comment|story title|anonymous/i),

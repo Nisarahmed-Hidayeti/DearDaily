@@ -10,11 +10,13 @@ export function StoryCard({
   story: s,
   onPinChange,
   editorial = false,
+  fromFollowing = false,
   index = 0,
 }: {
   story: CommunityStory
   onPinChange?: () => void
   editorial?: boolean
+  fromFollowing?: boolean
   index?: number
 }) {
   let hasMusic = false
@@ -32,6 +34,7 @@ export function StoryCard({
   const discoveryCover = editorial && !hasCover ? suggestedCover(s) : null
   const body = typeof s.body === 'string' ? s.body : ''
   const excerpt = body.replace(/\s+/g, ' ').trim().slice(0, 190)
+  const storyPath = `/explore/published/${s.id}`
   return (
     <article
       className={`story-card profile-pinned-card${editorial ? ' editorial-story-card' : ''}`}
@@ -51,7 +54,8 @@ export function StoryCard({
         <PinnedStoryMark />
       ) : null}
       <Link
-        to={`/explore/published/${s.id}`}
+        to={storyPath}
+        state={fromFollowing ? { fromFollowing: true } : undefined}
         className="story-art"
         aria-label={`Read ${s.title}`}
       >
@@ -75,14 +79,17 @@ export function StoryCard({
             decoding="async"
           />
         ) : (
-            <span className="story-icon-fallback" aria-hidden="true">
-              {entryIcon(s.writing_document, s.page_icon) || '✧'}
-            </span>
+          <span className="story-icon-fallback" aria-hidden="true">
+            {entryIcon(s.writing_document, s.page_icon) || '✧'}
+          </span>
         )}
       </Link>
       <div className="story-content">
         <h2>
-          <Link to={`/explore/published/${s.id}`}>
+          <Link
+            to={storyPath}
+            state={fromFollowing ? { fromFollowing: true } : undefined}
+          >
             {entryIcon(s.writing_document, s.page_icon) && (
               <span className="story-page-icon" aria-hidden="true">
                 {entryIcon(s.writing_document, s.page_icon)}
@@ -107,7 +114,8 @@ export function StoryCard({
         {hasMusic && (
           <Link
             className="story-listen"
-            to={`/explore/published/${s.id}`}
+            to={storyPath}
+            state={fromFollowing ? { fromFollowing: true } : undefined}
             aria-label={`Listen with ${s.title}`}
           >
             ♫ Listen
