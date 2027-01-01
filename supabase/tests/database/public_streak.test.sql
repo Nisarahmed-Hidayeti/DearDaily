@@ -31,9 +31,9 @@ select is(public.set_public_streak(true),4,'explicit refresh updates shared snap
 select is(public.set_public_streak(false),null::integer,'hide removes shared count');
 select is((select public_streak from public.public_profiles where username='streak_a'),null::integer,'count hidden from public projection');
 select is(public.set_public_streak(true),4,'author can show again');
-update public.public_profiles set visible=false where username='streak_a';
+select throws_ok($$update public.public_profiles set visible=false where username='streak_a'$$,'23514',null,'profile visibility cannot be disabled');
 set local role anon;
 select set_config('request.jwt.claims','{}',true);
-select is((select count(*) from public.public_profiles where username='streak_a'),0::bigint,'hidden profile never exposes shared count');
+select is((select public_streak from public.public_profiles where username='streak_a'),4,'public profile state does not change the separately shared streak');
 select * from finish();
 rollback;

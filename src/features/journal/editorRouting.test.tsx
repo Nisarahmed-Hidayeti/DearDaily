@@ -9,7 +9,7 @@ const flags = vi.hoisted(() => ({
   loading: false,
 }))
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => flags }))
-vi.mock('../auth/AuthPages', () => ({
+vi.mock('../auth/AuthGuards', () => ({
   RequireAccount: ({ children }: { children: ReactNode }) => children,
 }))
 vi.mock('./journalApi', async (original) => ({

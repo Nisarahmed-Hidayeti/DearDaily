@@ -11,12 +11,14 @@ export function StoryCard({
   onPinChange,
   editorial = false,
   fromFollowing = false,
+  emptyCover = false,
   index = 0,
 }: {
   story: CommunityStory
   onPinChange?: () => void
   editorial?: boolean
   fromFollowing?: boolean
+  emptyCover?: boolean
   index?: number
 }) {
   let hasMusic = false
@@ -31,7 +33,8 @@ export function StoryCard({
   const hasCover = Boolean(
     s.writing_document?.page || (s.cover_preset && s.cover_preset !== 'none'),
   )
-  const discoveryCover = editorial && !hasCover ? suggestedCover(s) : null
+  const discoveryCover =
+    editorial && !emptyCover && !hasCover ? suggestedCover(s) : null
   const body = typeof s.body === 'string' ? s.body : ''
   const excerpt = body.replace(/\s+/g, ' ').trim().slice(0, 190)
   const storyPath = `/explore/published/${s.id}`

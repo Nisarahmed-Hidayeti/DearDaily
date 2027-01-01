@@ -350,6 +350,25 @@ export async function discoveryCandidates(
   }
 }
 
+/** Read only the public aggregate for a visible profile. */
+export async function publicProfileWordCount(
+  client: SupabaseClient,
+  username: string,
+): Promise<number | null> {
+  try {
+    const { data, error } = await client.rpc('public_profile_stats', {
+      profile_username: username,
+    })
+    if (error) return null
+    const row = Array.isArray(data) ? data[0] : data
+    const raw = row?.word_count
+    const count = typeof raw === 'number' ? raw : Number(raw)
+    return Number.isSafeInteger(count) && count >= 0 ? count : null
+  } catch {
+    return null
+  }
+}
+
 /** Fetch only a requested page of full, already-public stories. */
 export async function storiesByIds(
   client: SupabaseClient,

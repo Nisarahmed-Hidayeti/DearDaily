@@ -141,8 +141,8 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 select is((select x->'author'->>'kind' from jsonb_array_elements(public.dd_get_comment_roots('c2000000-0000-4000-8000-000000000001')->'roots') x where x->>'id'=current_setting('test.named_recent_id')),'anonymous','old named attribution is hidden after public avatar change');
 
-select lives_ok($$update public.public_profiles set visible=false where username='comments_c'$$,'profile can be hidden');
-select is((select jsonb_array_length(public.dd_get_comment_roots('c2000000-0000-4000-8000-000000000001')->'roots')),4,'comments stay readable with anonymous attribution after hide');
+select throws_ok($$update public.public_profiles set visible=false where username='comments_c'$$,'23514',null,'profile cannot be hidden');
+select is((select jsonb_array_length(public.dd_get_comment_roots('c2000000-0000-4000-8000-000000000001')->'roots')),4,'comments remain readable with per-comment attribution controls');
 
 select set_config('request.jwt.claims','{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}',true);
 select lives_ok($$select public.dd_hide_comment(current_setting('test.named_id')::uuid)$$,'story owner can hide a comment');

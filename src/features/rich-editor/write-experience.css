@@ -843,7 +843,7 @@
   background: var(--elevated);
 }
 
-/* The cover control follows the writing-paper inset; keep a clear step to the title. */
+/* Keep the title's distance from the cover/icon control stable at every width. */
 .editor-page .writing-paper > .page-appearance-controls {
   margin-bottom: 6px;
 }

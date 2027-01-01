@@ -15,15 +15,11 @@ insert into public.public_stories(id,user_id,title,body,public_username) values
  ('54000000-0000-0000-0000-000000000001',auth.uid(),'Attributed story','Public copy one','writer_one'),
  ('54000000-0000-0000-0000-000000000002',auth.uid(),'Anonymous story','Public copy two',null),
  ('54000000-0000-0000-0000-000000000003',auth.uid(),'Legacy anonymous story','Public copy three',null);
-select lives_ok($$update public.public_profiles set visible=false where username='writer_one'$$,'profile can be hidden');
-select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000001'),null::text,'hiding removes public byline');
-select lives_ok($$update public.public_profiles set visible=true where username='writer_one'$$,'profile can be restored');
-select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000001'),'writer_one','restored profile restores earlier approved story');
+select throws_ok($$update public.public_profiles set visible=false where username='writer_one'$$,'23514',null,'profile cannot be hidden');
+select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000001'),'writer_one','published story keeps its explicitly approved byline');
 select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000002'),null::text,'intentionally anonymous story remains anonymous');
 -- A subsequent explicit anonymous publication update removes prior restore intent.
 update public.public_stories set public_username=null where id='54000000-0000-0000-0000-000000000001';
-update public.public_profiles set visible=false where username='writer_one';
-update public.public_profiles set visible=true where username='writer_one';
 select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000001'),null::text,'explicitly clearing a byline prevents future automatic restoration');
 select is(public.restore_my_public_story_byline('54000000-0000-0000-0000-000000000003'::uuid),'writer_one','owner can explicitly restore a selected legacy story');
 reset role;
@@ -35,8 +31,6 @@ select lives_ok($$insert into public.public_profiles(username,display_name,visib
 select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000003'),'writer_one','recreated profile restores the story explicitly attributed by its owner');
 select lives_ok($$update public.public_profiles set username='writer_one_new' where username='writer_one'$$,'username can be changed');
 select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000003'),null::text,'changing a handle detaches the former identity');
-update public.public_profiles set visible=false where username='writer_one_new';
-update public.public_profiles set visible=true where username='writer_one_new';
 select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000003'),null::text,'old handle intent is not silently applied to a changed identity');
 select is(public.restore_my_public_story_byline('54000000-0000-0000-0000-000000000003'::uuid),'writer_one_new','owner can explicitly approve the current handle after changing it');
 select is((select public_username from public.public_stories where id='54000000-0000-0000-0000-000000000002'),null::text,'restoring one story leaves another anonymous');

@@ -1,3 +1,4 @@
+import { loadRichWriter } from '../../app/routeModules'
 import {
   lazy,
   Suspense,
@@ -41,7 +42,7 @@ import {
 import '../rich-editor/write-experience.css'
 
 const RichWriter = lazy(() =>
-  import('../rich-editor/RichWriter').then((module) => ({
+  loadRichWriter().then((module) => ({
     default: module.RichWriter,
   })),
 )

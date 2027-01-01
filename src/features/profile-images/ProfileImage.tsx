@@ -8,7 +8,7 @@ import {
   profileImagesEnabled,
   type PublicImages,
 } from './api'
-import { avatars } from '../community/communityApi'
+import { AvatarSymbol } from '../community/AvatarSymbol'
 import './profile-images.css'
 export function ProfileImage({
   asset,
@@ -93,7 +93,7 @@ export function OwnProfileAvatar({ fallback }: { fallback: React.ReactNode }) {
               setState({
                 who,
                 asset: v.avatar_asset,
-                icon: avatars[p.data?.avatar],
+                icon: p.data?.avatar,
               })
           })
           .catch(() => {})
@@ -108,7 +108,13 @@ export function OwnProfileAvatar({ fallback }: { fallback: React.ReactNode }) {
   return (
     <ProfileImage
       asset={state && state.who === who ? state.asset : null}
-      fallback={(state?.who === who && state?.icon) || fallback}
+      fallback={
+        state && state.who === who && state.icon ? (
+          <AvatarSymbol name={state.icon} />
+        ) : (
+          fallback
+        )
+      }
       alt="Your profile photo"
     />
   )

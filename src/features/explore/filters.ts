@@ -58,20 +58,14 @@ function hasPublicVoice(story: FilterableStory): boolean {
   return Boolean(story.voice_notes?.some((note) => note.share === true))
 }
 
-export function filterPublicStories<T extends FilterableStory>(
-  stories: T[],
-  filters: ExploreFilters,
-  viewedIds: Iterable<string>,
-  now = new Date(),
-): T[] {
-  const viewed = new Set(viewedIds)
-  const moods = new Set(filters.moods)
-  const types = new Set(filters.types)
+// Use the same local-time boundaries for database filtering and the final
+// client-side filter, including the inclusive end of a custom date range.
+export function storyDateRange(filters: ExploreFilters, now = new Date()) {
   if (
     filters.date === 'custom' &&
     !isValidDateRange(filters.from, filters.through)
   )
-    return []
+    return null
   let start: Date | null = null
   let end: Date | null = null
   if (filters.date === '7d' || filters.date === '30d') {
@@ -88,6 +82,21 @@ export function filterPublicStories<T extends FilterableStory>(
     start = new Date(`${filters.from}T00:00:00`)
     end = new Date(`${filters.through}T23:59:59.999`)
   }
+  return { start, end }
+}
+
+export function filterPublicStories<T extends FilterableStory>(
+  stories: T[],
+  filters: ExploreFilters,
+  viewedIds: Iterable<string>,
+  now = new Date(),
+): T[] {
+  const viewed = new Set(viewedIds)
+  const moods = new Set(filters.moods)
+  const types = new Set(filters.types)
+  const range = storyDateRange(filters, now)
+  if (!range) return []
+  const { start, end } = range
   return [
     ...new Map(stories.map((story) => [story.id, story])).values(),
   ].filter((story) => {

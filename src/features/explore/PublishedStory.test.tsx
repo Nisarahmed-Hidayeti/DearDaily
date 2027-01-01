@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
-import { PublishedStory } from './Explore'
+import { PublishedStory } from './PublishedStory'
 import { readStories } from '../journal/journalApi'
 import { discoveryCandidates } from '../community/communityApi'
 import { navigateToNotFound } from '../../app/navigateToNotFound'

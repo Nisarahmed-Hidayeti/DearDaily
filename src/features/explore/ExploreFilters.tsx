@@ -8,6 +8,7 @@ import { isValidDateRange } from './filters'
 export function ExploreFilters({
   initial,
   initialSort,
+  following = false,
   anchor,
   position,
   onApply,
@@ -15,6 +16,7 @@ export function ExploreFilters({
 }: {
   initial: Filters
   initialSort: 'random' | 'latest' | 'oldest'
+  following?: boolean
   anchor: HTMLElement | null
   position?: { top: number; right: number }
   onApply: (filters: Filters, sort: 'random' | 'latest' | 'oldest') => void
@@ -116,7 +118,7 @@ export function ExploreFilters({
                 through: '',
                 types: [],
               })
-              setSort('random')
+              setSort(following ? 'latest' : 'random')
             }}
           >
             Reset
@@ -130,9 +132,9 @@ export function ExploreFilters({
               value={sort}
               onChange={(event) => setSort(event.target.value as typeof sort)}
             >
-              <option value="random">Random</option>
+              {!following && <option value="random">Random</option>}
               <option value="latest">Latest</option>
-              <option value="oldest">Oldest</option>
+              {!following && <option value="oldest">Oldest</option>}
             </select>
           </fieldset>
           <section className="explore-filter-section">

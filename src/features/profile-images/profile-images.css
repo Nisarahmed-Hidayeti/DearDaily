@@ -7,6 +7,13 @@
   overflow: hidden;
   isolation: isolate;
 }
+.avatar-symbol-glyph {
+  display: block;
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  stroke-width: 1.8;
+}
 .profile-image > img {
   position: absolute;
   inset: 0;

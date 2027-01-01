@@ -25,7 +25,7 @@ const authState = vi.hoisted(() => ({
 
 vi.mock('../journal/readSavedDates', () => ({ readSavedDates: vi.fn() }))
 vi.mock('../offline/OfflineProvider', () => ({ useOffline: () => null }))
-vi.mock('../auth/AuthPages', () => ({
+vi.mock('../auth/AuthGuards', () => ({
   RequireAccount: ({ children }: { children: React.ReactNode }) => children,
 }))
 vi.mock('../auth/AuthProvider', () => ({

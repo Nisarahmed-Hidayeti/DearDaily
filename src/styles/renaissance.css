@@ -734,6 +734,9 @@
   gap: 32px;
   margin-top: 30px;
 }
+.account-center:not(.account-embedded) .account-overview-grid {
+  margin-top: 0;
+}
 .account-center .panel {
   background: transparent;
   box-shadow: none;

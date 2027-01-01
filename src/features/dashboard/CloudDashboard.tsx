@@ -127,9 +127,11 @@ export default function CloudDashboard({
   useEffect(() => {
     if (!library || !client || !userId) return
     let active = true
-    let sequence = 0
+    let loading = false
+    const controller = new AbortController()
     const load = async () => {
-      const request = ++sequence
+      if (loading || !active) return
+      loading = true
       try {
         const result = await readJournalPage(client, {
           search,
@@ -137,22 +139,32 @@ export default function CloudDashboard({
           date: date || null,
           order: order === 'random' ? `random:${shuffleSeed}` : order,
           after,
+          signal: controller.signal,
         })
-        if (active && request === sequence) {
+        if (active) {
           setRows(result.rows)
           setNextCursor(result.next)
           setStatus('ready')
         }
       } catch {
-        if (active && request === sequence) setStatus('error')
+        if (active) setStatus('error')
+      } finally {
+        loading = false
       }
     }
     const delay = window.setTimeout(load, search ? 250 : 0)
-    window.addEventListener('focus', load)
+    const onFocus = () => {
+      if (document.visibilityState !== 'hidden') {
+        window.clearTimeout(delay)
+        void load()
+      }
+    }
+    window.addEventListener('focus', onFocus)
     return () => {
       active = false
+      controller.abort()
       window.clearTimeout(delay)
-      window.removeEventListener('focus', load)
+      window.removeEventListener('focus', onFocus)
     }
   }, [
     client,

@@ -249,7 +249,7 @@
     rgb(10 5 22 / 88%)
   );
 }
-.writer-tile > span {
+.writer-tile > span:not(.profile-tile-empty-cover) {
   position: absolute;
   inset: auto 8px 10px;
   color: white;

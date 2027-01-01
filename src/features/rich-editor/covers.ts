@@ -151,6 +151,72 @@ export const profileCovers = photographicCovers.filter((c) =>
   ['forest-light', 'pacific-dusk', 'cafe-memory'].includes(c.id),
 )
 
+const coverGroupOrder = [
+  'Love & connection',
+  'Nature & seasons',
+  'Space & cosmos',
+  'Art & museums',
+  'Flowers & botanicals',
+  'City & architecture',
+  'Japanese art & prints',
+  'Daily life & nightfall',
+]
+const coverGroupLabels: Record<string, string> = {
+  'Museum art': 'Art & museums',
+  'Japanese Prints · Rijksmuseum & The Met': 'Japanese art & prints',
+  'Black holes': 'Space & cosmos',
+  'Space & beyond': 'Space & cosmos',
+  'NASA Archive': 'Space & cosmos',
+  'Reflection & wonder': 'Space & cosmos',
+  'Love & closeness': 'Love & connection',
+  'Walking together': 'Love & connection',
+  'Quiet companionship': 'Love & connection',
+  'A tender pause': 'Love & connection',
+  'An embrace in nature': 'Love & connection',
+  'Love in motion': 'Love & connection',
+  'Held close': 'Love & connection',
+  'Love and difference': 'Love & connection',
+  'A world entwined': 'Love & connection',
+}
+const loveCoverIds = new Set([
+  'met-two-men-moon',
+  'met-art-436106',
+  'met-art-436483',
+  'met-love-stolen-kiss',
+  'met-love-letter',
+  'met-curiosity',
+  'met-marriage-cupid-psyche',
+  'met-greek-lovers',
+  'met-kiss-meissen',
+  'met-venus-adonis',
+  'met-head-young-woman',
+  'met-goya-weeping',
+  'met-disillusioned-medea',
+  'met-radha-pining',
+  'met-lamentation',
+])
+const groupedCovers = (() => {
+  const groups = new Map<string, typeof photographicCovers[number][]>()
+  for (const cover of photographicCovers) {
+    const group = loveCoverIds.has(cover.id)
+      ? 'Love & connection'
+      : (coverGroupLabels[cover.collection] ?? cover.collection)
+    const covers = groups.get(group) ?? []
+    covers.push(cover)
+    groups.set(group, covers)
+  }
+  const collator = new Intl.Collator(undefined, { sensitivity: 'base' })
+  return coverGroupOrder
+    .filter((group) => groups.has(group))
+    .map((group) => ({
+      group,
+      covers: groups.get(group)!.sort((a, b) =>
+        collator.compare(a.name, b.name),
+      ),
+    }))
+})()
+export { groupedCovers as coverCollections }
+
 export function coverThumbnail(cover: (typeof photographicCovers)[number]) {
   return cover.thumbnail
 }

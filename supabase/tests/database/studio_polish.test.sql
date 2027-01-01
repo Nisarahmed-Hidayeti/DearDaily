@@ -25,15 +25,15 @@ select throws_ok($$insert into public.public_stories(id,user_id,title,body,music
 update public.journal_entries set music=jsonb_set(music,'{share}','true') where id='22000000-0000-0000-0000-000000000001';
 select lives_ok($$insert into public.public_stories(id,user_id,title,body,public_category,music) values ('22000000-0000-0000-0000-000000000001','12000000-0000-0000-0000-000000000001','Public','Approved','Study','{"provider":"spotify","kind":"track","id":"4uLU6hMCjMI75M1A2tKUQC","excerpt":{"start":10,"end":19}}')$$,'approved moment and newer public category save');
 select throws_ok($$update public.public_stories set music=jsonb_set(music,'{excerpt,end}','30') where id='22000000-0000-0000-0000-000000000001'$$,'23514',null,'unapproved public moment change rejected');
-select lives_ok($$insert into public.public_profiles(username,display_name,public_panel) values ('studio_fixture','Synthetic','{"show_count":true}')$$,'owner saves hidden panel');
+select lives_ok($$insert into public.public_profiles(username,display_name,public_panel) values ('studio_fixture','Synthetic','{"show_count":true}')$$,'owner saves explicitly shared panel');
 select lives_ok($$insert into public.user_settings(user_id,theme_id,appearance) values ('12000000-0000-0000-0000-000000000001','warm-sepia','{"font":"mono"}')$$,'account saves new appearance');
 select set_config('request.jwt.claims','{"sub":"12000000-0000-0000-0000-000000000002","role":"authenticated"}',true);
 select is((select count(*)::int from public.journal_entries where id='22000000-0000-0000-0000-000000000001'),0,'B cannot read A private music');
-select is((select count(*)::int from public.public_profiles where username='studio_fixture'),0,'B cannot read hidden profile panel');
+select is((select count(*)::int from public.public_profiles where username='studio_fixture'),1,'public profile is readable while private fields stay protected');
 with changed as (update public.public_profiles set public_panel='{}' where username='studio_fixture' returning username) select is((select count(*)::int from changed),0,'B cannot edit A profile panel');
 reset role;
 set local role anon;
-select is((select count(*)::int from public.public_profiles where username='studio_fixture'),0,'anonymous cannot read hidden profile panel');
+select is((select count(*)::int from public.public_profiles where username='studio_fixture'),1,'anonymous reads public profile');
 select is((select music->'excerpt' from public.public_stories where id='22000000-0000-0000-0000-000000000001'),'{"start":10,"end":19}'::jsonb,'anonymous sees approved moment only');
 reset role;
 set local role authenticated;

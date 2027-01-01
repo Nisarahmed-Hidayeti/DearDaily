@@ -1,3 +1,4 @@
+import { loadRichWriter } from '../../app/routeModules'
 import { WritingMusic } from '../music/WritingMusic'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Feather, X } from 'lucide-react'
@@ -33,7 +34,7 @@ import '../rich-editor/write-experience.css'
 import { JournalTitle } from './JournalTitle'
 import { JournalPrompt } from './JournalPrompt'
 const RichWriter = lazy(() =>
-  import('../rich-editor/RichWriter').then((module) => ({
+  loadRichWriter().then((module) => ({
     default: module.RichWriter,
   })),
 )

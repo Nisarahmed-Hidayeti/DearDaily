@@ -110,6 +110,8 @@ it('shows a read-only pin to signed-in visitors', async () => {
   ).toBeNull()
   expect(rpc.mock.calls.map(([action]) => action)).toEqual([
     'my_public_profile',
+    'public_profile_theme',
+    'public_profile_stats',
     'dd_writer_follow',
   ])
   expect(rpc).toHaveBeenCalledWith('dd_writer_follow', {

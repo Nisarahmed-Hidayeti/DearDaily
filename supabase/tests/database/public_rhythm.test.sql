@@ -30,9 +30,9 @@ select is(jsonb_array_length(public.set_public_rhythm(true)->'days'),3,'explicit
 select is(public.set_public_rhythm(false),null::jsonb,'hide removes public dates');
 select is((select public_rhythm from public.public_profiles where username='rhythm_a'),null::jsonb,'snapshot absent after hide');
 select lives_ok($$select public.set_public_rhythm(true)$$,'can share again');
-update public.public_profiles set visible=false where username='rhythm_a';
+select throws_ok($$update public.public_profiles set visible=false where username='rhythm_a'$$,'23514',null,'profile visibility cannot be disabled');
 set local role anon;
 select set_config('request.jwt.claims','{}',true);
-select is((select count(*) from public.public_profiles where username='rhythm_a'),0::bigint,'hidden profile hides dates');
+select is((select jsonb_array_length(public_rhythm->'days') from public.public_profiles where username='rhythm_a'),3,'public profile state does not change the separately shared calendar');
 select * from finish();
 rollback;

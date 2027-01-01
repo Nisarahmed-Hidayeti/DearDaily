@@ -9,6 +9,7 @@ export function ProfileTile({
   title,
   journal = false,
   showPin = true,
+  emptyCover = false,
 }: {
   item: Pick<
     CommunityStory,
@@ -17,6 +18,7 @@ export function ProfileTile({
   title: string
   journal?: boolean
   showPin?: boolean
+  emptyCover?: boolean
 }) {
   return (
     <Link
@@ -30,7 +32,11 @@ export function ProfileTile({
         document={item.writing_document}
         preset={item.cover_preset}
         fallback={
-          <img loading="lazy" alt="" src={suggestedCover(item).thumbnail} />
+          emptyCover ? (
+            <span className="profile-tile-empty-cover" aria-hidden="true">✧</span>
+          ) : (
+            <img loading="lazy" alt="" src={suggestedCover(item).thumbnail} />
+          )
         }
       />
       {showPin && item.pinned_at && (

@@ -71,7 +71,7 @@ export function safeWritingLink(value: unknown): value is string {
 
 // Reject unknown formats instead of silently deleting unsupported content.
 // No arbitrary HTML, CSS, remote embeds, image URLs or private storage paths.
-export function validateDocument(value: unknown): WritingDocument {
+function checkedDocument(value: unknown): WritingDocument {
   if (
     !value ||
     typeof value !== 'object' ||
@@ -312,7 +312,11 @@ export function validateDocument(value: unknown): WritingDocument {
     mediaIds.add(doc.page.assetId ?? doc.page.publicId!)
   if (mediaIds.size > 10)
     throw new Error('A page can contain at most 10 photos including its cover.')
-  return structuredClone(doc)
+  return doc
+}
+
+export function validateDocument(value: unknown): WritingDocument {
+  return structuredClone(checkedDocument(value))
 }
 export function documentFromText(text: string): WritingDocument {
   return validateDocument({
@@ -339,7 +343,9 @@ export function documentText(document: WritingDocument): string {
                 ? ''
                 : '\n',
             )
-  return block(validateDocument(document).content)
+  // Text extraction only reads validated JSON. Avoid allocating another deep
+  // copy of the entire document on every editor update.
+  return block(checkedDocument(document).content)
 }
 
 /** Only document content/page presentation may enter the public snapshot. */

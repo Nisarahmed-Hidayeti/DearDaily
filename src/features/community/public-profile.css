@@ -42,6 +42,9 @@
   height: clamp(100px, 28vw, 210px);
   border-radius: 18px;
 }
+.public-writer .writer-top {
+  margin-bottom: 16px;
+}
 .public-writer .profile-masthead {
   display: block;
   background: transparent;
@@ -60,6 +63,37 @@
 .public-author-name :is(h1, h2) {
   font: 550 clamp(21px, 4vw, 32px)/1.16 var(--serif);
   letter-spacing: -0.035em;
+}
+.public-profile-stats {
+  padding-top: 7px;
+  gap: 6px;
+}
+.public-profile-stats > div {
+  gap: 3px;
+}
+.public-profile-stats .streak-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  font: inherit;
+  letter-spacing: normal;
+}
+.public-profile-stats .streak-mark {
+  display: inline-flex;
+  align-items: center;
+  font: 650 clamp(17px, 4vw, 22px)/1.2 system-ui, sans-serif;
+  letter-spacing: -0.04em;
+}
+.public-profile-stats .streak-label {
+  color: var(--muted);
+  font: 500 12px/1.2 system-ui, sans-serif;
+  letter-spacing: normal;
+}
+.public-profile-stats .streak-chevron {
+  margin-top: 1px;
+  color: var(--muted);
 }
 .public-stats {
   margin-top: 2px;
@@ -170,6 +204,16 @@
 }
 .public-writer .public-story-list {
   grid-template-columns: minmax(0, 1fr);
+}
+.profile-tile-empty-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--emphasis);
+  font: 400 clamp(40px, 12vw, 64px)/1 system-ui, sans-serif;
+  text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 38%, transparent);
+  z-index: 1;
 }
 .public-pages {
   justify-content: center;

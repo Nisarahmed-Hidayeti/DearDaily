@@ -21,18 +21,28 @@ import { LoadingState, WorkspaceLoading } from '../../components/Shared'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
+import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { safeWritingLink, validateDocument } from './document'
 import type { WritingDocument } from './document'
 import './writer.css'
 import './write-experience.css'
 
+type PersistedContent = {
+  content: WritingDocument['content']
+  schema: Schema
+  node: ProseMirrorNode
+}
+
 function matchesPersistedContent(
   editor: import('@tiptap/core').Editor,
   content: WritingDocument['content'],
+  cache: { current: PersistedContent | null },
 ) {
   const current = editor.state.doc
-  const saved = editor.schema.nodeFromJSON(content)
+  if (cache.current?.content !== content || cache.current.schema !== editor.schema)
+    cache.current = { content, schema: editor.schema, node: editor.schema.nodeFromJSON(content) }
+  const saved = cache.current.node
   if (current.eq(saved)) return true
 
   // The editor may append a blank paragraph after a terminal block image.
@@ -259,6 +269,7 @@ function ValidatedRichWriter({
   }
   const [importText, setImportText] = useState<string | null>(null)
   const [link, setLink] = useState<string | null>(null)
+  const persistedContent = useRef<PersistedContent | null>(null)
   const editorRef = useRef<import('@tiptap/core').Editor | null>(null)
   const extensions = useMemo(() => writingExtensions(), [])
   const editor = useEditor({
@@ -389,7 +400,7 @@ function ValidatedRichWriter({
       syncSlash(current)
       if (disabled) return
       try {
-        if (matchesPersistedContent(current, value.content)) return
+        if (matchesPersistedContent(current, value.content, persistedContent)) return
         onChange(
           validateDocument({
             ...value,
@@ -441,10 +452,10 @@ function ValidatedRichWriter({
     if (
       editor &&
       !editor.isDestroyed &&
-      !matchesPersistedContent(editor, value.content)
+      !matchesPersistedContent(editor, value.content, persistedContent)
     )
       editor.commands.setContent(value.content, { emitUpdate: false })
-  }, [editor, value])
+  }, [editor, value.content])
   useEffect(() => {
     const close = () => setSlash(null)
     const outside = (event: PointerEvent) => {
@@ -553,7 +564,7 @@ function ValidatedRichWriter({
       placedVoiceIds.add(node.attrs.noteId)
     node.content?.forEach(collectVoiceIds)
   }
-  collectVoiceIds(value.content)
+  if (voice?.notes.length) collectVoiceIds(value.content)
   const attachVoice = (note: VoiceNote, position?: number) => {
     if (!voice?.onAttach) throw Error('This recording could not be attached.')
     let document: WritingDocument | undefined
@@ -984,12 +995,14 @@ function ValidatedRichWriter({
 }
 
 export function RichWriter(props: Parameters<typeof ValidatedRichWriter>[0]) {
-  let safe: WritingDocument | null = null
-  try {
-    safe = validateDocument(props.value)
-  } catch {
-    /* Preserve unsupported data; do not mount an editor that rewrites it. */
-  }
+  const safe = useMemo(() => {
+    try {
+      return validateDocument(props.value)
+    } catch {
+      /* Preserve unsupported data; do not mount an editor that rewrites it. */
+      return null
+    }
+  }, [props.value])
   if (!safe)
     return (
       <div role="alert" className="auth-notice">

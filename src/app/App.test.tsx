@@ -185,9 +185,9 @@ describe('DearDaily prototype', () => {
     ).toBeInTheDocument()
     view.unmount()
     page('/auth/sign-in')
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Account services are not configured yet',
-    )
+    expect(
+      await screen.findByText(/Account services are not configured yet/),
+    ).toBeInTheDocument()
   })
 })
 

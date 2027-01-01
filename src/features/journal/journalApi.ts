@@ -293,10 +293,11 @@ export async function readJournalPage(
     date: string | null
     order: string
     after: JournalCursor | null
+    signal?: AbortSignal
   },
 ) {
   const { after } = filters
-  const { data, error } = await client.rpc('private_journal_page_after_v3', {
+  const query = client.rpc('private_journal_page_after_v3', {
     search_text: filters.search,
     mood_filter: filters.mood,
     date_filter: filters.date,
@@ -307,6 +308,7 @@ export async function readJournalPage(
     after_updated_at: after?.updated_at ?? null,
     after_pin: after?.pinned_at ?? null,
   })
+  const { data, error } = await (filters.signal ? query.abortSignal(filters.signal) : query)
   if (error || !Array.isArray(data)) throw new Error('Entries unavailable')
   const summaries = data as (Omit<EntrySummary, 'writing_document' | 'tags'> & {
     cover?: WritingDocument['page']
@@ -532,13 +534,14 @@ export async function readJournalStreak(
     throw new Error('Journal streak unavailable')
   return data
 }
-export async function readStories(client: SupabaseClient, id?: string) {
+export async function readStories(client: SupabaseClient, id?: string, signal?: AbortSignal) {
   let query = client
     .from('public_stories')
     .select(readableFields)
     .order('published_at', { ascending: false })
     .limit(100)
   if (id) query = query.eq('id', id)
+  if (signal) query = query.abortSignal(signal)
   const { data, error } = await query.returns<PublicStory[]>()
   if (error) throw new Error('Public stories unavailable')
   return data as PublicStory[]

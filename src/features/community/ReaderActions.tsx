@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useAuth } from '../auth/AuthProvider'
+import { notifyFollowingChanged } from './followingEvents'
 import './reader-actions.css'
 
 type Action = { kind: 'follow' | 'like'; target: string }
@@ -134,6 +135,8 @@ function ReaderToggle({
           detail: { kind, target, enabled: next },
         }),
       )
+      if (kind === 'follow' && typeof next === 'boolean')
+        notifyFollowingChanged()
     } catch {
       setResult(result)
       setFailed(true)
