@@ -40,6 +40,7 @@ function openProfile(owner: boolean) {
         data: owner ? profile : { ...profile, username: 'other_writer' },
       }
     if (action === 'set_profile_story_pin') pinned = args.pinned
+    if (action === 'dd_writer_follow') return { data: false, error: null }
     return { error: null }
   })
   auth.storyPage.mockImplementation(async () => ({
@@ -108,16 +109,18 @@ it('shows a read-only pin to signed-in visitors', async () => {
       hidden: true,
     }),
   ).toBeNull()
+  await vi.waitFor(() =>
+    expect(rpc).toHaveBeenCalledWith('dd_writer_follow', {
+      handle: profile.username,
+      enabled: null,
+    }),
+  )
   expect(rpc.mock.calls.map(([action]) => action)).toEqual([
     'my_public_profile',
     'public_profile_theme',
     'public_profile_stats',
     'dd_writer_follow',
   ])
-  expect(rpc).toHaveBeenCalledWith('dd_writer_follow', {
-    handle: profile.username,
-    enabled: null,
-  })
 })
 
 it('routes a confirmed missing public profile through the server 404', async () => {

@@ -231,6 +231,7 @@ async function testCommentsBrowserJourney(story, owner, reader, replier, moderat
         await dialog.waitFor()
         await dialog.getByRole('button', { name: 'Reopen conversation' }).click()
       }
+      await page.getByText('Story comment settings saved.', { exact: true }).waitFor()
       session.savedMode = value
       await page.reload()
       await page.getByText('Comments on this story', { exact: true }).click()
