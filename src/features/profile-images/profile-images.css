@@ -130,22 +130,6 @@
   gap: 12px;
   align-items: center;
 }
-.profile-photo-consent {
-  border: 0;
-  margin: 16px 0 8px;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-  font-size: 12px;
-}
-.profile-photo-consent label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.profile-photo-consent small {
-  color: var(--muted);
-}
 .profile-photo-save {
   gap: 14px;
   font-size: 12px;
@@ -191,9 +175,6 @@
 }
 .public-profile-banner .profile-image {
   display: block;
-}
-.profile-photo-editor.compact .profile-photo-consent {
-  margin-top: 12px;
 }
 @media (max-width: 480px) {
   .profile-banner-editor {

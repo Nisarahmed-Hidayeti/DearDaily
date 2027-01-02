@@ -26,7 +26,7 @@ const html = await Promise.all(routes.map(async (path) => {
     )
   }
   const body = await response.text()
-  assert.match(body, /<title>DearDaily/)
+  assert.match(body, /<title[^>]*>[^<]*DearDaily[^<]*<\/title>/i)
   console.log('PASS HTTP shell', path)
   return body
 }))

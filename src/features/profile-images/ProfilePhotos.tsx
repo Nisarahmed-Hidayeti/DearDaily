@@ -19,18 +19,14 @@ export function ProfilePhotos({
   publicVisible,
   shareByDefault = false,
   shareDefaults,
-  onShareDefaultsChange,
   compact = false,
-  showSharingControls = true,
 }: {
   fallback: React.ReactNode
   preset?: string
   publicVisible: boolean
   shareByDefault?: boolean
   shareDefaults?: { avatar: boolean; banner: boolean }
-  onShareDefaultsChange?: (defaults: { avatar: boolean; banner: boolean }) => void
   compact?: boolean
-  showSharingControls?: boolean
 }) {
   const { client, session } = useAuth(),
     who = session?.user.id
@@ -44,7 +40,7 @@ export function ProfilePhotos({
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
-    [photoDefaults, setPhotoDefaults] = useState(initialPhotoDefaults),
+    photoDefaults = initialPhotoDefaults,
     [attempt, setAttempt] = useState(0),
     [file, setFile] = useState<{ file: File; slot: ImageSlot } | null>(null),
     [reconciliationConflict, setReconciliationConflict] = useState(false)
@@ -281,32 +277,6 @@ export function ProfilePhotos({
     const timer = window.setTimeout(() => void synchronize(), 650)
     return () => window.clearTimeout(timer)
   }, [draft, saved, ready, publicVisible, synchronize])
-  const updatePhotoSharing = async (slot: ImageSlot, enabled: boolean) => {
-    const next = {
-      ...photoDefaultsRef.current,
-      [slot === 'avatar' ? 'avatar' : 'banner']: enabled,
-    }
-    if (shareByDefault) {
-      if (!client) return
-      const result = await client.rpc('set_my_new_account_photo_defaults', {
-        show_avatar: next.avatar,
-        show_banner: next.banner,
-      })
-      if (result.error || result.data !== true) {
-        setMessage('Could not save your photo-sharing choice. Try again.')
-        return
-      }
-      photoDefaultsRef.current = next
-      setPhotoDefaults(next)
-      onShareDefaultsChange?.(next)
-    }
-    setMessage('')
-    patch(
-      slot === 'avatar'
-        ? { share_avatar: enabled }
-        : { share_banner: enabled },
-    )
-  }
   if (!profileImagesEnabled) return null
   return (
     <section
@@ -432,42 +402,6 @@ export function ProfilePhotos({
           </button>
         </div>
       )}
-      {showSharingControls && <fieldset disabled={busy || !ready} className="profile-photo-consent">
-        <label>
-          <span>Show my photo publicly</span>
-          <input
-            type="checkbox"
-            disabled={
-              (!publicVisible && !shareByDefault) ||
-              !ready ||
-              busy ||
-              (!shareByDefault && !draft.avatar_asset)
-            }
-            checked={draft.share_avatar}
-            onChange={(e) => void updatePhotoSharing('avatar', e.target.checked)}
-          />
-        </label>
-        <label>
-          <span>Show my banner publicly</span>
-          <input
-            type="checkbox"
-            disabled={
-              (!publicVisible && !shareByDefault) ||
-              !ready ||
-              busy ||
-              (!shareByDefault && !draft.banner_asset)
-            }
-            checked={draft.share_banner}
-            onChange={(e) => void updatePhotoSharing('banner', e.target.checked)}
-          />
-        </label>
-        {!draft.avatar_asset && !draft.banner_asset && (
-          <small>These choices apply when you add a photo or banner.</small>
-        )}
-        {!publicVisible && (draft.avatar_asset || draft.banner_asset) && (
-          <small>Make your profile public to share photos.</small>
-        )}
-      </fieldset>}
       {message && (
         <p role="status">
           {message}{' '}

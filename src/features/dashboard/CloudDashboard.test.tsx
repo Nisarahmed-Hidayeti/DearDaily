@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import Dashboard from './Dashboard'
@@ -161,7 +161,51 @@ it('keeps the gallery and filters in My Journal', async () => {
   expect(
     await screen.findByRole('link', { name: /^Synthetic entry$/ }),
   ).toHaveAttribute('href', '/app/write/fixture')
+  await waitFor(() =>
+    expect(document.querySelector('.private-entry-badge')).toHaveTextContent(
+      'Private',
+    ),
+  )
   expect(readHomeMemoryCandidates).not.toHaveBeenCalled()
+})
+
+it('does not mark a published entry as private on its cover', async () => {
+  authState.client = {
+    from: () => ({
+      select: () => ({
+        in: async () => ({
+          data: [{ id: 'fixture' }] as never[],
+          error: null,
+        }),
+      }),
+    }),
+  }
+  vi.mocked(readJournalPage).mockResolvedValue({
+    rows: [
+      {
+        id: 'fixture',
+        title: 'Published entry',
+        body: 'A public copy exists.',
+        entry_date: '2026-12-01',
+        updated_at: '2026-12-01T12:00:00.000Z',
+        status: 'saved',
+        tags: [],
+        mood: null,
+        writing_document: null,
+      },
+    ],
+    next: null,
+  })
+  render(
+    <MemoryRouter>
+      <CloudDashboard library />
+    </MemoryRouter>,
+  )
+  expect(
+    await screen.findByRole('link', { name: /^Published entry$/ }),
+  ).toBeInTheDocument()
+  await screen.findByText('Published')
+  expect(document.querySelector('.private-entry-badge')).toBeNull()
 })
 
 it('defaults My Journal to Newest and preserves a saved Random preference', async () => {

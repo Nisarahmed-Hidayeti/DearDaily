@@ -46,6 +46,7 @@ import {
   EntryQuickActions,
   EntryQuickActionsProvider,
 } from './EntryQuickActions'
+import { PrivateEntryBadge } from './PrivateEntryBadge'
 export default function CloudDashboard({
   library = false,
 }: {
@@ -437,6 +438,9 @@ export default function CloudDashboard({
                             </span>
                           )}
                         </div>
+                        {publishedIds !== null && !publishedIds.has(r.id) && (
+                          <PrivateEntryBadge />
+                        )}
                       </Link>
                       <div className="journal-card-actions journal-story-actions">
                         <PinControl
@@ -485,15 +489,16 @@ export default function CloudDashboard({
                           <time dateTime={r.entry_date}>
                             {formatLocalDate(parseLocalDate(r.entry_date))}
                           </time>
-                          <span>
-                            {publishedIds === null
-                              ? publicationCheckFailed
-                                ? 'Visibility unavailable'
-                                : 'Checking visibility…'
-                              : publishedIds.has(r.id)
-                                ? 'Published'
-                                : 'Private'}
-                          </span>
+                          {(publishedIds === null ||
+                            publishedIds.has(r.id)) && (
+                            <span>
+                              {publishedIds === null
+                                ? publicationCheckFailed
+                                  ? 'Visibility unavailable'
+                                  : 'Checking visibility…'
+                                : 'Published'}
+                            </span>
+                          )}
                         </div>
                         <Link
                           to={`/app/write/${r.id}`}

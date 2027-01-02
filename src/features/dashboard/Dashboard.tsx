@@ -35,6 +35,7 @@ import {
   EntryQuickActions,
   EntryQuickActionsProvider,
 } from './EntryQuickActions'
+import { PrivateEntryBadge } from './PrivateEntryBadge'
 
 const OfflineDashboard = lazy(() =>
   import('../offline/OfflinePages').then((module) => ({
@@ -184,6 +185,7 @@ function DeviceJournal({
                     aria-label={`Open ${title}`}
                   >
                     {cover}
+                    <PrivateEntryBadge />
                   </Link>
                   <div className="journal-card-actions journal-story-actions">
                     <DevicePinControl
@@ -203,7 +205,6 @@ function DeviceJournal({
                       <time dateTime={draft.entry_date}>
                         {formatLocalDate(parseLocalDate(draft.entry_date))}
                       </time>
-                      <span>Private entry</span>
                     </div>
                     <Link
                       to={`/app/write/${draft.id}`}

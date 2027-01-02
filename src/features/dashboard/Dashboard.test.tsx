@@ -116,5 +116,8 @@ it('opens only the selected writing day in the guest journal', () => {
     </MemoryRouter>,
   )
   expect(screen.getByText('today-entry')).toBeInTheDocument()
+  expect(document.querySelector('.private-entry-badge')).toHaveTextContent(
+    'Private',
+  )
   expect(screen.queryByText('past-memory')).not.toBeInTheDocument()
 })

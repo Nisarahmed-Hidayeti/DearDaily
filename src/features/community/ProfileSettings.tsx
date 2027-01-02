@@ -496,7 +496,6 @@ export default function ProfileSettings() {
               <ProfilePhotos
                 key={`${session?.user.id}:${newAccountDefaults}`}
                 compact
-                showSharingControls={false}
                 fallback={avatars[form.avatar]}
                 preset={banner}
                 publicVisible={!!previous && savedProfile.visible}
@@ -556,7 +555,7 @@ export default function ProfileSettings() {
             </small>
             <label className="profile-core-field profile-bio">
               <span>
-                Bio <small>Optional</small>
+                Bio · optional
                 <span className="profile-character-count" aria-hidden="true">
                   {form.bio.length}/300
                 </span>
@@ -571,9 +570,7 @@ export default function ProfileSettings() {
               />
             </label>
             <label className="profile-core-field">
-              <span>
-                Interests <small>Optional</small>
-              </span>
+              <span>Interests · optional</span>
               <span className="profile-input">
                 <Tags size={16} aria-hidden="true" />
                 <input
@@ -593,9 +590,7 @@ export default function ProfileSettings() {
               </span>
             </label>
             <label className="profile-core-field">
-              <span>
-                Website <small>Optional</small>
-              </span>
+              <span>Website · optional</span>
               <span className="profile-input">
                 <Link2 size={16} aria-hidden="true" />
                 <input

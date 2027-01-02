@@ -68,6 +68,9 @@ it('keeps profile visibility public and refreshes the story preview after save',
     </MemoryRouter>,
   )
   await screen.findByDisplayValue('qa_writer')
+  expect(screen.getByText(/Bio · optional/)).toBeInTheDocument()
+  expect(screen.getByText('Interests · optional')).toBeInTheDocument()
+  expect(screen.getByText('Website · optional')).toBeInTheDocument()
   expect(mocks.storyPage).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
   expect(await screen.findByTestId('preview-count')).toHaveTextContent('0')
