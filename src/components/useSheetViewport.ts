@@ -1,74 +1,72 @@
-import { useEffect, useState, type CSSProperties, type RefObject } from 'react'
+import { useLayoutEffect, type RefObject } from 'react'
 
-// Fixed dialogs otherwise stay behind the software keyboard on mobile Safari.
-function measure() {
-  const viewport = window.visualViewport
-  const height = viewport?.height ?? window.innerHeight
-  const bottom = Math.max(
-    0,
-    window.innerHeight - height - (viewport?.offsetTop ?? 0),
-  )
-  return { height, bottom }
-}
-
+// Track the software keyboard on the sheet itself. Viewport events during a
+// keyboard animation shouldn't re-render the form or the surrounding page.
 export function useSheetViewport(
   open: boolean,
   panel: RefObject<HTMLElement | null>,
 ) {
-  const [size, setSize] = useState(measure)
-  useEffect(() => {
-    if (!open) return
+  useLayoutEffect(() => {
+    const sheet = panel.current
+    if (!open || !sheet) return
     const viewport = window.visualViewport
-    let frame = 0
-    const update = () => {
-      if (frame) return
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        const next = measure()
-        setSize((current) =>
-          current.height === next.height && current.bottom === next.bottom
-            ? current
-            : next,
+    let resizeFrame = 0
+    let focusFrame = 0
+    let lastHeight: number | undefined
+    let lastBottom: number | undefined
+
+    function measure(element: HTMLElement) {
+      const height = viewport?.height ?? window.innerHeight
+      const bottom = Math.max(
+        0,
+        window.innerHeight - height - (viewport?.offsetTop ?? 0),
+      )
+      if (height === lastHeight && bottom === lastBottom) return
+      lastHeight = height
+      lastBottom = bottom
+      element.style.setProperty('--available-height', `${height}px`)
+      element.style.setProperty('--keyboard-inset', `${bottom}px`)
+
+      // Read layout on the following frame, after the new bounds take effect.
+      cancelAnimationFrame(focusFrame)
+      focusFrame = requestAnimationFrame(() => {
+        const field = document.activeElement
+        if (
+          !(field instanceof HTMLElement) ||
+          !element.contains(field) ||
+          !field.matches('input, textarea, [contenteditable="true"]')
         )
+          return
+        const rect = field.getBoundingClientRect()
+        const bounds = element.getBoundingClientRect()
+        if (rect.bottom > bounds.bottom || rect.top < bounds.top)
+          field.scrollIntoView({
+            block: 'nearest',
+            inline: 'nearest',
+            behavior: 'instant',
+          })
       })
     }
-    update()
+
+    const update = () => {
+      if (resizeFrame) return
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0
+        measure(sheet)
+      })
+    }
+    measure(sheet)
     viewport?.addEventListener('resize', update)
     viewport?.addEventListener('scroll', update)
     window.addEventListener('resize', update)
     return () => {
-      cancelAnimationFrame(frame)
+      cancelAnimationFrame(resizeFrame)
+      cancelAnimationFrame(focusFrame)
       viewport?.removeEventListener('resize', update)
       viewport?.removeEventListener('scroll', update)
       window.removeEventListener('resize', update)
+      sheet.style.removeProperty('--available-height')
+      sheet.style.removeProperty('--keyboard-inset')
     }
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    const field = document.activeElement
-    if (
-      !(field instanceof HTMLElement) ||
-      !panel.current?.contains(field) ||
-      !field.matches('input, textarea, [contenteditable="true"]')
-    )
-      return
-    const frame = requestAnimationFrame(() => {
-      if (document.activeElement !== field || !panel.current) return
-      const rect = field.getBoundingClientRect()
-      const bounds = panel.current.getBoundingClientRect()
-      if (rect.bottom > bounds.bottom || rect.top < bounds.top)
-        field.scrollIntoView({
-          block: 'nearest',
-          inline: 'nearest',
-          behavior: 'instant',
-        })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [open, panel, size])
-
-  return {
-    '--available-height': `${size.height}px`,
-    '--keyboard-inset': `${size.bottom}px`,
-  } as CSSProperties
+  }, [open, panel])
 }

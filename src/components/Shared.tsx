@@ -100,9 +100,8 @@ function ModalContent({
 }: ModalProps & { isHome: boolean }) {
   const titleId = useId()
   const ref = useRef<HTMLDialogElement>(null)
-  const viewportStyle = useSheetViewport(!isHome, ref)
+  useSheetViewport(!isHome, ref)
   const { closing, requestClose: dismiss } = useOverlayDismiss(ref, onClose)
-  const modalStyle = isHome ? style : { ...viewportStyle, ...style }
   const requestClose = isHome ? () => onClose() : dismiss
   useEffect(() => {
     const dialog = ref.current
@@ -120,7 +119,7 @@ function ModalContent({
       className={`modal ${className}${
         isHome ? '' : ` modal-responsive${closing ? ' is-closing' : ''}`
       }`}
-      style={modalStyle}
+      style={style}
       aria-labelledby={titleId}
       onCancel={(event) => {
         // A nested file picker also emits cancel when dismissed.
