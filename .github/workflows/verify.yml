@@ -6,7 +6,45 @@ on:
 permissions:
   contents: read
 jobs:
+  classify:
+    runs-on: ubuntu-latest
+    outputs:
+      full_suite: ${{ steps.scope.outputs.full_suite }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+      - name: Classify pull request changes
+        id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          full_suite=true
+
+          if [[ "$EVENT_NAME" == 'pull_request' ]] && [[ -n "$BASE_SHA" ]] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            if changed_paths="$(git diff --no-renames --name-only "${BASE_SHA}...HEAD")" && [[ -n "$changed_paths" ]]; then
+              full_suite=false
+              while IFS= read -r path; do
+                if [[ ! "$path" =~ ^src/.+\.css$ ]]; then
+                  full_suite=true
+                  break
+                fi
+              done <<< "$changed_paths"
+            fi
+          fi
+
+          echo "full_suite=$full_suite" >> "$GITHUB_OUTPUT"
+          if [[ "$full_suite" == 'false' ]]; then
+            echo 'Only source CSS changed; skipping the browser and database integration suites.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'A non-CSS change or an uncertain diff requires the full verification suite.' >> "$GITHUB_STEP_SUMMARY"
+          fi
   verify:
+    needs: classify
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -45,9 +83,11 @@ jobs:
       - run: node scripts/check-pwa.mjs
       - run: node scripts/test-service-worker.mjs
       - run: npx playwright install --with-deps chromium firefox webkit
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - name: Verify page readiness across routes and viewports
         id: release_matrix
         run: npm run test:release-matrix
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.release_matrix.outcome != 'skipped'
         with:
@@ -58,19 +98,28 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
       - run: npm run test:offline-browser
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - run: DEARDAILY_TEST_BROWSER=firefox npm run test:offline-browser
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - run: DEARDAILY_TEST_BROWSER=webkit npm run test:offline-browser
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - name: Isolate CI Supabase ports and project
         id: ci_supabase
         run: node scripts/configure-ci-supabase.mjs
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - name: Start isolated local Supabase (no hosted credentials)
         run: npx supabase start > /dev/null
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - run: npx supabase db reset
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - name: Verify the comments journey against isolated Auth and Postgres APIs
         run: node scripts/test-comments-local.mjs
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - run: npx supabase test db
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - name: Smoke test private entry and public voice lifecycle
         run: python3 scripts/test-voice-local.py
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - name: Verify local profile images and private journal media
         run: |
           umask 077
@@ -79,10 +128,13 @@ jobs:
           npx supabase status -o env > "$status_file" 2>/dev/null
           node --experimental-strip-types scripts/test-profile-images.mjs "$status_file"
           node scripts/test-local-media.mjs "$status_file"
+        if: ${{ needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false' }}
       - if: always() && steps.ci_supabase.outcome == 'success'
         run: npx supabase stop --no-backup
 
   registration:
+    needs: classify
+    if: ${{ !cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.full_suite != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
